@@ -3,8 +3,7 @@
 *.db
 *.db-*
 *.sqlite*
-/cases/
-/my-case/
+my-cases/
 .whodiffit/
 
 # Made by tools
