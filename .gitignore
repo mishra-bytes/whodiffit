@@ -1,0 +1,16 @@
+# Secrets, databases and real case folders (docs/SECURITY.md section 4.5)
+.env*
+*.db
+*.db-*
+*.sqlite*
+/cases/
+/my-case/
+.whodiffit/
+
+# Made by tools
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+dist/
+.DS_Store
