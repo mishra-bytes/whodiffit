@@ -1,0 +1,66 @@
+"""Rules for every free test: no connection may leave this computer."""
+
+import ipaddress
+import os
+import sys
+
+import pytest
+
+LOOKUPS = {
+    "socket.getaddrinfo",
+    "socket.gethostbyname",
+    "socket.gethostbyaddr",
+    "socket.getnameinfo",
+}
+CONNECTIONS = {"socket.connect", "socket.sendto", "socket.sendmsg"}
+
+outside_attempts: list[str] = []
+
+
+class OutsideConnection(Exception):
+    """A test tried to reach something outside this computer."""
+
+
+def is_this_computer(host: object) -> bool:
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "replace")
+    if host in (None, "", "localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(str(host).split("%")[0]).is_loopback
+    except ValueError:
+        return False
+
+
+def block_outside_connections(event: str, args: tuple) -> None:
+    if event in LOOKUPS:
+        host = args[0][0] if event == "socket.getnameinfo" else args[0]
+    elif event in CONNECTIONS:
+        address = args[1]
+        if not isinstance(address, tuple):
+            return  # a local socket file, or a message on an open connection
+        host = address[0]
+        if host == "":
+            host = "0.0.0.0"
+    else:
+        return
+    if not is_this_computer(host):
+        outside_attempts.append(f"{event} to {host!r}")
+        raise OutsideConnection(f"A test tried to reach {host!r}. Free tests use only 127.0.0.1.")
+
+
+# Python calls an audit hook for every connection, whichever library makes it.
+sys.addaudithook(block_outside_connections)
+
+
+@pytest.fixture(autouse=True)
+def no_outside_connections(monkeypatch):
+    """Fail the test even if the code under test hides the error."""
+    # A proxy on this computer would carry requests outside without being noticed.
+    for name in [name for name in os.environ if name.lower().endswith("_proxy")]:
+        monkeypatch.delenv(name)
+    outside_attempts.clear()
+    yield
+    attempts = list(outside_attempts)
+    outside_attempts.clear()
+    assert not attempts, f"The test tried to leave this computer: {attempts}"
