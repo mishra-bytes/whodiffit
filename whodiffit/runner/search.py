@@ -26,9 +26,9 @@ class NotExplored:
 
     not_testable: list[Paths]  # units that cannot be changed in at least one of the setups
     declined: list[Paths]
-    manual_sets: list[Paths]  # not asked for, because of the most sets or because the search ended
+    manual_sets: list[Paths]  # not tested: over the most sets, or not reached or not finished
     single_units: list[Paths]
-    pairs: list[Paths]
+    pairs: list[Paths]  # without those in `manual_sets`
 
 
 @dataclass(frozen=True)
@@ -116,12 +116,15 @@ class Search:
             found = [frozenset(paths_of(units)) for units in sets]
             return [paths for paths in found if paths not in reached and paths not in declined]
 
+        testable = [unit for unit in self._order if "not testable" not in types_of(unit)]
+        manual_sets = not_reached(self._manual_sets())
+        pairs = not_reached([list(pair) for pair in combinations(testable, 2)])
         return NotExplored(
             [frozenset(paths_of([u])) for u in self._order if "not testable" in types_of(u)],
             declined,
-            not_reached(self._manual_sets()),
+            manual_sets,
             not_reached([[unit] for unit in self._automatic]),
-            not_reached([list(pair) for pair in combinations(self._automatic, 2)]),
+            [pair for pair in pairs if pair not in manual_sets],
         )
 
     # --- The steps of section 7.2
@@ -143,27 +146,38 @@ class Search:
         for kind, other in (("repair", "break"), ("break", "repair")):
             can_change = all(unit.type_in(SETUP_OF[kind]) != "not testable" for unit in units)
             if shown[other] == HOPED[other] and can_change:
-                rest = [unit for unit in self._changed_by_program(kind) if unit not in units]
+                rest = [
+                    unit
+                    for unit in self._changed_by_program(kind)
+                    if unit not in units and "not testable" not in types_of(unit)
+                ]
                 more = self._ddmin(kind, rest, units)
                 if more and self._is_verified([*units, *more]):
                     return [*units, *more]
         return None
 
     def _try_manual_sets(self) -> list[Unit] | None:
-        tried = 0
         for units in self._manual_sets():
-            if tried < MOST_MANUAL_SETS and not self._has_label(units):
-                tried += 1
-                if self._is_verified(units):
-                    return units
+            if self._manual_sets_tested() >= MOST_MANUAL_SETS:
+                return None
+            if self._is_verified(units):
+                return units
         return None
+
+    def _manual_sets_tested(self) -> int:
+        """In the whole case, so also those from an earlier step or an earlier search."""
+        manual = paths_of(self._manual)
+        return sum(
+            bool(paths & manual) and any(row["kind"] != "search" for row in rows)
+            for paths, rows in self._runner.tests_by_set().items()
+        )
 
     def _manual_sets(self) -> list[list[Unit]]:
         """Each manual unit alone, and with each automatic set that worked in one direction."""
         one_way = [
             units
             for units in self._runner.causes().values()
-            if not any(unit in self._manual for unit in units)
+            if all(unit in self._automatic for unit in units)
             and [kind for kind, result in self._shown(units).items() if result == HOPED[kind]]
             in (["repair"], ["break"])
         ]

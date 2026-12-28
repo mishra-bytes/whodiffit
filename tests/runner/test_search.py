@@ -441,7 +441,8 @@ def test_a_declined_manual_set_is_listed_and_not_asked_again(start):
         assert asked == ["m"]
         left = search.not_explored()
     assert left.declined == paths("m")
-    assert left.manual_sets == left.single_units == left.pairs == []
+    assert left.manual_sets == left.single_units == []
+    assert left.pairs == paths("am")  # `a` did nothing alone, so `m` was not tried with it
 
 
 def test_at_most_six_sets_with_manual_units_are_tried(start):
@@ -455,6 +456,95 @@ def test_at_most_six_sets_with_manual_units_are_tried(start):
         left = search.not_explored()
     assert left.declined == paths(*"mnopqr")
     assert left.manual_sets == paths("s")
+    assert len(left.pairs) == 21
+
+
+def test_a_manual_set_from_an_earlier_step_counts_as_one_of_the_six(start):
+    """The program can break with `m`, so the break search finds it. The user repairs with it."""
+    names = "amnopqrs"
+    times = dict.fromkeys(names, SAME)
+    by_user = settings_case(names, times=times, manual=names[1:])
+    by_program = settings_case(names, times=times, manual=names[2:])
+    options = mixed(by_program, by_user, lambda part: 'setup = "working"' in part)
+    with SettingsApi(names) as api:
+        api.tested = lambda values: (
+            PASSED if values is api.values["cust-1001"] and values["m"] else FAILED
+        )
+        person = Person(api, refuses=names[2:])
+        started, search = settings_search(
+            start, api, names, names, person, change=options["change"]
+        )
+        assert search.run() == Found(None)
+        # The search also changed `a` and `m` together. That was not a test of a manual set.
+        assert "am" in person.approved
+        alone = [each for each in person.approved if each in names[1:]]
+        assert list(dict.fromkeys(alone)) == list("mnopqr")
+        assert search.not_explored().manual_sets == paths("s")
+
+
+def test_each_manual_unit_is_tried_alone_and_with_every_automatic_set_that_worked_one_way(start):
+    """`c` can be changed in the failing setup only, so no set with it could be Verified."""
+    case = settings_case("abcm", times=dict.fromkeys("abcm", SAME), manual="m")
+    nothing = case | {"change": lambda text: "\n[[changes]]\n" * 8}
+    options = mixed(
+        case, nothing, lambda part: not ('"/settings/c"' in part and 'setup = "working"' in part)
+    )
+    with SettingsApi("abcm") as api:
+        api.tested = lambda values: PASSED if any(values.values()) else FAILED
+        started, search = settings_search(
+            start, api, "abcm", "m", Person(api), change=options["change"]
+        )
+        for unit in started.runner.units[:3]:
+            assert started.runner.prove(started.runner.add_cause([unit], "agent")) == "Unconfirmed"
+        assert [paths_of(units) for units in search._manual_sets()] == paths("m", "am", "bm")
+        assert search._manual_sets_tested() == 0
+        left = search.not_explored()
+    assert (left.manual_sets, left.pairs) == (paths("m", "am", "bm"), paths("ab"))
+
+
+def test_growing_uses_what_the_program_can_change_in_that_direction(start):
+    """`a` breaks alone. With it, `m` or `b` repairs, and `m` comes first in the order."""
+    times = dict.fromkeys("amb", SAME)
+    by_user = settings_case("amb", times=times, manual="m")
+    by_program = settings_case("amb", times=times)
+    options = mixed(by_user, by_program, lambda part: 'setup = "working"' in part)
+
+    def tested(values):
+        is_working = values is api.values["cust-1001"]
+        return PASSED if values["a"] and (is_working or values["m"] or values["b"]) else FAILED
+
+    with SettingsApi("amb") as api:
+        api.tested = tested
+        started, search = settings_search(
+            start, api, "amb", "m", Person(api), change=options["change"]
+        )
+        found = search.run()
+        units = started.runner.causes()[found.cause_id]
+        assert paths_of(units) == {"/settings/a", "/settings/m"}
+
+
+def test_a_smaller_set_that_was_declined_makes_no_claim_that_the_set_is_minimal(start):
+    with SettingsApi("mn") as api:
+        api.tested = lambda values: PASSED if any(values.values()) else FAILED
+        person = Person(api)
+        started, search = settings_search(start, api, "mn", "mn", person)
+        units = started.runner.units
+        assert started.runner.prove(started.runner.add_cause(units, "agent")) == "Verified"
+        person.refuses = "mn"
+        found = search.make_smaller(units)
+        assert paths_of(started.runner.causes()[found.cause_id]) == {"/settings/m", "/settings/n"}
+        assert (found.is_minimal, found.stopped) == (False, None)
+
+
+def test_a_set_whose_test_did_not_finish_is_listed_as_not_reached(start):
+    """The API accepts each change of `a` and then ignores it."""
+    with SettingsApi("ab") as api:
+        write = api.write
+        api.write = lambda values, name, value: name == "a" or write(values, name, value)
+        started, search = settings_search(start, api, "ab", "", Person(api))
+        assert search.run() == Found(None)
+        left = search.not_explored()
+    assert (left.single_units, left.pairs) == (paths("a"), paths("ab"))
 
 
 def test_settings_on_the_server_are_changed_and_put_back_in_a_search(start):
@@ -504,6 +594,29 @@ def test_what_can_be_changed_in_one_setup_only_is_used_there_and_listed(start):
         left = search.not_explored()
     assert left.not_testable == paths("b")
     assert left.single_units == left.pairs == []
+
+
+def test_a_unit_that_could_never_be_proven_does_not_hide_a_set_that_can(start):
+    """`n` can be changed in the working setup only. With `a` alone, it is enough for a failure."""
+    case = settings_case("abcdn", times=dict.fromkeys("abcdn", SAME))
+    nothing = case | {"change": lambda text: "\n[[changes]]\n" * 10}
+    options = mixed(
+        case, nothing, lambda part: not ('"/settings/n"' in part and 'setup = "failing"' in part)
+    )
+
+    def tested(values):
+        bad = {name for name, value in values.items() if not value}
+        return FAILED if {"a", "n"} <= bad or set("abcd") <= bad else PASSED
+
+    with SettingsApi("abcdn") as api:
+        api.tested = tested
+        started, search = settings_search(
+            start, api, "abcdn", "", Person(api), order="nabcd", change=options["change"]
+        )
+        found = search.run()
+        assert found.cause_id is not None
+        units = started.runner.causes()[found.cause_id]
+        assert paths_of(units) == {f"/settings/{name}" for name in "abcd"}
 
 
 def test_a_unit_that_is_manual_in_one_setup_only_is_a_manual_unit(start):
