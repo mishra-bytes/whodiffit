@@ -18,7 +18,7 @@ class HiddenReply:
     """A reply after its secrets are hidden. This is also what is saved."""
 
     status: int | None
-    content: Hidden | None = None  # JSON with `headers` and `body`
+    content: Hidden | None = None  # JSON with `status`, `headers` and `body`
     timed_out: bool = False
     # Part of the reply was left out, for example because it was too large.
     is_incomplete: bool = False
@@ -49,7 +49,7 @@ def hidden_path(path: str, hider: Hider) -> str:
 
 
 def hide_reply(response: Response, hider: Hider) -> HiddenReply:
-    content = {"headers": response.headers, "body": response.body}
+    content = {"status": response.status, "headers": response.headers, "body": response.body}
     return HiddenReply(response.status, hider.hide_json(content))
 
 

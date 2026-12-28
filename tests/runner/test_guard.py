@@ -1,0 +1,587 @@
+"""What the guard refuses. The server on the other side must then receive nothing."""
+
+import copy
+from dataclasses import replace
+
+import httpx2
+import pytest
+from made_up_case import setups
+from small_server import SmallServer
+from started_case import TOKENS, Planned, StartedCase
+
+from whodiffit.case import CaseError
+from whodiffit.db import open_database
+from whodiffit.runner import http
+from whodiffit.runner.guard import Declined, Refused, check_network, leaves
+
+REGION = "/settings/region"
+VERSION = "/request/headers/x-api-version"
+
+
+@pytest.fixture
+def server():
+    with SmallServer() as small:
+        yield small
+
+
+@pytest.fixture
+def database():
+    with open_database() as opened:
+        yield opened
+
+
+@pytest.fixture
+def start(tmp_path, database, server):
+    def start_case(**options) -> StartedCase:
+        return StartedCase(tmp_path / "case", database, server.address, **options)
+
+    return start_case
+
+
+def with_body(body):
+    """Both setups, with a tested request that has a body."""
+    pair = setups()
+    for setup in pair:
+        setup["request"] |= {"method": "POST", "body": copy.deepcopy(body)}
+    return dict(zip(("working", "failing"), pair, strict=True))
+
+
+# --- Something changes the request after it was built
+
+ORDERS = b"/v1/customers/cust-1001/orders"
+
+
+def rebuilt(request, **changes):
+    parts = {
+        "method": request.method,
+        "url": request.url,
+        "headers": request.headers.raw,
+        "content": request.content,
+    }
+    return httpx2.Request(**(parts | changes))
+
+
+def to_address(address):
+    return lambda request: rebuilt(request, url=address.format(port=request.url.port))
+
+
+def to_path(path):
+    return lambda request: rebuilt(request, url=request.url.copy_with(raw_path=path))
+
+
+def with_headers(change):
+    return lambda request: rebuilt(request, headers=change(list(request.headers.raw)))
+
+
+def with_content(content):
+    return lambda request: rebuilt(request, content=content)
+
+
+TRICKS = {
+    "user name": to_address("http://someone@127.0.0.1:{port}/v1/customers/cust-1001/orders"),
+    "backslash": to_address("http://127.0.0.1:{port}\\@localhost/v1/customers/cust-1001/orders"),
+    "other host": to_address("http://localhost:{port}/v1/customers/cust-1001/orders"),
+    "lookalike host": to_address("http://l\u043ecalhost:{port}/v1/customers/cust-1001/orders"),
+    "other port": to_address("http://127.0.0.1:1/v1/customers/cust-1001/orders"),
+    "other scheme": to_address("https://127.0.0.1:{port}/v1/customers/cust-1001/orders"),
+    "dots": to_path(b"/v1/customers/cust-1001/orders/../settings"),
+    "encoded dots": to_path(b"/v1/customers/cust-1001/%2e%2e/orders"),
+    "encoded slash": to_path(b"/v1/customers/cust-1001%2forders"),
+    "backslash in the path": to_path(b"/v1/customers\\cust-1001/orders"),
+    "empty part": to_path(b"/v1//customers/cust-1001/orders"),
+}
+WRONG_CUSTOMER = {
+    "customer in the path": to_path(ORDERS.replace(b"1001", b"1002")),
+    "encoded customer": to_path(ORDERS.replace(b"cust-1001", b"cust%2D1002")),
+}
+EXTRA_PARTS = {
+    "extra query": to_path(ORDERS + b"?admin=1"),
+    "empty query": to_path(ORDERS + b"?"),
+    "extra header": with_headers(lambda all_: [*all_, (b"x-admin", b"1")]),
+    "missing header": with_headers(lambda all_: [h for h in all_ if h[0] != b"x-sent-at"]),
+    "repeated header": with_headers(lambda all_: [*all_, (b"x-sent-at", b"now")]),
+    "other method": lambda request: rebuilt(request, method="DELETE"),
+    "extra body field": with_content(b'{"item":"mug","count":1,"admin":true}'),
+    "other body type": with_content(b'{"item":"mug","count":"1"}'),
+    "no body": with_content(b""),
+}
+REPEATED_NAMES = {
+    "repeated name": with_content(b'{"item":"mug","item":"mug","count":1}'),
+}
+OTHER_HOST_HEADER = {
+    "other Host": with_headers(lambda all_: [(b"host", b"evil.test"), *all_[1:]]),
+    "second Host": with_headers(lambda all_: [*all_, (b"host", b"evil.test")]),
+}
+
+
+def assert_refused(start, server, database, monkeypatch, change, from_call):
+    """`from_call` 2 changes only what the last check sees, after the first one passed."""
+    started = start(**with_body({"item": "mug", "count": 1}))
+    build, calls = http.build, 0
+
+    def changed(expected):
+        nonlocal calls
+        calls += 1
+        return change(build(expected)) if calls >= from_call else build(expected)
+
+    monkeypatch.setattr(http, "build", changed)
+    with pytest.raises(Refused):
+        started.send()
+    assert server.connections == 0
+    assert len(started.rows()) == from_call - 1  # refused by the first check: nothing is counted
+
+
+@pytest.mark.covers("SE-01")
+@pytest.mark.parametrize("from_call", [1, 2])
+@pytest.mark.parametrize("change", TRICKS.values(), ids=TRICKS)
+def test_address_tricks_are_refused(start, server, database, monkeypatch, change, from_call):
+    assert_refused(start, server, database, monkeypatch, change, from_call)
+
+
+@pytest.mark.covers("SE-02")
+@pytest.mark.parametrize("from_call", [1, 2])
+@pytest.mark.parametrize("change", WRONG_CUSTOMER.values(), ids=WRONG_CUSTOMER)
+def test_the_wrong_customer_is_refused(start, server, database, monkeypatch, change, from_call):
+    assert_refused(start, server, database, monkeypatch, change, from_call)
+
+
+@pytest.mark.covers("SE-03")
+@pytest.mark.parametrize("from_call", [1, 2])
+@pytest.mark.parametrize("change", EXTRA_PARTS.values(), ids=EXTRA_PARTS)
+def test_anything_extra_or_missing_is_refused(
+    start, server, database, monkeypatch, change, from_call
+):
+    assert_refused(start, server, database, monkeypatch, change, from_call)
+
+
+@pytest.mark.covers("SE-04")
+@pytest.mark.parametrize("from_call", [1, 2])
+@pytest.mark.parametrize("change", REPEATED_NAMES.values(), ids=REPEATED_NAMES)
+def test_a_repeated_name_is_refused(start, server, database, monkeypatch, change, from_call):
+    assert_refused(start, server, database, monkeypatch, change, from_call)
+
+
+@pytest.mark.covers("SE-05")
+@pytest.mark.parametrize("from_call", [1, 2])
+@pytest.mark.parametrize("change", OTHER_HOST_HEADER.values(), ids=OTHER_HOST_HEADER)
+def test_another_host_header_is_refused(start, server, database, monkeypatch, change, from_call):
+    assert_refused(start, server, database, monkeypatch, change, from_call)
+
+
+@pytest.mark.covers("SE-04")
+def test_a_repeated_name_that_the_template_would_allow_is_refused(start, monkeypatch):
+    """Even if both sides agree on the text, a server may read the second value."""
+    started = start(**with_body({"item": "mug"}))
+    fill = http.fill
+
+    def twice(*args):
+        body = b'{"item":"mug","item":"cup"}'
+        expected = fill(*args)
+        headers = {**dict(expected.headers), "content-length": str(len(body))}
+        return replace(expected, body=body, headers=tuple(sorted(headers.items())))
+
+    monkeypatch.setattr(http, "fill", twice)
+    with pytest.raises(Refused, match="twice"):
+        started.send()
+
+
+def test_the_unchanged_request_is_sent(start, server):
+    """Without this, the tests above could pass because nothing is ever sent."""
+    started = start(**with_body({"item": "mug", "count": 1}))
+    assert started.send().reply.status == 200
+    (request,) = server.requests
+    assert request.startswith(b"POST /v1/customers/cust-1001/orders HTTP/1.1\r\n")
+    assert request.endswith(b'\r\n\r\n{"item":"mug","count":1}')
+
+
+# --- A trick that is already in the case files
+
+
+@pytest.mark.covers("SE-01")
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/v1/../admin",
+        "/v1/%2e%2e/admin",
+        "/v1/%2E./admin",
+        "/v1/a%2fb",
+        "/v1/a%5cb",
+        "/v1/a\\b",
+        "//evil.test/v1",
+        "/v1/%zz",
+        "/v1/caf\u00e9",
+        "/v1/a b",
+        "/v1/a\r\nHost: evil.test",
+    ],
+)
+def test_a_trick_in_a_template_is_refused_before_the_question(start, server, path, database):
+    pair = setups()
+    for setup in pair:
+        setup["request"]["path"] = path
+    with pytest.raises(Refused):
+        start(working=pair[0], failing=pair[1])
+    assert server.connections == 0
+    assert [row["kind"] for row in database.select("approvals")] == ["access"]
+
+
+@pytest.mark.covers("SE-05")
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Host": "evil.test"},
+        {"Content-Length": "5"},
+        {"transfer-encoding": "chunked"},
+        {"x-note": "a\r\nx-admin: 1"},
+        {"x-note\r\nx-admin": "1"},
+        {"authorization": "Bearer something-else"},
+    ],
+)
+def test_a_header_that_could_hide_another_request_is_refused(start, server, headers):
+    pair = setups()
+    pair[0]["request"]["headers"] |= headers
+    with pytest.raises((Refused, CaseError)):
+        start(working=pair[0])
+    assert server.connections == 0
+
+
+@pytest.mark.covers("SE-12")
+def test_a_resource_that_is_not_listed_is_refused(start, server):
+    def listed(text):
+        return text.replace(
+            'credential = { name = "CUSTOMER_A_TOKEN" }',
+            'credential = { name = "CUSTOMER_A_TOKEN" }\nresources = { order = "test-001" }',
+        )
+
+    pair = setups()
+    pair[0]["request"]["path"] += "/{resource:order}"
+    assert start(change=listed, working=pair[0]).send().reply.status == 200
+    assert b"/orders/test-001 " in server.requests[0]
+    pair[0]["request"]["path"] += "/{resource:invoice}"
+    with pytest.raises(Refused, match="resource"):
+        start(change=listed, working=pair[0])
+    assert server.connections == 1
+
+
+# --- The other customer
+
+
+@pytest.mark.covers("SE-11")
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"headers": {"x-note": "for cust-1001"}},
+        {"headers": {"x-note": "made-up-token-for-1001"}},
+        {"headers": {"x-note": "bWFkZS11cC10b2tlbi1mb3ItMTAwMQ=="}},
+        {"query": {"customer": "cust-1001"}},
+        {"query": {"both": ["ok", "xcust-1001x"]}},
+        {"path": "/v1/customers/cust-1001/orders"},
+        {"path": "/v1/customers/cust%2d1001/orders"},
+        {"method": "POST", "body": {"nested": [{"for": "cust-1001"}]}},
+        {"method": "POST", "body": {"cust-1001": 1}},
+    ],
+)
+def test_nothing_of_the_other_customer_is_sent(start, server, part):
+    _, failing = setups()
+    failing["request"] = failing["request"] | part
+    started = start(failing=failing)
+    with pytest.raises(Refused, match="other customer"):
+        started.send("failing")
+    assert server.connections == 0
+    assert started.rows() == []
+
+
+@pytest.mark.covers("SE-11")
+def test_a_short_id_of_the_other_customer_is_refused_as_a_whole_value(start, server):
+    def short(text):
+        return text.replace('"cust-1001"', '"41"').replace('"cust-1002"', '"42"')
+
+    _, failing = setups()
+    failing["request"]["query"] = {"page": "141"}  # only contains it
+    assert start(change=short, failing=failing).send("failing").reply.status == 200
+    failing["request"]["query"] = {"page": "41"}
+    with pytest.raises(Refused, match="other customer"):
+        start(change=short, failing=failing).send("failing")
+    assert server.connections == 1
+
+
+def test_an_own_id_may_contain_the_other_one(start, server):
+    def longer(text):
+        return text.replace('"cust-1002"', '"cust-10012"')
+
+    assert start(change=longer).send("failing").reply.status == 200
+    assert b"/customers/cust-10012/orders" in server.requests[0]
+
+
+def test_a_credential_that_both_setups_use_is_allowed(start, server):
+    same = dict.fromkeys(TOKENS, "made-up-token-for-both")
+    started = start(environment=same)
+    assert started.send("failing").reply.status == 200
+
+
+# --- Where it connects
+
+
+GOOD = "93.184.216.34"
+
+
+@pytest.mark.covers("SE-06")
+@pytest.mark.parametrize(
+    "addresses",
+    [
+        [],
+        ["127.0.0.1"],
+        ["10.0.0.6"],
+        ["100.64.0.1"],  # shared
+        ["192.0.2.1"],  # for documentation
+        ["169.254.169.254"],
+        ["0.0.0.0"],
+        ["224.0.0.1"],
+        ["240.0.0.1"],
+        ["255.255.255.255"],
+        ["::1"],
+        ["::"],
+        ["fe80::1"],
+        ["fe80::1%en0"],
+        ["fc00::1"],
+        ["fec0::1"],
+        ["ff02::1"],
+        ["2001:db8::1"],
+        ["not an address"],
+        [GOOD, "10.0.0.6"],
+        ["10.0.0.6", GOOD],
+    ],
+)
+def test_a_public_target_never_leads_to_another_kind_of_address(addresses):
+    check_network([GOOD, "2606:4700::1111"], "public")
+    with pytest.raises(Refused):
+        check_network(addresses, "public")
+
+
+@pytest.mark.covers("SE-07")
+@pytest.mark.parametrize(
+    "address",
+    [
+        "::ffff:10.0.0.6",
+        "::ffff:169.254.169.254",
+        "64:ff9b::a9fe:a9fe",
+        "64:ff9b::a00:6",
+        "2002:a00:6::1",
+        "2002:a9fe:a9fe::1",
+        "2001:0:4136:e378:8000:63bf:f5ff:fff9",  # Teredo, leads to 10.0.0.6
+    ],
+)
+def test_an_inner_address_is_taken_out_first(address):
+    with pytest.raises(Refused):
+        check_network([address], "public")
+
+
+@pytest.mark.covers("SE-08")
+@pytest.mark.parametrize("address", ["10.0.0.7", GOOD, "127.0.0.2", "::1", "169.254.169.254"])
+def test_a_private_target_leads_only_to_its_list(address):
+    listed = ["10.0.0.6", "169.254.169.254"]
+    check_network(["10.0.0.6"], listed)
+    check_network(["::ffff:10.0.0.6"], listed)
+    for addresses in ([address], ["10.0.0.6", address]):
+        with pytest.raises(Refused):
+            check_network(addresses, listed)
+
+
+@pytest.mark.covers("SE-06", "SE-07", "SE-08")
+@pytest.mark.parametrize(
+    "addresses", [["127.0.0.1", "10.0.0.6"], ["::ffff:169.254.169.254"], ["127.0.0.2"]]
+)
+def test_there_is_no_connection_to_an_address_that_is_not_allowed(start, server, addresses):
+    started = start(lookup=lambda host, port: addresses)
+    with pytest.raises(Refused, match="network address"):
+        started.send()
+    assert server.connections == 0
+    (row,) = started.rows()  # it was reserved, so it stays counted
+    assert "not approved" in row["error"].text
+
+
+# --- Changes in the request
+
+
+def test_only_a_listed_difference_can_take_the_other_value(start, server):
+    started = start()
+    started.send("failing", swapped=frozenset({VERSION}))
+    assert b"x-api-version: 2026-06\r\n" in server.requests[0]
+    assert b"cust-1002" in server.requests[0]
+    for wrong in ("/request/path", "/request/headers/x-sent-at"):
+        with pytest.raises(Refused):
+            started.send("failing", swapped=frozenset({wrong}))
+    with pytest.raises(Refused):
+        started.send("failing", f"check {REGION}", swapped=frozenset({VERSION}))
+    assert server.connections == 1
+
+
+def test_a_swapped_value_can_be_missing_or_in_an_unordered_list(start, server):
+    pair = setups()
+    pair[0]["request"] |= {"method": "POST", "body": {"tags": ["a", "b"], "note": "x"}}
+    pair[1]["request"] |= {"method": "POST", "body": {"tags": ["b", "c"]}}
+
+    def change(text):
+        paths = ["/request/body/tags/a", "/request/body/tags/c", "/request/body/note"]
+        listed = "".join(f'[[changes]]\nkind = "request"\npath = "{path}"\n' for path in paths)
+        return text.replace('"/permissions"]', '"/permissions", "/request/body/tags"]') + listed
+
+    started = start(working=pair[0], failing=pair[1], change=change)
+    tags = "/request/body/tags"
+    started.send(swapped=frozenset({f"{tags}/a", f"{tags}/c", "/request/body/note"}))
+    assert server.requests[-1].endswith(b'{"tags":["b","c"]}')
+    started.send("failing", swapped=frozenset({f"{tags}/a", "/request/body/note"}))
+    assert server.requests[-1].endswith(b'{"tags":["b","c","a"],"note":"x"}')
+
+
+def test_a_value_keeps_its_type():
+    assert leaves({"a": [1, "x", None], "b": {"c": True}}) == ["1", "x", "null", "true"]
+
+
+# --- Approvals
+
+
+@pytest.mark.covers("SE-19")
+def test_no_variable_is_read_before_the_user_approves(tmp_path, database, server):
+    class Watched(dict):
+        read: list[str] = []
+
+        def get(self, name, default=None):
+            self.read.append(name)
+            return super().get(name, default)
+
+        __getitem__ = get
+
+    environment = Watched(TOKENS | {"AWS_SECRET_ACCESS_KEY": "made-up-other-secret"})
+
+    def unknown_server(text):
+        return text.replace("CUSTOMER_B_TOKEN", "AWS_SECRET_ACCESS_KEY")
+
+    options = {"environment": environment, "change": unknown_server}
+    questions = []
+
+    def note(question):
+        questions.append((question, list(environment.read)))
+
+    class Watching(StartedCase):
+        def answer(self, question):
+            note(question)
+            return super().answer(question)
+
+    with pytest.raises(Declined):
+        Watching(tmp_path / "case", database, server.address, answers=(False,), **options)
+    ((question, read),) = questions
+    assert "AWS_SECRET_ACCESS_KEY" in question and server.address in question
+    assert read == [] and environment.read == []
+
+    Watching(tmp_path / "case", database, server.address, **options)
+    assert set(environment.read) == {"CUSTOMER_A_TOKEN", "AWS_SECRET_ACCESS_KEY"}
+    assert server.connections == 0
+
+
+@pytest.mark.covers("SE-20")
+@pytest.mark.parametrize("answers", [(False,), (True, False), ()])
+def test_a_credential_written_in_the_case_is_never_shown_or_saved(tmp_path, database, answers):
+    token = TOKENS["CUSTOMER_A_TOKEN"]
+    working, _ = setups()
+    working["request"]["headers"] |= {"x-note": f"use {token}"}
+    working["settings"]["note"] = token
+    shown = []
+
+    class Watching(StartedCase):
+        def answer(self, question):
+            shown.append(question)
+            return super().answer(question)
+
+    def in_name(text):
+        return text.replace("Orders are refused", token)
+
+    with SmallServer() as server:
+        try:
+            started = Watching(
+                tmp_path / "case",
+                database,
+                server.address,
+                working=working,
+                change=in_name,
+                answers=answers,
+            )
+            started.send()
+        except Declined:
+            assert server.connections == 0
+        else:
+            assert token.encode() in server.requests[0]
+    assert shown and token not in "".join(shown)
+    assert token not in "\n".join(database._connection.iterdump())
+    if len(answers) != 1:
+        assert "[CUSTOMER_A_TOKEN]" in shown[1]
+    if answers == (False,):  # nothing else from the case files was shown
+        assert "x-note" not in shown[0]
+
+
+@pytest.mark.covers("SE-21")
+def test_a_plan_that_changed_needs_a_new_approval(start, server):
+    started = start()
+    started.send()
+    started.case.setups["working"].request.headers["x-api-version"] = "2027-01"
+    with pytest.raises(Refused, match="changed after it was approved"):
+        started.send()
+    assert server.connections == 1 and len(started.rows()) == 1
+    started.send("failing")  # the other target did not change
+
+
+@pytest.mark.covers("SE-21")
+def test_a_change_needs_the_approval_of_its_exact_test(start, server):
+    started = start()
+    check = Planned("failing", f"check {REGION}")
+    apply = Planned("failing", f"apply {REGION}", value_of="working")
+    undo = Planned("failing", f"undo {REGION}", value_of="failing")
+    with pytest.raises(Refused):
+        started.send("failing", apply.template, value_of="working")
+    test = started.approve_test(check, apply, undo, most_requests=2)
+    question = started.shown[-1]
+    for text in (server.address, "CUSTOMER_B_ID", REGION, '"us"', '"eu"', "undo", "at most 2"):
+        assert text in question
+    with pytest.raises(Refused):
+        started.send("failing", apply.template, value_of="working")  # without its test
+    with pytest.raises(Refused):
+        started.send("failing", apply.template, value_of="failing", test_id=test)
+    with pytest.raises(Refused):
+        started.send("failing", test_id=test)
+    assert server.connections == 0
+    started.send("failing", check.template, test_id=test)
+    started.send("failing", apply.template, value_of="working", test_id=test)
+    assert server.requests[-1].endswith(b'\r\n\r\n{"value":"eu"}')
+    with pytest.raises(Refused, match="as many requests"):
+        started.send("failing", check.template, test_id=test)
+    started.limits.hold_for_undo(1, 5)  # undoing is never stopped by that count
+    started.send("failing", undo.template, value_of="failing", test_id=test, for_undo=True)
+    assert server.connections == 3
+
+
+def test_a_declined_target_leaves_only_the_answers(start, server, database):
+    with pytest.raises(Declined):
+        start(answers=(True, True, False))
+    assert server.connections == 0
+    saved = database.select("approvals")
+    assert [(row["kind"], row["decision"]) for row in saved] == [
+        ("access", "yes"),
+        ("target", "yes"),
+        ("target", "no"),
+    ]
+
+
+def test_a_secret_setting_is_hidden_in_every_question(start):
+    pair = setups()
+    pair[0]["settings"]["region"], pair[1]["settings"]["region"] = "us", "us"
+    pair[0]["settings"]["api_key"] = "made-up-key-one"
+    pair[1]["settings"]["api_key"] = "made-up-key-two"
+
+    def change(text):
+        return text.replace("settings/region", "settings/api_key")
+
+    started = start(working=pair[0], failing=pair[1], change=change)
+    path = "/settings/api_key"
+    started.approve_test(Planned("failing", f"apply {path}", value_of="working"))
+    assert "apply /settings/api_key" in started.shown[-1]
+    for text in (*started.shown, started.everything_saved()):
+        assert "made-up-key" not in text
