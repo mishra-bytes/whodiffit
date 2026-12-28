@@ -226,12 +226,10 @@ def make_units(differences: list[Difference], groups: list[list[str]]) -> list[U
     follows: dict[str, set[str]] = {}  # path to the paths that must be changed before it
     group_of: dict[str, set[str]] = {}
     for group in groups:
-        # A setting that is the same in both setups needs no change.
-        members = [path for path in group if path in by_path]
-        merged = set(members).union(*(group_of.get(path, set()) for path in members))
+        merged = set(group).union(*(group_of.get(path, set()) for path in group))
         for path in merged:
             group_of[path] = merged
-        for earlier, later in zip([None, *members], members, strict=False):
+        for earlier, later in zip([None, *group], group, strict=False):
             follows.setdefault(later, set()).update({earlier} - {None})
     units, done = [], set()
     for path in sorted(by_path):
@@ -240,7 +238,8 @@ def make_units(differences: list[Difference], groups: list[list[str]]) -> list[U
                 {member: follows.get(member, set()) for member in group_of.get(path, {path})}
             )
             done.update(members)
-            units.append(Unit(tuple(by_path[member] for member in members)))
+            # A setting that is the same in both setups links groups, but it needs no change.
+            units.append(Unit(tuple(by_path[each] for each in members if each in by_path)))
     return units
 
 

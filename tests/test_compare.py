@@ -192,6 +192,12 @@ def test_groups_that_overlap_are_merged_the_same_way_every_time():
     assert results == {("abc", "fde", "g")}
 
 
+@pytest.mark.covers("TE-19")
+def test_groups_are_also_linked_by_a_setting_that_is_the_same_in_both():
+    """`s` needs no change. The groups share it, so they are one, in the order that it gives."""
+    assert group_names(made_up(*"abc"), ["bs", "sa"]) == ["ba", "c"]
+
+
 def test_groups_that_disagree_about_the_order_are_refused():
     with pytest.raises(CaseError, match="opposite orders"):
         group_names(made_up(*"abc"), ["ab", "bca"])
