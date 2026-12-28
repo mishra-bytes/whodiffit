@@ -3,6 +3,9 @@
 import itertools
 import json
 import random
+import signal
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -394,6 +397,18 @@ def test_it_stops_when_the_pipe_closes(start):
     assert api.process.returncode == 0
     with pytest.raises(httpx2.ConnectError):
         send(api, load_fault(CASE_1).customers.working)
+
+
+def test_ctrl_c_stops_it_without_an_error(tmp_path):
+    command = [sys.executable, "-m", "practice_api", CASE_1, tmp_path / "requests.jsonl"]
+    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+    with subprocess.Popen(command, cwd=DEVELOPMENT.parents[2], **pipes) as process:
+        port = int(process.stdout.readline())
+        with httpx2.Client(trust_env=False) as client:
+            client.get(f"http://127.0.0.1:{port}/")  # it is ready
+        process.send_signal(signal.SIGINT)
+        assert process.wait(10) == 0
+        assert process.stderr.read() == b""
 
 
 @pytest.mark.parametrize(

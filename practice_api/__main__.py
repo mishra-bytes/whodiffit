@@ -8,6 +8,7 @@ started this one holds the other end. When that program closes the pipe or ends,
 import json
 import socket
 import sys
+from contextlib import suppress
 from pathlib import Path
 from threading import Thread
 
@@ -47,4 +48,5 @@ def main() -> None:
         server.run(sockets=[listener])
 
 
-main()
+with suppress(KeyboardInterrupt):  # Ctrl-C is how a person stops it
+    main()
