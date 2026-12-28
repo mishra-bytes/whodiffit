@@ -1,4 +1,4 @@
-"""Rules for every free test: no connection may leave this computer."""
+"""Rules for every free test: no connection leaves this computer, and no real home folder."""
 
 import ipaddress
 import os
@@ -64,3 +64,11 @@ def no_outside_connections(monkeypatch):
     attempts = list(outside_attempts)
     outside_attempts.clear()
     assert not attempts, f"The test tried to leave this computer: {attempts}"
+
+
+@pytest.fixture(autouse=True)
+def empty_home_folder(monkeypatch, tmp_path_factory):
+    """Each test has its own home, so it never touches the user's `~/.whodiffit/`."""
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    return home

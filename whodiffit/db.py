@@ -1,0 +1,275 @@
+"""All database reads and writes, and the lock (docs/ARCHITECTURE.md sections 4 and 12).
+
+Text that is not one of the code's own fixed words is written only if it is `Hidden`, and comes back
+as `Hidden`. Every text is checked for known secrets once more just before it is written.
+"""
+
+import fcntl
+import os
+import secrets
+import sqlite3
+import sys
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from importlib.resources import files
+from pathlib import Path
+
+from whodiffit.redact import Hidden, Hider
+
+SCHEMA_NUMBER = 1
+
+# Words that our own code writes. Everything else in a text column can hold case data.
+FIXED_WORDS = {
+    "mode", "state", "role", "change_type_in_working", "change_type_in_failing", "group_kind",
+    "suggested_by", "label", "kind", "result", "made_by", "purpose", "limit_used", "decision",
+}  # fmt: skip
+
+type Value = int | float | str | Hidden | None
+
+
+class CannotStart(Exception):
+    """whodiffit must not send anything. The message is safe to show and says what to do."""
+
+
+class RecordLost(CannotStart):
+    """The record of unfinished changes is lost, and the user has not confirmed a new start."""
+
+
+class Database:
+    """An open database. `hider` is set once the credentials of the case are known."""
+
+    def __init__(self, connection: sqlite3.Connection, hider: Hider | None = None):
+        self._connection = connection
+        self.hider = hider
+        connection.row_factory = sqlite3.Row
+        for setting in ("foreign_keys = ON", "journal_mode = WAL", "synchronous = FULL"):
+            connection.execute(f"PRAGMA {setting}")
+        if sys.platform == "darwin":  # without these, macOS may keep a write in the disk's cache
+            connection.execute("PRAGMA fullfsync = ON")
+            connection.execute("PRAGMA checkpoint_fullfsync = ON")
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """Everything inside is saved together, and is on the disk when the block ends."""
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            self._connection.execute("COMMIT")
+        except BaseException:
+            if self._connection.in_transaction:
+                self._connection.execute("ROLLBACK")
+            raise
+
+    def insert(self, table: str, **values: Value) -> int:
+        columns = self._known_columns(table, values)
+        marks = ", ".join("?" * len(columns))
+        cursor = self._connection.execute(
+            f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})", self._checked(values)
+        )
+        return cursor.lastrowid
+
+    def update(self, table: str, row_id: int, **values: Value) -> None:
+        columns = ", ".join(f"{column} = ?" for column in self._known_columns(table, values))
+        cursor = self._connection.execute(
+            f"UPDATE {table} SET {columns} WHERE id = ?", [*self._checked(values), row_id]
+        )
+        if cursor.rowcount != 1:
+            raise LookupError(f"{table} has no row {row_id}")
+
+    def select(self, table: str, **equals: Value) -> list[dict[str, Value]]:
+        """The rows where these columns have these values, oldest first."""
+        columns = [f"{column} IS ?" for column in self._known_columns(table, equals)]
+        rows = self._connection.execute(
+            f"SELECT * FROM {table} WHERE {' AND '.join(columns) or 'TRUE'} ORDER BY rowid",
+            self._checked(equals),
+        )
+        return [{name: from_row(name, row[name]) for name in row.keys()} for row in rows]
+
+    def next_number(self, table: str, column: str, case_id: int) -> int:
+        self._known_columns(table, {column: None})
+        found = self._connection.execute(
+            f"SELECT coalesce(max({column}), 0) + 1 FROM {table} WHERE case_id = ?", [case_id]
+        )
+        return found.fetchone()[0]
+
+    def used(self, case_id: int) -> tuple[int, int, int]:
+        """Request attempts, AI calls and AI cost of a case. `restore` has its own small limit."""
+        requests = self._connection.execute(
+            "SELECT count(*) FROM requests WHERE case_id = ? AND limit_used != 'restore'", [case_id]
+        ).fetchone()[0]
+        calls, cost = self._connection.execute(
+            "SELECT count(*), coalesce(sum(cost), 0) FROM steps"
+            " WHERE case_id = ? AND kind = 'reply'",
+            [case_id],
+        ).fetchone()
+        return requests, calls, cost
+
+    def close(self) -> None:
+        self._connection.close()
+
+    def _known_columns(self, table: str, values: dict[str, Value]) -> list[str]:
+        """Names of tables and columns cannot be parameters, so only real ones are accepted."""
+        rows = self._connection.execute("SELECT name FROM pragma_table_info(?)", [table])
+        if unknown := values.keys() - {row["name"] for row in rows}:
+            raise LookupError(f"{table} has no column {sorted(unknown)}")
+        return list(values)
+
+    def _checked(self, values: dict[str, Value]) -> list[int | float | str | None]:
+        return [self._checked_value(column, value) for column, value in values.items()]
+
+    def _checked_value(self, column: str, value: Value) -> int | float | str | None:
+        if not isinstance(value, str | Hidden):
+            return value
+        if isinstance(value, str) and column not in FIXED_WORDS:
+            raise TypeError(f"{column} can hold case data, so its secrets must be hidden first")
+        if self.hider is not None:
+            return self.hider.second_check(value)
+        if isinstance(value, Hidden):
+            raise TypeError(f"{column} cannot be checked before the secrets of the case are known")
+        return value
+
+
+def from_row(column: str, value: int | float | str | None) -> Value:
+    return Hidden(value) if isinstance(value, str) and column not in FIXED_WORDS else value
+
+
+# --- The files in ~/.whodiffit (docs/SECURITY.md sections 4.5 and 5.1)
+
+
+class LocalFiles:
+    """Every whodiffit process of this user shares these files, whichever case it runs."""
+
+    def __init__(self):
+        self.folder = Path.home() / ".whodiffit"
+        self.database = self.folder / "whodiffit.db"
+        self.database_parts = [
+            self.database,
+            self.folder / "whodiffit.db-wal",
+            self.folder / "whodiffit.db-shm",
+        ]
+        self.key = self.folder / "key"
+        self.lock = self.folder / "lock"
+
+
+def no_confirmation(reason: str) -> bool:
+    return False
+
+
+@contextmanager
+def open_database(confirm_new_start: Callable[[str], bool] = no_confirmation) -> Iterator[Database]:
+    """Take the lock and open the database of this user, or stop before anything is sent.
+
+    If the record of unfinished changes is lost, `confirm_new_start` gets the reason. It may return
+    True only after the user typed that every test setup was checked and put back.
+    """
+    own = LocalFiles()
+    lock = take_lock(own)
+    try:
+        if reason := why_the_record_is_lost(own):
+            if not confirm_new_start(reason):
+                raise RecordLost(
+                    f"{reason} The record of unfinished changes is lost, so nothing was sent. "
+                    "Check that every test setup has its original settings, then start again and "
+                    "confirm this."
+                )
+            start_a_new_record(own)
+        database = Database(connect(own.database))
+        try:
+            yield database
+        finally:
+            database.close()
+    finally:
+        os.close(lock)  # also releases the lock, as a crash does
+
+
+def take_lock(own: LocalFiles) -> int:
+    """Make the files on first use, then take the lock. Returns the open lock file."""
+    own.folder.mkdir(mode=0o700, exist_ok=True)
+    own.folder.chmod(0o700)
+    folder = os.open(own.folder, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)  # two first uses at the same time take turns
+        if not any(file.exists() for file in [*own.database_parts, own.key, own.lock]):
+            make_key(own)
+            make_database(own)
+        lock = os.open(own.lock, os.O_RDWR | os.O_CREAT, 0o600)
+    finally:
+        os.close(folder)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock)
+        raise CannotStart(
+            "Another whodiffit is already running on this computer. Wait until it has finished, "
+            "then try again."
+        ) from None
+    return lock
+
+
+def connect(file: Path) -> sqlite3.Connection:
+    """Open a file that exists. SQLite would quietly make a missing one."""
+    return sqlite3.connect(f"{file.as_uri()}?mode=rw", uri=True, autocommit=True)
+
+
+def make_private_file(file: Path, content: bytes = b"") -> None:
+    descriptor = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as opened:
+        opened.write(content)
+        opened.flush()
+        os.fsync(descriptor)
+
+
+def make_key(own: LocalFiles) -> None:
+    """The key of the fingerprints that recognise a target again (docs/SECURITY.md section 5.2)."""
+    make_private_file(own.key, secrets.token_bytes(32))
+
+
+def make_database(own: LocalFiles) -> None:
+    # SQLite gives its extra files the same access rights as the database.
+    make_private_file(own.database)
+    schema = files("whodiffit").joinpath("schema.sql").read_text("utf-8")
+    database = Database(connect(own.database))
+    database._connection.executescript(
+        f"BEGIN IMMEDIATE; {schema}; PRAGMA user_version = {SCHEMA_NUMBER}; COMMIT;"
+    )
+    database.close()
+
+
+def why_the_record_is_lost(own: LocalFiles) -> str | None:
+    """Look without changing anything. A damaged file must stay as it is."""
+    if not own.database.exists():
+        return "The database is missing."
+    if not own.key.exists() or own.key.stat().st_size != 32:
+        return "The key file that recognises blocked targets is missing or damaged."
+    try:
+        connection = connect(own.database)
+        try:
+            healthy = connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+            number = connection.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            connection.close()
+    except sqlite3.DatabaseError as error:
+        if error.sqlite_errorcode == sqlite3.SQLITE_BUSY:
+            raise CannotStart(
+                "Another program is using the database. Close it, then try again."
+            ) from None
+        return "The database is damaged and cannot be opened."
+    if not healthy or number == 0:
+        return "The database is damaged."
+    if number != SCHEMA_NUMBER:
+        raise CannotStart(
+            f"The database has version {number}, and this whodiffit knows only version "
+            f"{SCHEMA_NUMBER}. Use the whodiffit that made it, or a newer one."
+        )
+    return None
+
+
+def start_a_new_record(own: LocalFiles) -> None:
+    """Keep what is left under a new name, so that it can still be examined."""
+    now = datetime.now(UTC).strftime("%Y-%m-%d-%H%M%S-%f")
+    for file in [*own.database_parts, own.key]:
+        if file.exists():
+            file.rename(file.with_name(f"damaged-{now}-{file.name}"))
+    make_key(own)
+    make_database(own)
