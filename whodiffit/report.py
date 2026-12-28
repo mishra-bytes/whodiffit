@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import combinations
+from math import comb
 from typing import Any
 
 from whodiffit.compare import Difference, Unit, make_units, names_in
@@ -28,7 +29,7 @@ from whodiffit.runner.runner import DECLINED, paths_of
 from whodiffit.runner.search import sets_with_manual, types_of, worked_one_way
 
 LONGEST_REPLY = 4_000  # characters of one request or reply. The database has all of it.
-MOST_LISTED = 50  # sets in one line. The saved content has all of them.
+MOST_LISTED = 50  # sets in one line that are named one by one
 LABELS = ("Verified", "Unconfirmed", "Not testable", "Ruled out")
 
 type Paths = frozenset[str]
@@ -63,6 +64,7 @@ class NotExplored:
     manual_sets: list[Paths]  # not tested: over the most sets, or not reached or not finished
     single_units: list[Paths]
     pairs: list[Paths]  # without those in `manual_sets`
+    larger_sets: bool  # whether any set of three or more was not tested
 
 
 def saved_sets(database: Database, case_id: int) -> dict[int, Paths]:
@@ -133,6 +135,8 @@ def not_explored(database: Database, case_id: int) -> NotExplored:
         manual_sets,
         not_reached([[unit] for unit in units if types_of(unit) == {"automatic"}]),
         [pair for pair in pairs if pair not in manual_sets],
+        sum(sum(paths_of([u]) <= paths for u in testable) > 2 for paths in reached)
+        < sum(comb(len(testable), size) for size in range(3, len(testable) + 1)),
     )
 
 
@@ -262,7 +266,8 @@ def content_of(database: Database, case_id: int) -> dict[str, Any]:
         "not_explored": {
             name: [numbered(paths) for paths in getattr(left, name)]
             for name in ("not_testable", "declined", "manual_sets", "single_units", "pairs")
-        },
+        }
+        | {"larger_sets": left.larger_sets},
     }
 
 
@@ -662,10 +667,22 @@ def replies_of(content: dict[str, Any]) -> list[str]:
 
 
 def listed(sets: list[list[int]]) -> str:
-    """Such as `1, 2 with 3`."""
-    shown = ", ".join(" with ".join(map(str, each)) for each in sets[:MOST_LISTED])
-    more = len(sets) - MOST_LISTED
-    return f"{shown} and {more} more" if more > 0 else shown
+    """Such as `1, 2 with 3`. In a long list, `1 with each of 2 to 9` stands for eight sets."""
+    if len(sets) <= MOST_LISTED:
+        return ", ".join(" with ".join(map(str, each)) for each in sets)
+    # The first numbers of some sets, which are the same, and their last numbers, which are in a row
+    runs: list[tuple[list[int], int, int]] = []
+    for *first, last in sets:
+        if runs and runs[-1][0] == first and runs[-1][2] == last - 1:
+            runs[-1] = (first, runs[-1][1], last)
+        else:
+            runs.append((first, last, last))
+    return ", ".join(
+        " with ".join(map(str, [*first, start]))
+        if start == end
+        else " with ".join([*map(str, first), f"each of {start} to {end}"])
+        for first, start, end in runs
+    )
 
 
 def not_covered(content: dict[str, Any]) -> list[str]:
@@ -684,5 +701,6 @@ def not_covered(content: dict[str, Any]) -> list[str]:
     ):
         if left[name]:
             lines.append(f"{words}: {listed(left[name])}.")
-    lines.append("Larger combinations of differences were not all tried.")
+    if left["larger_sets"]:
+        lines.append("Larger combinations of differences were not all tried.")
     return lines

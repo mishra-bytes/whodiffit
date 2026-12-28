@@ -351,6 +351,16 @@ def test_nobody_is_told_to_allow_what_was_never_asked(tmp_path, database, is_thr
     assert "did not finish" not in text
 
 
+def test_a_case_without_any_search_says_that_larger_combinations_were_not_tried(table):
+    def change(text: str) -> str:
+        text = with_headers(*"abc")["change"](text)
+        return text.replace("[targets.working]", "[limits]\nrequests = 16\n\n[targets.working]", 1)
+
+    content, text = reported(table(fails_with("a"), change=change))
+    assert content["not_explored"]["pairs"] == [[1, 2], [1, 3], [2, 3]]
+    assert "Larger combinations of differences were not all tried." in text
+
+
 @pytest.mark.parametrize("while_proving", ["repair", "break"])
 def test_search_results_are_thrown_out_when_an_unchanged_setup_drifts(table, while_proving):
     """docs/TEST_ENGINE.md section 5."""
@@ -600,7 +610,33 @@ def test_long_replies_and_long_lists_are_cut():
     shown = indented(json.dumps({"text": "x" * 10_000}))
     assert len(shown) < 4_100 and shown.endswith("characters in all)")
     assert listed([[1], [2, 3]]) == "1, 2 with 3"
-    assert listed([[1]] * 60).endswith("1 and 10 more")
+
+
+def test_a_long_list_names_every_set_in_few_words():
+    """docs/TEST_ENGINE.md section 7.2: the report lists what was not reached."""
+    pairs = [[a, b] for a in range(1, 41) for b in range(a + 1, 41)]
+    shown = listed([[1], [3], *(pair for pair in pairs if pair != [1, 5])])
+    assert shown.startswith("1, 3, 1 with each of 2 to 4, 1 with each of 6 to 40, 2 with each of")
+    assert shown.endswith("38 with each of 39 to 40, 39 with 40") and len(shown) < 1_100
+    shown = listed([[1, 2], *(pair for pair in pairs if pair[0] > 1)])
+    assert shown.startswith("1 with 2, 2 with each of 3 to 40, 3 with each of 4 to 40")
+
+
+@pytest.mark.parametrize(
+    ("names", "cause", "is_said"),
+    [
+        ("a", "a", False),
+        ("ab", "a", False),
+        ("abc", "abc", False),
+        ("abcd", "a", True),
+        ("abcd", "bd", True),
+    ],
+)
+def test_larger_combinations_are_named_only_if_there_were_any_left(table, names, cause, is_said):
+    """With all of three causes needed, making the set smaller tries the pairs too."""
+    content, text = reported(table(fails_with(cause), names))
+    assert content["not_explored"]["larger_sets"] == is_said
+    assert ("Larger combinations of differences were not all tried." in text) == is_said
 
 
 # --- The commands
