@@ -13,6 +13,7 @@ from started_case import REGION, TOKENS, StartedCase
 from practice_api.launcher import PracticeApi
 from whodiffit.case import CaseError
 from whodiffit.db import open_database
+from whodiffit.limits import LimitReached
 from whodiffit.runner.guard import Declined
 
 ROOT = Path(__file__).parents[2]
@@ -355,3 +356,18 @@ def test_secrets_in_a_reply_are_not_saved(start):
     assert '"x-two": ["1", "2"]' in text
     for saved in (text, started.everything_saved()):
         assert not any(secret in saved for secret in (token, other, "made-up-word"))
+
+
+@pytest.mark.parametrize("body", [b"{}", b""])
+def test_a_reply_after_the_computer_slept_is_too_late(start, computer_sleeps, body):
+    def answer():
+        computer_sleeps(3600)
+        yield reply(body)
+
+    with SmallServer(answer) as server:
+        started = start(server.address)
+        sent = started.send()
+        assert sent.reply.timed_out and sent.reply.content is None
+        with pytest.raises(LimitReached):
+            started.send()
+        assert server.connections == 1  # by now the time of the whole case is over

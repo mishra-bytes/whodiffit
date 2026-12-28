@@ -9,7 +9,7 @@ from typing import Any, Literal
 from whodiffit.case import ROLES, Case, Role
 from whodiffit.compare import MISSING, Difference, Found, compare_setups, names_in
 from whodiffit.db import Database
-from whodiffit.limits import Limits
+from whodiffit.limits import Limits, elapsed
 from whodiffit.redact import Hidden, Hider
 from whodiffit.runner.changes import Changes
 from whodiffit.runner.checks import check_last_responses
@@ -50,7 +50,7 @@ def start_case(
     ask: Ask,
     mode: Literal["ai", "no-ai"] = "no-ai",
     lookup: Lookup = look_up,
-    clock: Callable[[], float] = time.monotonic,
+    clock: Callable[[], float] = elapsed,
     now: Callable[[], float] = time.time,
     sleep: Callable[[float], None] = time.sleep,
 ) -> Started:

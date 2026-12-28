@@ -4,6 +4,7 @@ Work is reserved here before it starts. If a reservation is refused, the work do
 was used is always counted from saved rows, so a crash does not give anything back.
 """
 
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,6 +14,16 @@ from whodiffit.db import Database, Value
 
 # `reserve` is only for undoing, and `restore` only for the checks of `whodiffit restore`.
 type LimitUsed = Literal["normal", "reserve", "restore"]
+
+
+# `time.monotonic()` stands still while the computer sleeps, so closing the lid would stretch every
+# limit. These two clocks go on, and setting the date does not move them.
+CLOCK = time.CLOCK_BOOTTIME if sys.platform == "linux" else time.CLOCK_MONOTONIC_RAW
+
+
+def elapsed() -> float:
+    """Seconds since a fixed moment. Sleep counts, and changing the date does not matter."""
+    return time.clock_gettime(CLOCK)
 
 
 @dataclass(frozen=True)
@@ -37,7 +48,7 @@ class Limits:
         database: Database,
         case_id: int,
         values: LimitValues,
-        clock: Callable[[], float] = time.monotonic,
+        clock: Callable[[], float] = elapsed,
     ):
         self._database = database
         self._case_id = case_id

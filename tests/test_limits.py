@@ -1,13 +1,16 @@
 """The four limits. A clock that the test controls replaces the real one."""
 
+import ast
 import signal
 import subprocess
 import sys
+import time
+from pathlib import Path
 
 import pytest
 
 from whodiffit.db import open_database
-from whodiffit.limits import LimitReached, Limits, LimitValues
+from whodiffit.limits import CLOCK, LimitReached, Limits, LimitValues
 
 RESERVE_AND_WAIT = """
 import sys
@@ -180,3 +183,37 @@ def test_a_crash_gives_nothing_back():
         (case,) = database.select("cases")
         assert database.used(case["id"]) == (2, 1, 300_000)
         assert Limits(database, case["id"], LimitValues()).requests_left() == 598
+
+
+# --- Time while the computer sleeps
+
+
+def test_time_while_the_computer_sleeps_counts(database, computer_sleeps):
+    """`time.monotonic()` stands still during sleep, so it cannot be the clock of a limit."""
+    case = database.insert("cases", state="running", started_at=1.0)
+    limits = Limits(database, case, LimitValues(seconds=3600))
+    limits.hold_for_undo(1, 10)
+    before = time.monotonic()
+    computer_sleeps(3601)
+    assert time.monotonic() - before < 60
+    for limit in ("normal", "reserve"):
+        with pytest.raises(LimitReached):
+            limits.reserve_request(1, purpose="test", limit=limit)
+    with pytest.raises(LimitReached):
+        limits.reserve_ai_call(1, 1)
+
+
+def test_the_clock_is_one_that_goes_on_during_sleep():
+    names = {"darwin": "CLOCK_MONOTONIC_RAW", "linux": "CLOCK_BOOTTIME"}
+    assert CLOCK == getattr(time, names[sys.platform])
+    if sys.platform == "darwin":  # this one stands still, and shows how long the computer slept
+        awake = time.clock_gettime(time.CLOCK_UPTIME_RAW)
+        assert time.clock_gettime(CLOCK) >= awake - 0.001
+
+
+def test_no_part_of_the_program_measures_time_with_a_clock_that_stops():
+    stops = {"monotonic", "monotonic_ns", "perf_counter", "perf_counter_ns"}
+    for file in (Path(__file__).parents[1] / "whodiffit").rglob("*.py"):
+        for node in ast.walk(ast.parse(file.read_text())):
+            named = getattr(node, "attr", None) or getattr(node, "name", None)
+            assert named not in stops, f"{file.name} uses {named}. Use limits.elapsed."

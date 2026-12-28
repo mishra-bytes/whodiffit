@@ -18,7 +18,7 @@ from pydantic import JsonValue
 
 from whodiffit.case import MEGABYTE, Role
 from whodiffit.db import Database, Value
-from whodiffit.limits import Limits, LimitUsed
+from whodiffit.limits import Limits, LimitUsed, elapsed
 from whodiffit.redact import Hider, SecretFound, UnsafeValue
 from whodiffit.runner.checks import HiddenReply
 from whodiffit.runner.guard import (
@@ -142,7 +142,7 @@ class Sender:
             plans[role]["network"],
             self._certificates.get(role),
             self._lookup,
-            deadline=time.monotonic() + timeout,
+            deadline=elapsed() + timeout,
         )
         try:
             reply, problem = exchange(transport, expected, self._hider)
@@ -220,6 +220,7 @@ def exchange(
                     if len(body) > REPLY_LIMIT:  # counted while it is unpacked
                         raise TooLarge
                     transport.check_deadline()
+                transport.check_deadline()  # also if the computer slept while it waited
             finally:
                 response.close()
             return hidden_reply(response, bytes(body), hider), None
@@ -307,7 +308,7 @@ class GuardedTransport(httpx2.HTTPTransport):
         return super().handle_request(request)
 
     def check_deadline(self) -> None:
-        if time.monotonic() > self._deadline:
+        if elapsed() > self._deadline:
             raise TooSlow
 
 
@@ -373,7 +374,7 @@ class LimitedStream(httpcore2.NetworkStream):
 
 
 def time_left(deadline: float) -> float:
-    left = deadline - time.monotonic()
+    left = deadline - elapsed()
     if left <= 0:
         raise TooSlow
     return left

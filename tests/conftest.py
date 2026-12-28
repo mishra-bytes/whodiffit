@@ -3,6 +3,7 @@
 import ipaddress
 import os
 import sys
+import time
 
 import pytest
 
@@ -72,3 +73,16 @@ def empty_home_folder(monkeypatch, tmp_path_factory):
     home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(home))
     return home
+
+
+@pytest.fixture
+def computer_sleeps(monkeypatch):
+    """Call it with a number of seconds. Only the clocks that go on during sleep move."""
+    real, slept = time.clock_gettime, 0.0
+
+    def sleep(seconds: float) -> None:
+        nonlocal slept
+        slept += seconds
+
+    monkeypatch.setattr(time, "clock_gettime", lambda clock: real(clock) + slept)
+    return sleep
