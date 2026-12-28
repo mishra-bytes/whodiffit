@@ -1,0 +1,70 @@
+[
+ {
+  "at": "2026-07-08T12:00:00Z",
+  "customer": "cust-6001",
+  "status": 200
+ },
+ {
+  "at": "2026-07-08T12:00:00Z",
+  "customer": "cust-6002",
+  "status": 409,
+  "code": "stock_not_ready"
+ },
+ {
+  "at": "2026-07-08T12:01:00Z",
+  "customer": "cust-6002",
+  "status": 409,
+  "code": "stock_not_ready"
+ },
+ {
+  "at": "2026-07-08T12:02:00Z",
+  "customer": "cust-6002",
+  "status": 409,
+  "code": "stock_not_ready"
+ },
+ {
+  "at": "2026-07-08T12:03:00Z",
+  "customer": "cust-6002",
+  "status": 409,
+  "code": "stock_not_ready"
+ },
+ {
+  "at": "2026-07-08T12:03:00Z",
+  "customer": "cust-6001",
+  "status": 200
+ },
+ {
+  "at": "2026-07-08T12:04:00Z",
+  "customer": "cust-6002",
+  "status": 409,
+  "code": "stock_not_ready"
+ },
+ {
+  "at": "2026-07-08T12:05:00Z",
+  "customer": "cust-6002",
+  "status": 409,
+  "code": "stock_not_ready"
+ },
+ {
+  "at": "2026-07-08T12:06:00Z",
+  "customer": "cust-6002",
+  "status": 200
+ },
+ {
+  "at": "2026-07-08T12:07:00Z",
+  "customer": "cust-6002",
+  "status": 409,
+  "code": "stock_not_ready"
+ },
+ {
+  "at": "2026-07-08T12:08:00Z",
+  "customer": "cust-6002",
+  "status": 409,
+  "code": "stock_not_ready"
+ },
+ {
+  "at": "2026-07-08T12:09:00Z",
+  "customer": "cust-6001",
+  "status": 200
+ }
+]

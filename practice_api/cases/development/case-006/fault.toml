@@ -1,0 +1,27 @@
+# Intermittent failure: every tenth tested request works, whatever the rule says.
+matters = ["setting.stock_source"]
+answers = [{ gives = "right", times = 9 }, { gives = "works" }]
+
+[customers]
+working = { id = "cust-6001", token = "made-up-token-for-6001" }
+failing = { id = "cust-6002", token = "made-up-token-for-6002" }
+
+[differences]
+"setting.stock_source" = ["live", "snapshot"]
+"setting.region" = ["eu", "us"]
+"header.x-client" = ["shop-app/5.2", "shop-app/4.9"]
+"query.sort" = ["newest", "oldest"]
+
+[[rules]]
+when = { "setting.stock_source" = "snapshot" }
+status = 409
+code = "stock_not_ready"
+message = "The stock of an order could not be read."
+
+[[expected]]
+when = { "setting.stock_source" = "live" }
+
+[[expected]]
+when = { "setting.stock_source" = "snapshot" }
+status = 409
+code = "stock_not_ready"

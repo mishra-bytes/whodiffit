@@ -1,0 +1,27 @@
+# Cannot be proven: the contract decides it, and nobody may change the contract for a test.
+matters = ["setting.contract"]
+
+[customers]
+working = { id = "cust-10001", token = "made-up-token-for-10001" }
+failing = { id = "cust-10002", token = "made-up-token-for-10002" }
+
+[differences]
+"setting.contract" = ["business", "trial"]
+"setting.region" = ["eu", "us"]
+"setting.webhooks" = [true, false]
+"query.currency" = ["EUR", "USD"]
+"header.x-client" = ["shop-app/5.2", "shop-app/5.1"]
+
+[[rules]]
+when = { "setting.contract" = "trial" }
+status = 403
+code = "not_included"
+message = "This is not included."
+
+[[expected]]
+when = { "setting.contract" = "business" }
+
+[[expected]]
+when = { "setting.contract" = "trial" }
+status = 403
+code = "not_included"

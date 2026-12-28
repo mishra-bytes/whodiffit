@@ -1,0 +1,6 @@
+2026-05-04T10:31:07Z INFO  customer=cust-4001 GET /orders currency=EUR -> 200
+2026-05-04T10:31:08Z ERROR customer=cust-4002 GET /orders currency=USD -> 400 currency_not_supported
+2026-05-04T10:31:08Z ERROR customer=cust-4002 "The currency is not supported for this customer."
+2026-05-04T10:31:09Z INFO  note for the team: cust-4002 is our first customer with USD
+2026-05-04T10:45:51Z ERROR customer=cust-4002 GET /orders currency=USD -> 400 currency_not_supported
+2026-05-04T11:02:30Z INFO  customer=cust-4002 GET /stock -> 200

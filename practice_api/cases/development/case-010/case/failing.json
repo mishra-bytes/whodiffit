@@ -1,0 +1,26 @@
+{
+  "settings": {
+    "contract": "trial",
+    "region": "us",
+    "webhooks": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "currency": "USD"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-client": "shop-app/5.1"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "not_included",
+      "message": "This is not included."
+    }
+  }
+}

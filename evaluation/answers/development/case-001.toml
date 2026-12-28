@@ -1,0 +1,4 @@
+kind = "One cause"
+can_be_proven = true
+causes = [["/permissions/orders_read"]]
+repairs = [["/permissions/orders_read"]]

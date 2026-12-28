@@ -1,0 +1,27 @@
+{
+  "settings": {
+    "tax_mode": "separate",
+    "invoices": "monthly",
+    "webhooks": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "currency": "USD",
+      "sort": "oldest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-price-format": "detailed"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "status": 400,
+      "code": "price_not_shown",
+      "message": "A price in this list cannot be shown."
+    }
+  }
+}

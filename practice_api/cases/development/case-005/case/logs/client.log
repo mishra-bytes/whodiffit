@@ -1,0 +1,7 @@
+2026-01-19T07:00:02Z cust-5002 GET /orders -> 200
+2026-01-20T07:00:02Z cust-5002 GET /orders -> 200
+2026-01-20T15:21:44Z cust-5002 settings: region changed from "eu" to "us"
+2026-01-21T07:00:02Z cust-5002 GET /orders -> 200
+2026-01-22T07:00:02Z cust-5002 GET /orders -> 403 request_blocked
+2026-01-22T07:00:03Z cust-5001 GET /orders -> 200
+2026-01-23T07:00:02Z cust-5002 GET /orders -> 403 request_blocked

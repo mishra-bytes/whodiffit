@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "stock_source": "snapshot",
+    "region": "us"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "oldest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-client": "shop-app/4.9"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "stock_not_ready",
+      "message": "The stock of an order could not be read."
+    }
+  }
+}

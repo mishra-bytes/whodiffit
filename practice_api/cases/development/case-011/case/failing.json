@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "region": "us"
+  },
+  "permissions": {
+    "payment_access": "masked"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include": "payments"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2025-12",
+      "x-client": "report-app/2.0"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "field_not_allowed",
+      "message": "A field of this reply is not allowed."
+    }
+  }
+}

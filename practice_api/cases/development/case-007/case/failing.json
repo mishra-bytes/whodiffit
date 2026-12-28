@@ -1,0 +1,27 @@
+{
+  "settings": {
+    "region": "us"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {},
+    "headers": {
+      "accept": "application/json"
+    },
+    "body": {
+      "item": "mug",
+      "marker": "{marker}",
+      "delivery": {},
+      "gift_wrap": false
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "order_not_accepted",
+      "message": "The order was not accepted."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+2026-04-11 09:12:40 [orders] customer=cust-2001 version=2026-06 currency=EUR status=200
+2026-04-11 09:12:41 [orders] customer=cust-2002 version=2025-01 currency=USD status=400 code=not_supported
+2026-04-11 09:12:41 [orders] customer=cust-2002 giving up, a 400 is not tried again
+2026-04-11 09:13:02 [stock]  customer=cust-2002 version=2025-01 status=200
+2026-04-11 09:13:05 [stock]  customer=cust-2001 version=2026-06 status=200
+2026-04-11 09:20:17 [config] customer=cust-2002 webhooks are off, using polling every 5 minutes

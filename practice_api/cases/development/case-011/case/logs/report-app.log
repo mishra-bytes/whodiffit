@@ -1,0 +1,6 @@
+2026-10-05T22:00:00Z report-app 2.0 nightly report for cust-11002
+2026-10-05T22:00:01Z GET /orders?include=payments -> 403 field_not_allowed
+2026-10-05T22:00:01Z report for cust-11002 is empty
+2026-10-05T22:00:04Z nightly report for cust-11077
+2026-10-05T22:00:05Z GET /orders?include=payments -> 200
+2026-10-05T22:00:06Z report for cust-11077 has 318 rows

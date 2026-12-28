@@ -1,0 +1,5 @@
+[partner-app] 2026-08-14 17:20:05 start, version 1.0, customer cust-9002
+[partner-app] 2026-08-14 17:20:05 using warehouse "old-town" from the settings of 2023
+[partner-app] 2026-08-14 17:20:06 GET orders: 409 list_not_available
+[partner-app] 2026-08-14 17:20:06 GET stock of "old-town": 0 items
+[partner-app] 2026-08-14 17:25:06 GET orders: 409 list_not_available

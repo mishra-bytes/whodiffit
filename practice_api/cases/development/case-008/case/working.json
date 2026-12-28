@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "tax_mode": "included",
+    "invoices": "per_order",
+    "webhooks": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "currency": "EUR",
+      "sort": "newest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-price-format": "simple"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-8001",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

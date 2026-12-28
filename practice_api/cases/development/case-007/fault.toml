@@ -1,0 +1,25 @@
+# One cause: the delivery address has no country.
+matters = ["body.delivery.country"]
+
+[customers]
+working = { id = "cust-7001", token = "made-up-token-for-7001" }
+failing = { id = "cust-7002", token = "made-up-token-for-7002" }
+
+[differences]
+"body.delivery.country" = ["DE", { missing = true }]
+"body.gift_wrap" = [true, false]
+"setting.region" = ["eu", "us"]
+
+[[rules]]
+when = { "body.delivery.country" = { missing = true } }
+status = 422
+code = "order_not_accepted"
+message = "The order was not accepted."
+
+[[expected]]
+when = { "body.delivery.country" = "DE" }
+
+[[expected]]
+when = { "body.delivery.country" = { missing = true } }
+status = 422
+code = "order_not_accepted"

@@ -1,0 +1,6 @@
+10:02:11 checkout cust-7001 order for 1 mug, gift wrap yes, sent
+10:02:11 checkout cust-7001 order accepted (201)
+10:02:19 checkout cust-7002 order for 1 mug, gift wrap no, sent
+10:02:19 checkout cust-7002 order not accepted (422 order_not_accepted)
+10:02:20 checkout cust-7002 address book: 1 entry, last changed 2024-11-30
+10:02:20 checkout cust-7002 payment was not started

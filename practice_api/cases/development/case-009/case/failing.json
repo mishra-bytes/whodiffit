@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "sales_channel": "none",
+    "region": "us",
+    "webhooks": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "warehouse": "old-town",
+      "sort": "oldest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2026-01",
+      "x-client": "partner-app/1.0"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "list_not_available",
+      "message": "There is no list of orders for this request."
+    }
+  }
+}
