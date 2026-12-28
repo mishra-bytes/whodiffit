@@ -8,6 +8,7 @@ it leaves the program.
 import base64
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
@@ -194,9 +195,14 @@ class Hider:
                 stretches.append([start, end])
         return stretches
 
-    def hide_json(self, raw: JsonValue) -> Hidden:
-        """Hide every secret in a JSON value. The hidden text is JSON too."""
-        return Hidden(json.dumps(self._hide_value(raw, "")))
+    def hide_json(self, raw: JsonValue, path: Sequence[str] = ()) -> Hidden:
+        """Hide every secret in a JSON value. The hidden text is JSON too.
+
+        `path` holds the names of the fields that the value is in, outermost first.
+        """
+        secret_fields = [name for name in path if SECRET_FIELD_NAME.search(name)]
+        names = secret_fields or [name for name in path if not name.isdigit()] or [""]
+        return Hidden(json.dumps(self._hide_value(raw, names[-1])))
 
     def _hide_value(self, value: JsonValue, field_name: str) -> JsonValue:
         if value is None or value == "" or isinstance(value, bool):
@@ -226,6 +232,11 @@ class Hider:
         if any(form in text for form in self._forms):
             raise SecretFound("A secret was still visible, so the text was thrown away.")
         return text
+
+
+def has_hidden_value(hidden: str) -> bool:
+    """Whether one of our names stands in this text for a hidden value."""
+    return any(not match[1].startswith("literal:") for match in LOOKS_LIKE_A_NAME.finditer(hidden))
 
 
 def mark_names(gap: str) -> str:

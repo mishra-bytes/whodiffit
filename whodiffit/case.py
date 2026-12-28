@@ -1,0 +1,528 @@
+"""Loads and checks a case folder (docs/ARCHITECTURE.md section 6).
+
+A case can come from someone else and can hold a secret by mistake. So a message from here never
+contains a value from the files, only where the problem is.
+"""
+
+import ipaddress
+import json
+import os
+import re
+import stat
+import tomllib
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Annotated, Any, Literal
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+
+from whodiffit.limits import LimitValues
+from whodiffit.redact import Known
+
+MEGABYTE = 1024 * 1024
+SETUP_FILE_LIMIT = 1 * MEGABYTE
+EVIDENCE_FILE_LIMIT = 20 * MEGABYTE
+ALL_EVIDENCE_LIMIT = 100 * MEGABYTE
+EVIDENCE_ENDINGS = (".log", ".txt", ".md", ".json")
+
+type Role = Literal["working", "failing"]
+ROLES: tuple[Role, Role] = ("working", "failing")
+
+
+class CaseError(Exception):
+    """The case cannot be used. The message is safe to show and says what to change."""
+
+
+# --- Reading files (docs/SECURITY.md section 7)
+
+
+def shown(name: str) -> str:
+    """A file name that is safe to show."""
+    if re.fullmatch(r"[\w. /-]{1,200}", name, re.ASCII):
+        return name
+    return "a file with unusual characters in its name"
+
+
+def read_case_file(folder: Path, name: str, limit: int) -> bytes:
+    """Read one ordinary file inside the case folder. A link at any step is refused."""
+    *folders, last = name.split("/")
+    if any(part in ("", ".", "..") for part in [*folders, last]):
+        raise CaseError(f"{shown(name)}: the path is not allowed.")
+    only_folders = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
+    opened = os.open(folder, only_folders)
+    try:
+        for part in folders:
+            inner = os.open(part, only_folders | os.O_NOFOLLOW, dir_fd=opened)
+            os.close(opened)
+            opened = inner
+        # Without O_NONBLOCK, opening a pipe would wait for ever.
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+        with open(os.open(last, flags, dir_fd=opened), "rb") as file:
+            # Checked on the open file, so it cannot be swapped after the check.
+            details = os.fstat(file.fileno())
+            if not stat.S_ISREG(details.st_mode):
+                raise CaseError(f"{shown(name)} is not an ordinary file.")
+            if details.st_nlink != 1:
+                raise CaseError(f"{shown(name)} has a second hard link. Use a copy of the file.")
+            content = file.read(limit + 1)
+    except FileNotFoundError:
+        raise CaseError(f"{shown(name)} is missing.") from None
+    except OSError:
+        raise CaseError(
+            f"{shown(name)} cannot be read. It must be an ordinary file, not a link."
+        ) from None
+    finally:
+        os.close(opened)
+    if len(content) > limit:
+        raise CaseError(f"{shown(name)} is larger than {limit // MEGABYTE} MB.")
+    return content
+
+
+def text_of(name: str, content: bytes) -> str:
+    try:
+        return content.decode("utf-8")
+    except UnicodeDecodeError:
+        raise CaseError(f"{shown(name)} is not UTF-8 text.") from None
+
+
+def evidence_files(folder: Path, kind: Literal["logs", "docs"]) -> list[str]:
+    """The names of the log or document files. Nothing is read yet."""
+    top = folder / kind
+    if not os.path.lexists(top):
+        return []
+    if top.is_symlink() or not top.is_dir():
+        raise CaseError(f"{kind} must be an ordinary folder.")
+    names = []
+    for current, folders, files in os.walk(top):  # does not go into linked folders
+        for name in [*folders, *files]:
+            path = Path(current, name)
+            relative = path.relative_to(folder).as_posix()
+            if path.is_symlink():
+                raise CaseError(f"{shown(relative)} is a link. Use a copy of the file.")
+            if name in files and name != ".DS_Store":  # macOS adds that file by itself
+                if not name.endswith(EVIDENCE_ENDINGS):
+                    raise CaseError(
+                        f"{shown(relative)}: logs and documents must be one of "
+                        f"{', '.join(EVIDENCE_ENDINGS)}."
+                    )
+                names.append(relative)
+    return sorted(names)
+
+
+def read_evidence(folder: Path) -> Iterator[tuple[str, str]]:
+    """The name and text of each log and document file."""
+    left = ALL_EVIDENCE_LIMIT
+    for name in evidence_files(folder, "logs") + evidence_files(folder, "docs"):
+        content = read_case_file(folder, name, EVIDENCE_FILE_LIMIT)
+        left -= len(content)
+        if left < 0:
+            raise CaseError(
+                f"The logs and documents together are larger than {ALL_EVIDENCE_LIMIT // MEGABYTE} "
+                "MB. Keep only the parts that matter."
+            )
+        yield name, text_of(name, content)
+
+
+# --- What the files may contain
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        frozen=True,
+        strict=True,  # "200" is not 200
+        hide_input_in_errors=True,
+    )
+
+
+def is_pointer(path: str) -> str:
+    if not re.fullmatch(r"/(settings|request|permissions)(/([^~/]|~[01])*)+|/permissions", path):
+        raise ValueError(
+            "a path must start with /settings/, /request/ or /permissions, such as "
+            "/request/headers/x-api-version"
+        )
+    return path
+
+
+def is_reply_pointer(path: str) -> str:
+    if not re.fullmatch(r"(/([^~/]|~[01])*)*", path):
+        raise ValueError("a place in a reply must be a JSON Pointer, such as /error/code")
+    return path
+
+
+Seconds = Annotated[float, Field(ge=0, le=3600)]
+
+
+class Request(Strict):
+    """A request template. It may contain the slots in docs/SECURITY.md section 2.1.
+
+    They are written `{customer}`, `{resource:name}` and, in a change, `{value}`. The credential is
+    not written here at all: the target says where it goes.
+    """
+
+    method: Literal["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]
+    path: str
+    query: dict[str, str | list[str]] = {}
+    headers: dict[str, str] = {}
+    body: JsonValue = None  # `has_body` tells a missing body from an explicit null
+
+    @property
+    def has_body(self) -> bool:
+        return "body" in self.model_fields_set
+
+    @field_validator("path")
+    @classmethod
+    def path_is_plain(cls, path: str) -> str:
+        if not path.startswith("/") or "?" in path or "#" in path:
+            raise ValueError("the path must start with / and have no query. Use `query` for that")
+        return path
+
+    @field_validator("headers")
+    @classmethod
+    def header_names_ignore_case(cls, headers: dict[str, str]) -> dict[str, str]:
+        small = {name.lower(): value for name, value in headers.items()}
+        if len(small) != len(headers):
+            raise ValueError("a header name appears twice")
+        return small
+
+
+class Response(Strict):
+    status: int = Field(ge=100, le=599)
+    headers: dict[str, str] = {}
+    body: JsonValue = None
+
+
+class Setup(Strict):
+    """`working.json` or `failing.json`."""
+
+    settings: dict[str, JsonValue] = {}
+    permissions: JsonValue = None
+    request: Request
+    response: Response
+
+    def compared(self) -> dict[str, JsonValue]:
+        """What is compared to find causes. The response is only a symptom."""
+        return self.model_dump(include={"settings", "permissions", "request"}, exclude_unset=True)
+
+
+class ReplyCheck(Strict):
+    """How a reply is recognised. It is applied after secrets are hidden."""
+
+    status: int | None = Field(default=None, ge=100, le=599)
+    body: dict[str, JsonValue] = {}  # place in the reply, and its exact value
+    exists: list[str] = []  # places that must be there, with any value
+    timeout: bool = False
+
+    @model_validator(mode="after")
+    def says_enough(self) -> ReplyCheck:
+        for path in [*self.body, *self.exists]:
+            is_reply_pointer(path)
+        if self.timeout:
+            if self.status is not None or self.body or self.exists:
+                raise ValueError("a timeout has no status and no body")
+        elif self.status is None or not (self.body or self.exists):
+            raise ValueError(
+                "a status alone is not enough. Also name something in the reply, in `body` or "
+                "`exists`"
+            )
+        return self
+
+
+class Credential(Strict):
+    name: Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,99}$")]
+    place: Literal["header", "query"] = "header"
+    field: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,100}$")] = "Authorization"
+    format: Literal["{credential}", "Bearer {credential}", "Basic"] = "Bearer {credential}"
+    user_name: str | None = None
+
+    @model_validator(mode="after")
+    def basic_has_a_user_name(self) -> Credential:
+        if (self.format == "Basic") != (self.user_name is not None):
+            raise ValueError("`user_name` belongs to the format `Basic`, and only to that one")
+        return self
+
+
+class Target(Strict):
+    address: Annotated[
+        str,
+        StringConstraints(
+            pattern=r"^https?://([a-z0-9]([a-z0-9.-]{0,250}[a-z0-9])?|\[[0-9a-f:]+\])(:[0-9]{1,5})?$"
+        ),
+    ]
+    network: Literal["public"] | Annotated[list[str], Field(min_length=1)]
+    customer: Annotated[str, Field(min_length=1)] | None = None
+    credential_only: bool = False  # the request does not name a customer
+    ignores_capitals: bool | None = None  # whether this API ignores capitals in customer IDs
+    credential: Credential
+    resources: dict[str, Annotated[str, Field(min_length=1)]] = {}
+    certificate: str | None = None
+
+    @field_validator("network")
+    @classmethod
+    def addresses_are_exact(cls, network: str | list[str]) -> str | list[str]:
+        if isinstance(network, list):
+            for address in network:
+                try:
+                    ipaddress.ip_address(address)
+                except ValueError:
+                    raise ValueError(
+                        'the network must be "public" or a list of exact addresses'
+                    ) from None
+        return network
+
+    @model_validator(mode="after")
+    def customer_is_clear(self) -> Target:
+        if (self.customer is None) != self.credential_only:
+            raise ValueError(
+                "name the `customer`, or set `credential_only` if no request contains one"
+            )
+        has_letters = self.customer and self.customer.lower() != self.customer.upper()
+        if has_letters and self.ignores_capitals is None:
+            raise ValueError(
+                "the customer ID has letters, so `ignores_capitals` must say whether this API "
+                "treats abc and ABC as the same customer"
+            )
+        if self.address.startswith("http://") and not (
+            isinstance(self.network, list)
+            and all(ipaddress.ip_address(address).is_loopback for address in self.network)
+        ):
+            raise ValueError("http:// is allowed only for this computer. Use https://")
+        return self
+
+
+class RequestChange(Strict):
+    """A difference in the request. The engine edits its own copy, in either setup."""
+
+    kind: Literal["request"]
+    path: str
+
+    @field_validator("path")
+    @classmethod
+    def is_in_the_request(cls, path: str) -> str:
+        if not is_pointer(path).startswith("/request/"):
+            raise ValueError("only a path in /request/ can be changed in the request")
+        return path
+
+
+class ChangeWithUndo(Strict):
+    path: str
+    setup: Role
+    # Reads the value: before the change, after it, and after the undo.
+    check: Request
+    value_at: str
+    missing_status: int | None = None  # the status of `check` when the setting does not exist
+    wait_seconds: Seconds
+    timeout_seconds: Annotated[float, Field(gt=0, le=300)]
+    most_checks: Annotated[int, Field(ge=1, le=20)]
+
+    @field_validator("path")
+    @classmethod
+    def path_is_valid(cls, path: str) -> str:
+        return is_pointer(path)
+
+    @field_validator("value_at")
+    @classmethod
+    def place_is_valid(cls, path: str) -> str:
+        return is_reply_pointer(path)
+
+
+class ServerChange(ChangeWithUndo):
+    """A setting on the test server that the engine changes and puts back."""
+
+    kind: Literal["server"]
+    apply: Request
+    undo: Request
+
+
+class ManualChange(ChangeWithUndo):
+    """A setting that the user changes and puts back."""
+
+    kind: Literal["manual"]
+    what_to_do: Annotated[str, Field(min_length=1)]
+    how_to_undo: Annotated[str, Field(min_length=1)]
+
+
+type Change = Annotated[RequestChange | ServerChange | ManualChange, Field(discriminator="kind")]
+
+
+class LimitsInFile(Strict):
+    requests: Annotated[int, Field(ge=1)] = 600
+    minutes: Annotated[float, Field(gt=0)] = 60
+    agent_steps: Annotated[int, Field(ge=0)] = 25
+    ai_dollars: Annotated[float, Field(ge=0)] = 2
+
+    def values(self) -> LimitValues:
+        return LimitValues(
+            requests=self.requests,
+            seconds=self.minutes * 60,
+            ai_calls=self.agent_steps,
+            ai_cost=int(self.ai_dollars * 1_000_000),
+        )
+
+
+class Rules(Strict):
+    """`case.toml`."""
+
+    name: Annotated[str, Field(min_length=1, max_length=200)]
+    api: Annotated[str, Field(min_length=1, max_length=200)]
+    endpoint: Annotated[str, Field(min_length=1, max_length=200)]
+    # The first release refuses a tested request that changes data in any other way.
+    tested_request_changes: Literal["nothing"]
+    request_timeout_seconds: Annotated[float, Field(gt=0, le=300)]
+    targets: dict[Role, Target]
+    pass_check: ReplyCheck = Field(alias="pass")
+    failure_check: ReplyCheck = Field(alias="failure")
+    changes: list[Change] = []
+    groups: list[Annotated[list[str], Field(min_length=2)]] = []
+    unordered: list[str] = []
+    changes_every_run: list[str] = []
+    hidden_values: list[Annotated[str, Field(min_length=1)]] = []
+    customer_id_fields: list[str] = []
+    limits: LimitsInFile = LimitsInFile()
+
+    @model_validator(mode="after")
+    def parts_fit_together(self) -> Rules:
+        if self.targets.keys() != set(ROLES):
+            raise ValueError("`targets` needs both `working` and `failing`")
+        for path in [*self.unordered, *self.changes_every_run, *sum(self.groups, [])]:
+            is_pointer(path)
+        seen = set()
+        for change in self.changes:
+            setups = ROLES if isinstance(change, RequestChange) else [change.setup]
+            for setup in setups:
+                if (change.path, setup) in seen:
+                    raise ValueError("a path has two changes for the same setup")
+                seen.add((change.path, setup))
+        return self
+
+
+class Case:
+    """A checked case folder, with its real values. Nothing here may be saved or shown as it is."""
+
+    def __init__(self, folder: Path, rules: Rules, working: Setup, failing: Setup):
+        self.folder = folder
+        self.rules = rules
+        self.setups: dict[Role, Setup] = {"working": working, "failing": failing}
+
+    def is_same_operation(self) -> bool:
+        """Whether both requests look alike. If not, the user must confirm that they are."""
+        first, second = (self.setups[role].request for role in ROLES)
+        return (first.method, first.path) == (second.method, second.path)
+
+    def known_values(self, credentials: dict[Role, str]) -> list[Known]:
+        """Everything that must be hidden, once the credentials may be read."""
+        fields = frozenset(self.rules.customer_id_fields)
+        known = []
+        for role, letter in zip(ROLES, "AB", strict=True):
+            target = self.rules.targets[role]
+            known.append(
+                Known(
+                    credentials[role],
+                    f"CUSTOMER_{letter}_TOKEN",
+                    is_credential=True,
+                    user_name=target.credential.user_name,
+                )
+            )
+            if target.customer:
+                known.append(Known(target.customer, f"CUSTOMER_{letter}_ID", fields=fields))
+        return known + [Known(value, fields=fields) for value in self.rules.hidden_values]
+
+
+# --- Loading
+
+
+def load_case(folder: Path) -> Case:
+    if not folder.is_dir():
+        raise CaseError("The case folder does not exist.")
+    text = text_of("case.toml", read_case_file(folder, "case.toml", SETUP_FILE_LIMIT))
+    try:
+        raw_rules = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise CaseError(f"case.toml is not valid TOML. Look at line {error.lineno}.") from None
+    except RecursionError:
+        raise CaseError("case.toml has too many levels.") from None
+    rules = checked("case.toml", Rules, raw_rules)
+    setups = [
+        checked(name, Setup, json_of(name, read_case_file(folder, name, SETUP_FILE_LIMIT)))
+        for name in ("working.json", "failing.json")
+    ]
+    case = Case(folder, rules, *setups)
+    for role in ROLES:
+        requests = [case.setups[role].request]
+        for change in rules.changes:
+            if not isinstance(change, RequestChange) and change.setup == role:
+                requests.append(change.check)
+                if isinstance(change, ServerChange):
+                    requests += [change.apply, change.undo]
+        credential = rules.targets[role].credential
+        for request in requests:
+            fields = request.headers if credential.place == "header" else request.query
+            if credential.field.lower() in {name.lower() for name in fields}:
+                raise CaseError(
+                    f"A request of the {role} setup contains the field of the credential. Remove "
+                    "it. whodiffit adds the credential itself, from the environment variable."
+                )
+    return case
+
+
+def json_of(name: str, content: bytes) -> JsonValue:
+    """Strict JSON: a name that appears twice, or a number such as NaN, is refused."""
+
+    def once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        found = dict(pairs)
+        if len(found) != len(pairs):
+            raise CaseError(f"{name}: a name appears twice in the same object.")
+        return found
+
+    def not_json(text: str) -> None:
+        raise CaseError(f"{name}: NaN and Infinity are not JSON.")
+
+    try:
+        return json.loads(text_of(name, content), object_pairs_hook=once, parse_constant=not_json)
+    except json.JSONDecodeError as error:
+        raise CaseError(f"{name} is not valid JSON. Look at line {error.lineno}.") from None
+    except RecursionError:
+        raise CaseError(f"{name} has too many levels.") from None
+
+
+def checked[Model: Strict](name: str, model: type[Model], raw: Any) -> Model:
+    try:
+        return model.model_validate(raw)
+    except ValidationError as error:
+        problems = [
+            f"- {place(problem['loc'])}: {message(problem)}"
+            for problem in error.errors(include_input=False, include_context=False)
+        ]
+        raise CaseError("\n".join([f"{name} has a problem:", *problems[:10]])) from None
+
+
+def message(problem: Any) -> str:
+    if problem["type"] == "union_tag_invalid":  # Pydantic's own text repeats the wrong value
+        return "`kind` must be request, server or manual"
+    return problem["msg"].removeprefix("Value error, ")
+
+
+def field_names() -> set[str]:
+    names, models = {"working", "failing", "request", "server", "manual"}, [Strict]
+    while models:
+        model = models.pop()
+        models += model.__subclasses__()
+        for name, field in getattr(model, "model_fields", {}).items():
+            names.update({name, field.alias or name})
+    return names
+
+
+def place(location: tuple[int | str, ...]) -> str:
+    """Where a problem is. A name that whodiffit does not know could be a secret."""
+    known = field_names()
+    parts = [str(part) if isinstance(part, int) or part in known else "?" for part in location]
+    return ".".join(parts) or "the file"
