@@ -512,6 +512,13 @@ def load_case(folder: Path) -> Case:
     case = Case(folder, rules, *setups)
     for role in ROLES:
         requests = [case.setups[role].request]
+        if rules.created_item and "{marker}" not in requests[0].model_dump_json():
+            raise CaseError(
+                f"The tested request of the {role} setup creates an item, so it must contain "
+                "{marker}, such as in a name. Otherwise the item cannot be found and removed."
+            )
+        if rules.created_item:
+            requests += [rules.created_item.find, rules.created_item.cleanup]
         for change in rules.changes:
             if not isinstance(change, RequestChange) and change.setup == role:
                 requests.append(change.check)

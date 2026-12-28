@@ -23,11 +23,12 @@ from practice_shop import (
 from small_server import SmallServer, reply
 from started_case import REGION, TOKENS, with_change
 
+from whodiffit.case import CaseError
 from whodiffit.db import open_database
 from whodiffit.limits import LimitReached
 from whodiffit.redact import SecretFound
 from whodiffit.runner.changes import NotAsExpected, reserve_for
-from whodiffit.runner.guard import Blocked, Planned
+from whodiffit.runner.guard import Blocked, Planned, Refused
 
 # --- Making and undoing
 
@@ -167,6 +168,20 @@ def test_the_user_makes_and_undoes_a_manual_change(tmp_path, start, does_it):
     assert (change["made_by"], change["state"]) == ("user", "restored")
 
 
+def test_the_user_is_not_asked_to_change_anything_before_the_test_is_approved(tmp_path, start):
+    path = "/settings/orders_write"
+    with manual_shop(tmp_path) as api:
+        started = start(api.address, **manual_case())
+        questions = len(started.shown)
+        started.changes.hold("failing", [path])
+        with pytest.raises(Refused):
+            started.changes.make(started.new_test(), "failing", path)
+        test = started.approve_test("tested")  # approved, but without this change
+        with pytest.raises(Refused):
+            started.changes.make(test, "failing", path)
+        assert len(started.shown) == questions + 1 and api.requests() == []
+
+
 def test_a_manual_change_that_is_not_undone_blocks_the_target(tmp_path, start):
     path = "/settings/orders_write"
     with manual_shop(tmp_path) as api:
@@ -230,6 +245,24 @@ def test_a_late_item_or_a_late_cleanup_keeps_the_target_blocked(tmp_path, start,
             started.changes.send_tested(Planned("failing"), test, purpose="test")
         with pytest.raises(Blocked):
             start(api.address, **options)
+
+
+@pytest.mark.parametrize("role", ["working", "failing"])
+def test_a_request_that_creates_an_item_must_contain_the_marker(start, role):
+    options = creating()
+    options[role]["request"]["body"].pop("marker")
+    with pytest.raises(CaseError, match="{marker}"):
+        start("http://127.0.0.1:9", **options)
+
+
+def test_an_item_that_was_made_but_is_not_found_blocks_the_target(start):
+    """The search may be wrong, so an empty reply does not show that nothing is left."""
+    answers = (reply(b"{}", "201 Created"), reply(b'{"orders": []}'))
+    with SmallServer(*answers) as server:
+        started = start(server.address, **creating())
+        test = started.approve_test(*CREATING)
+        assert started.changes.send_tested(Planned("failing"), test, purpose="test") is None
+    assert states(started) == ["not_restored"]
 
 
 OURS = {"id": "ord-9", "type": "order", "customer": "cust-1002", "marker": "MARKER"}

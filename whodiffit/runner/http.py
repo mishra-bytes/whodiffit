@@ -120,9 +120,7 @@ class Sender:
                 raise Refused("Nothing is changed before the way to undo it is saved.")
         is_covered = self._approvals.covers(test) and limit != "restore"
         if is_covered or changes_data(plans[role], planned):
-            approved = self._approvals.approved("test", test)
-            if named(planned) not in approved["requests"]:
-                raise Refused("The request is not in the approved test.")
+            approved = self.check_test(planned, test)
             if self._sent_in_test[test] >= approved["most_requests"] and limit == "normal":
                 raise Refused("The test already sent as many requests as were approved.")
         item = self._item(change)
@@ -168,6 +166,13 @@ class Sender:
             if found_id:
                 self._item_ids[change] = found_id
         return Sent(request_id, reply)
+
+    def check_test(self, planned: Planned, test_id: Any) -> dict[str, Any]:
+        """The approved test, if this request is in it."""
+        approved = self._approvals.approved("test", test_id)
+        if named(planned) not in approved["requests"]:
+            raise Refused("The request is not in the approved test.")
+        return approved
 
     def found_item(self, change_id: int) -> bool:
         """Whether the last search found our item."""

@@ -67,6 +67,7 @@ class Change:
     path: str | None  # None for a created item
     definition: Definition
     state: str = "recorded"
+    is_accepted: bool = False  # the API said that it created the item
     ended_at: float = 0.0  # when the last request was answered or given up
 
 
@@ -128,6 +129,8 @@ class Changes:
         self._refuse_if_unsafe()
         definition = self._definition(role, path)
         change = Change(0, test_id, role, path, definition)
+        # Also a change that the user makes by hand needs the approval of its test.
+        self._sender.check_test(Planned(role, f"check {path}"), test_id)
         # The undo can only write the value from the case file, so that must be what is there now.
         if self._look(change, "read_original", "normal") != "original":
             raise NotAsExpected("A setting did not have the value from the case file.")
@@ -170,6 +173,7 @@ class Changes:
             self._save(change, "restored", {"by": "the program", "because": "it was not sent"})
             self._limits.release_undo(held)
             raise
+        change.is_accepted = reply.is_success()
         # An error does not prove that nothing was created.
         if reply.is_success() and self._look(change, "confirm_applied", "reserve") == "changed":
             self._save(change, "applied")
@@ -224,9 +228,11 @@ class Changes:
     def _save(self, change: Change, state: str, settled: dict[str, Any] | None = None) -> None:
         if state == "unknown" and settled is None:  # its request was just answered or given up
             change.ended_at = self._now()
-        values: dict[str, Any] = (
-            {} if settled is None else {"settled_by": self._hider.hide_json(settled)}
-        )
+        values: dict[str, Any] = {}
+        if settled is not None:
+            values["settled_by"] = self._hider.hide_json(settled)
+        elif state == "undoing":  # what settled the change says nothing about undoing it
+            values["settled_by"] = None
         self._database.update("changes", change.id, state=state, updated_at=self._now(), **values)
         change.state = state
 
@@ -253,8 +259,10 @@ class Changes:
                 return False
             seen = self._look(change, "confirm_restored", "reserve")
             if seen != "changed":
-                self._save(change, "restored" if seen == "original" else "not_restored")
-                return seen == "original"
+                # If the API said that the item exists, not finding it proves nothing.
+                is_restored = seen == "original" and not change.is_accepted
+                self._save(change, "restored" if is_restored else "not_restored")
+                return is_restored
         self._save(change, "undoing")
         if not self._act(change, "undo"):
             self._save(change, "unknown")

@@ -588,6 +588,7 @@ class Approvals:
         self._case_id = case_id
         self._ask = ask
         self._approved: dict[tuple[ApprovalKind, Role | int], str] = {}
+        self._rows: list[int] = []  # only of this run, and not of an earlier one of the same case
 
     def request(
         self,
@@ -601,8 +602,8 @@ class Approvals:
         yes = self._ask(text)
         if not yes and kind != "test":  # the case does not start, so nothing about it is kept
             scope = None
-            for earlier in self._database.select("approvals", case_id=self._case_id):
-                self._database.update("approvals", earlier["id"], scope_json=None)
+            for earlier in self._rows:
+                self._database.update("approvals", earlier, scope_json=None)
         row = self._database.insert(
             "approvals",
             case_id=self._case_id,
@@ -612,6 +613,7 @@ class Approvals:
             decision="yes" if yes else "no",
             decided_at=time.time(),
         )
+        self._rows.append(row)
         if not yes:
             raise Declined("You did not approve this, so nothing was sent.")
         if kind == "restore":

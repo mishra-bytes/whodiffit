@@ -83,7 +83,8 @@ def test_the_documented_longest_time_settles_a_change(tmp_path, start, does):
         time.sleep(LATE)
         assert region_of(api) == "us"
     assert states(started) == ["restored"]
-    assert settled_by(started) == ["time"]
+    # If it was undone, the undo was confirmed at once and nothing about it had to be settled.
+    assert settled_by(started) == (["time"] if does in ("never", "refused") else [])
 
 
 def test_seeing_the_effect_settles_a_change_only_if_the_case_says_so(tmp_path, start):
@@ -93,7 +94,8 @@ def test_seeing_the_effect_settles_a_change_only_if_the_case_says_so(tmp_path, s
         assert not change_region(started)
         assert started.changes.undo_all()
         assert region_of(api) == "us"
-    assert settled_by(started) == ["a check"]
+    purposes = [row["purpose"] for row in started.rows()]
+    assert purposes.count("undo") == 1
 
 
 def test_an_undo_that_fails_is_not_sent_again(tmp_path, start):

@@ -29,7 +29,7 @@ SETTLING
 """
 CREATING = ("tested", "find item", "remove item")  # what a test of such a request sends
 SHORT = 0.3  # seconds a client waits for a reply that comes too late
-LATE = 0.6
+LATE = 0.8
 
 
 def practice_shop(folder: Path, *writes: tuple, fault: str = "") -> PracticeApi:

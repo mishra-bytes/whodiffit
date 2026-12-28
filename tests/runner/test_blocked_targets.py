@@ -22,7 +22,7 @@ from started_case import REGION, TOKENS, StartedCase, with_change
 from whodiffit.case import CaseError, load_case
 from whodiffit.db import open_database
 from whodiffit.runner.changes import check_restored, leftovers
-from whodiffit.runner.guard import Blocked, Planned, Refused, fingerprint, is_same_target
+from whodiffit.runner.guard import Blocked, Declined, Planned, Refused, fingerprint, is_same_target
 
 # --- Recognising a target
 
@@ -249,3 +249,30 @@ def test_restore_checks_a_created_item(tmp_path, start):
         httpx2.delete(f"{api.address}/v1/customers/cust-1002/orders/ord-2", headers=headers)
         assert restore(started)[0] == [True]
     assert leftovers(started.database, 1) == []
+
+
+@pytest.mark.covers("SE-42")
+def test_an_old_settlement_does_not_settle_a_later_undo(tmp_path, start):
+    settling = with_change(timeout_seconds=SHORT, finished_when_seen=True)
+    with practice_shop(tmp_path, ("lost reply", LATE), ("never", LATE)) as api:
+        started = start(api.address, change=settling)
+        assert not change_region(started)
+        assert not started.changes.undo_all()  # the change was settled, and the undo was not
+        assert states(started) == ["unknown"]
+        api.change_setting("cust-1002", "region", "us")
+        assert restore(started)[0] == [False]
+        assert restore(started, texts=["the audit log", "op-2"])[0] == [True]
+
+
+@pytest.mark.parametrize("answers", [[False], [True, False]])
+def test_a_no_in_restore_keeps_the_approvals_of_the_case(tmp_path, start, answers):
+    with practice_shop(tmp_path) as api:
+        started = leave_blocked(start, api)
+        before = started.database.select("approvals", decision="yes")
+        assert all(row["scope_json"] for row in before)
+        sent = len(api.requests())
+        with pytest.raises(Declined):
+            restore(started, answers=answers)
+        after = {row["id"]: row for row in started.database.select("approvals")}
+        assert all(after[row["id"]] == row for row in before)
+        assert len(api.requests()) == sent
