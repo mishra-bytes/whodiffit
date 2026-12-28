@@ -27,7 +27,7 @@ from whodiffit.compare import MISSING, Found, compare_setups, find, names_in, po
 from whodiffit.db import Database
 from whodiffit.limits import LimitReached, Limits, LimitUsed, LimitValues, elapsed
 from whodiffit.redact import Hidden, Hider, SecretFound, has_hidden_value
-from whodiffit.runner.checks import HiddenReply, asked_wait, hidden_path
+from whodiffit.runner.checks import HiddenReply, asked_wait, hidden_path, hide_check, is_rate_limit
 from whodiffit.runner.guard import (
     EXAMPLE,
     Access,
@@ -128,6 +128,8 @@ class Changes:
         self._clock = clock  # for measuring, because the date can be changed
         self._now = now
         self._sleep = sleep
+        checks = case.rules.pass_check, case.rules.failure_check
+        self._checks = [hide_check(check, access.hider) for check in checks]
         self._open: list[Change] = []
         self._is_all_undone = True  # of what was undone since the last `undo_all`
         # Set when a reply could not be hidden safely. After that, only undoing goes on.
@@ -469,7 +471,9 @@ class Changes:
 
     def _wait_as_asked(self, reply: HiddenReply) -> None:
         """If the API limits the rate, a search for the item would be refused too."""
-        seconds = asked_wait(reply, self._now()) if reply.status == 429 else None
+        if not is_rate_limit(reply, *self._checks):
+            return
+        seconds = asked_wait(reply, self._now())
         if seconds is not None and seconds <= self._limits.seconds_left():
             self._sleep(seconds)
             self.has_waited = True

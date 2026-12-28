@@ -102,6 +102,11 @@ def is_there(body: Found, path: str) -> bool | None:
     return True
 
 
+def is_rate_limit(reply: HiddenReply, passes: HiddenCheck, fails: HiddenCheck) -> bool:
+    """Such a reply is not a reading, unless it is what the case is about."""
+    return reply.status == 429 and classify(reply, passes, fails) == "unclear"
+
+
 def asked_wait(reply: HiddenReply, now: float) -> float | None:
     """The seconds that a rate-limit reply asks for, or None if it does not say it clearly."""
     headers = {} if reply.content is None else json.loads(reply.content.text)["headers"]

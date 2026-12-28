@@ -13,7 +13,14 @@ from whodiffit.db import Database
 from whodiffit.limits import LimitReached, Limits
 from whodiffit.redact import Hidden, SecretFound
 from whodiffit.runner.changes import Changes, NotAsExpected, definition_of, reserve_for
-from whodiffit.runner.checks import HiddenReply, Result, asked_wait, classify, hide_check
+from whodiffit.runner.checks import (
+    HiddenReply,
+    Result,
+    asked_wait,
+    classify,
+    hide_check,
+    is_rate_limit,
+)
 from whodiffit.runner.guard import (
     Access,
     Approvals,
@@ -291,7 +298,7 @@ class Runner:
             if self._reset is not None and not sent.reply.is_success():
                 self._wait(self._reset.longest_effect_seconds)  # it may still do something
             reading = classify(sent.reply, *self._checks)
-            if sent.reply.status == 429 and reading == "unclear":
+            if is_rate_limit(sent.reply, *self._checks):
                 if waits == MOST_WAITS:
                     raise CaseStopped("The API still limited the rate after three waits.")
                 waits += 1
