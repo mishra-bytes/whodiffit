@@ -232,6 +232,9 @@ If cleanup cannot be confirmed, the target is blocked, as in section 7.
 
 - A group of settings has one record per setting, so a half-finished group can be undone correctly.
 - After an unknown outcome, read the current value before doing anything else. Never simply send the change again.
+- Changes are undone in this order: first the ones that whodiffit made, then the manual ones, each with the last change first. The user is asked to undo a manual change only after the undo of every server setting was tried. This also applies to a confirmed group in which the server setting comes first. A person can take longer than the time held back for undoing, so no server setting waits for a person.
+- If a set has a manual change and at least one other setting, undoing one can touch the other. So after the last undo, every setting of the set is checked once more. Only if all of them show their original value are they saved as `restored`. Until then, a setting that is already back is saved as `not_restored`, so the target stays blocked.
+- If undoing a server setting fails or its outcome is unknown, the user is still asked to undo the manual change. The target stays blocked, and `whodiffit restore` shows what to put back.
 - Only `restored` unblocks a target. A block covers the target (host and customer), so it also applies to new cases that use it.
 
 **When an unknown change counts as finished**
@@ -391,7 +394,7 @@ There is one SQLite file, by default at `~/.whodiffit/whodiffit.db`. Secrets are
 
 `restore` never makes changes itself. The user follows the instructions, and the command then sends only checking requests that change nothing, through the same safety guard and its own limit.
 
-To check, `restore` asks for the original case folder, because the real customer ID is never saved. It compares the folder with the saved fingerprints of the target and of the approved undo plan. If anything that matters for undoing is different, it refuses the folder before it asks for approval or sends anything. What to put back always comes from the saved plan, never from the folder.
+To check, `restore` asks for the original case folder, because the real customer ID is never saved. It compares the folder with the saved fingerprints of the target and of the approved undo plan. If anything that matters for undoing is different, it refuses the folder before it asks for approval or sends anything. What to put back always comes from the saved plan, never from the folder. It lists the leftover changes in the order in which to undo them, and saves them as `restored` only if the checks show that all of them are back.
 
 ## 14. Web endpoints
 

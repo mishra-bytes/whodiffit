@@ -14,7 +14,7 @@ from table_api import TableApi, with_headers
 
 from whodiffit.case import CaseError, load_case
 from whodiffit.db import open_database
-from whodiffit.runner.changes import check_restored, reserve_for
+from whodiffit.runner.changes import check_restored, leftovers, reserve_for, reserve_for_all
 from whodiffit.runner.guard import Blocked, Refused
 from whodiffit.runner.proof import work_out
 from whodiffit.runner.runner import CaseStopped
@@ -78,8 +78,8 @@ class SettingsApi(SmallServer):
             yield answer(200, {"value": self.values[customer][name]})
 
 
-def settings_case(names: str, groups: tuple[str, ...] = (), times=TIMES, kind="server") -> dict:
-    """The options of a case where only these settings differ, and each can be changed."""
+def settings_case(names: str, groups: tuple[str, ...] = (), times=TIMES, manual="") -> dict:
+    """A case where only these settings differ. The user changes those named in `manual`."""
     pair = setups()
     for setup, value in zip(pair, (1, 0), strict=True):
         setup |= {"settings": dict.fromkeys(names, value), "permissions": []}
@@ -91,6 +91,7 @@ def settings_case(names: str, groups: tuple[str, ...] = (), times=TIMES, kind="s
         header = ', headers = { idempotency-key = "{operation}" }' if STATUS in settling else ""
         write = f'{{ method = "PUT", path = "{path}", body = {{ value = "{{value}}" }}{header} }}'
         way = f"apply = {write}\nundo = {write}\n"
+        kind = "manual" if name in manual else "server"
         for role in ("working", "failing"):
             changes += (
                 f'\n[[changes]]\nkind = "{kind}"\npath = "/settings/{name}"\nsetup = "{role}"\n'
@@ -371,7 +372,7 @@ def test_time_runs_out_before_the_last_manual_undo(start):
             api.address,
             clock=lambda: moment,
             sleep=lambda _: None,
-            **settings_case("m", times=times, kind="manual"),
+            **settings_case("m", times=times, manual="m"),
         )
 
         def user(question):
@@ -594,7 +595,7 @@ def test_a_manual_change_that_may_still_happen_is_not_called_undone(start, was_n
         started = start(
             api.address,
             sleep=lambda _: None,
-            **settings_case("m", times=times, kind="manual"),
+            **settings_case("m", times=times, manual="m"),
         )
 
         def user(question):
@@ -679,3 +680,219 @@ def test_the_reserve_has_time_for_both_waits_after_the_user_settled_something(st
         assert not started.changes.make(test, "failing", "/settings/a")
         assert started.changes.undo_all()
     assert states(started) == ["restored"] and moment <= 3600
+
+
+# --- A server setting first and a manual one second, in one confirmed group
+
+SAME = (0, 2, "longest_effect_seconds = 0\n" + AUDIT)
+
+
+def linked_case(settling: str = SAME[2]) -> dict:
+    """Setting `a` is changed by the program, and then `m` by the user."""
+    return settings_case("am", ("am",), times={"a": (0, 2, settling), "m": SAME}, manual="m")
+
+
+class Linked:
+    """Runs the change and the undo of both settings, with a user who does what is asked."""
+
+    def __init__(self, start, api, settling=SAME[2], **options):
+        self.api, self.asked = api, []
+        self.when_undoing = lambda: None  # while the user is busy with the manual undo
+        self.does_undo = True
+        self.started = start(
+            api.address,
+            sleep=lambda _: None,
+            ask_text=lambda question: self.asked.append("settle") or "",
+            **options,
+            **linked_case(settling),
+        )
+        self.started.changes._ask = self.user
+        steps = [f"{step} /settings/a" for step in ("check", "apply", "undo")]
+        self.test = self.started.approve_test(*steps, "check /settings/m", "tested")
+        self.started.changes.hold("failing", ["/settings/a", "/settings/m"])
+
+    def user(self, question):
+        values = self.api.values["cust-1002"]
+        if "Give the permission" in question:
+            values["m"] = 1
+        elif "Remove the permission" in question:
+            self.asked.append("undo m")
+            self.states_when_asked = states(self.started)
+            self.sent_when_asked = list(self.api.sent)
+            if self.does_undo:
+                values["m"] = 0
+            self.when_undoing()
+        return True
+
+    def make(self):
+        return [
+            self.started.changes.make(self.test, "failing", f"/settings/{name}") for name in "am"
+        ]
+
+    def restore(self):
+        found = check_restored(
+            self.started.case, 1, self.started.database, TOKENS, lambda _: True, lambda _: ""
+        )
+        return list(found.values())
+
+
+def test_a_linked_target_is_restored_only_after_a_check_of_everything(start):
+    with SettingsApi("am") as api:
+        linked = Linked(start, api)
+        assert linked.make() == [True, True]
+        before = len(api.sent)
+        assert linked.started.changes.undo_all()
+        assert api.sent[before:] == ["write a", "check a", "check m", "check a", "check m"]
+        assert linked.sent_when_asked[before:] == ["write a", "check a"]  # the server came first
+        assert linked.states_when_asked == ["not_restored", "undoing"]
+        used = [row for row in linked.started.rows() if row["limit_used"] == "reserve"]
+        definitions = [c for c in linked.started.case.rules.changes if c.setup == "failing"]
+        assert len(used) <= reserve_for_all(definitions)[0]
+        assert api.values["cust-1002"] == {"a": 0, "m": 0}
+    assert states(linked.started) == ["restored", "restored"]
+    assert linked.started.limits.held_for_undo() == (0, 0)
+
+
+def test_undoing_the_manual_change_can_change_the_server_setting_again(start):
+    with SettingsApi("am") as api:
+        linked = Linked(start, api)
+        linked.make()
+        linked.when_undoing = lambda: api.values["cust-1002"].update(a=1)
+        assert not linked.started.changes.undo_all()
+        assert states(linked.started) == ["not_restored", "not_restored"]
+        with pytest.raises(Blocked):
+            linked.started.send("failing")
+        order = [each["difference_id"] for each in leftovers(linked.started.database, 1)]
+        assert order == [linked.started.difference_ids[f"/settings/{name}"] for name in "am"]
+        assert linked.restore() == [False, True]
+        assert states(linked.started) == ["not_restored", "not_restored"]
+        api.values["cust-1002"]["a"] = 0
+        assert linked.restore() == [True, True]
+    assert states(linked.started) == ["restored", "restored"]
+
+
+@pytest.mark.parametrize("problem", ["it does nothing", "no answer"])
+def test_the_target_stays_blocked_if_the_server_undo_fails_before_the_manual_one(start, problem):
+    with SettingsApi("am") as api:
+        settling = AUDIT if problem == "no answer" else SAME[2]
+        linked = Linked(start, api, settling=settling)
+        linked.make()
+
+        def write(values, name, value):
+            if problem == "no answer":
+                raise OSError
+
+        api.write = write
+        assert not linked.started.changes.undo_all()
+        assert linked.asked[-1] == "undo m" and api.values["cust-1002"] == {"a": 1, "m": 0}
+        expected = "unknown" if problem == "no answer" else "not_restored"
+        assert states(linked.started) == [expected, "not_restored"]
+        with pytest.raises(Blocked, match="whodiffit restore 1"):
+            linked.started.send("failing")
+        assert linked.restore()[0] is False
+    assert "restored" not in states(linked.started)
+
+
+def test_a_server_change_that_nobody_is_sure_of_is_undone_before_the_manual_one(start):
+    with SettingsApi("am") as api:
+        linked = Linked(start, api, settling=AUDIT)
+        changes = linked.started.changes
+        assert changes.make(linked.test, "failing", "/settings/a")
+        assert changes.make(linked.test, "failing", "/settings/m")
+        changes._save(changes._open[0], "unknown")
+        assert not changes.undo_all()
+    assert linked.asked == ["settle", "undo m"]
+    assert states(linked.started) == ["unknown", "not_restored"]
+
+
+def test_the_server_setting_stays_blocked_if_the_manual_change_is_not_undone(start):
+    with SettingsApi("am") as api:
+        linked = Linked(start, api)
+        linked.make()
+        linked.does_undo = False
+        assert not linked.started.changes.undo_all()
+        assert api.values["cust-1002"] == {"a": 0, "m": 1}
+        assert states(linked.started) == ["not_restored", "not_restored"]
+        api.values["cust-1002"]["m"] = 0
+        assert linked.restore() == [True, True]
+    assert states(linked.started) == ["restored", "restored"]
+
+
+def test_stopping_at_the_manual_undo_does_not_unblock_the_server_setting(start):
+    def stop():
+        raise KeyboardInterrupt
+
+    with SettingsApi("am") as api:
+        linked = Linked(start, api)
+        linked.make()
+        linked.when_undoing = stop
+        with pytest.raises(KeyboardInterrupt):
+            linked.started.changes.undo_all()
+        assert not linked.started.changes.undo_all()
+    assert states(linked.started) == ["not_restored", "undoing"]
+
+
+def test_the_case_says_how_to_put_back_a_linked_change(start):
+    with SettingsApi("am") as api:
+        started = start(api.address, sleep=lambda _: None, **linked_case())
+
+        def user(question):
+            if "Please do this now" in question and "Give" in question:
+                api.values["cust-1002"]["m"] = 1
+            return True
+
+        started.changes._ask = user
+        started.runner.check_start()
+        with pytest.raises(CaseStopped, match="whodiffit restore 1"):
+            started.runner.prove(only_cause(started))
+    assert states(started)[-2:] == ["not_restored", "not_restored"]
+
+
+def test_the_last_check_of_everything_is_held_back_too(start):
+    with SettingsApi("am") as api:
+        started = start(api.address, **linked_case())
+        definitions = [c for c in started.case.rules.changes if c.setup == "failing"]
+        one_by_one = [reserve_for(each) for each in definitions]
+        started.changes.hold("failing", ["/settings/a", "/settings/m"])
+        requests, seconds = started.limits.held_for_undo()
+        assert requests == sum(n for n, _ in one_by_one) + 2  # one check for each setting
+        assert seconds == sum(s for _, s in one_by_one) + 2 * 2  # and its timeout
+        server = [each for each in definitions if each.kind == "server"] * 2
+        assert reserve_for_all(server)[0] == 2 * reserve_for(server[0])[0]  # nobody is asked
+
+
+def test_no_time_for_the_last_check_keeps_the_target_blocked(start):
+    moment = 0.0
+
+    def leave():
+        nonlocal moment
+        moment = 3600 - 3.0  # enough for the check of the manual change, but not for all
+
+    with SettingsApi("am") as api:
+        linked = Linked(start, api, clock=lambda: moment)
+        linked.make()
+        linked.when_undoing = leave
+        read = api.values["cust-1002"].get
+        send = linked.started.sender.send
+
+        def slow(planned, **row):
+            nonlocal moment
+            sent = send(planned, **row)
+            moment += 1.5 * (moment > 0)
+            return sent
+
+        linked.started.sender.send = slow
+        assert not linked.started.changes.undo_all()
+        assert (read("a"), read("m")) == (0, 0)
+    assert states(linked.started) == ["not_restored", "not_restored"]
+
+
+def test_the_user_sees_how_many_requests_the_last_check_can_add(start):
+    most = []
+    for manual in ("", "m"):
+        times = {"a": SAME, "m": SAME}
+        started = start(NOWHERE, **settings_case("am", ("am",), times=times, manual=manual))
+        started._answers.append(False)
+        assert started.runner.prove(only_cause(started)) == "Unconfirmed"
+        most.append(int(re.search(r"sends at most (\d+)", started.shown[-1])[1]))
+    assert most[1] == most[0] + 2

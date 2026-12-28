@@ -12,7 +12,13 @@ from whodiffit.compare import Difference, Unit, make_units
 from whodiffit.db import Database
 from whodiffit.limits import LimitReached, Limits
 from whodiffit.redact import Hidden, SecretFound
-from whodiffit.runner.changes import Changes, NotAsExpected, definition_of, reserve_for
+from whodiffit.runner.changes import (
+    Changes,
+    NotAsExpected,
+    definition_of,
+    reserve_for,
+    reserve_for_all,
+)
 from whodiffit.runner.checks import (
     HiddenReply,
     Result,
@@ -45,7 +51,10 @@ from whodiffit.runner.repeats import RULES, settled
 MOST_WAITS = 3  # for each condition, if the API limits the rate
 
 DRIFT = "The unchanged {role} setup no longer gives its expected result, so the case stopped."
-BLOCKED = "A change is not confirmed as undone, so its target is blocked and the case stopped."
+BLOCKED = (
+    "A change is not confirmed as undone, so its target is blocked and the case stopped. "
+    "Run `whodiffit restore {case_id}` to see what to put back."
+)
 UNSAFE = "A reply could not be hidden safely, so the case stopped."
 
 
@@ -216,7 +225,7 @@ class Runner:
             if not isinstance(problem, Exception):  # such as Ctrl-C
                 raise
             if not is_undone:
-                self._stop(BLOCKED)
+                self._stop(BLOCKED.format(case_id=self._case_id))
             if isinstance(problem, Blocked | CaseStopped | LimitReached | SecretFound):
                 self._stop(reason_of(problem))
             if isinstance(problem, Declined | NotAsExpected | NotValid | Refused):
@@ -247,7 +256,8 @@ class Runner:
             definition = definition_of(self._case, role, path)
             names = [f"{step} {path}" for step in ("check", "apply", "undo", "status")]
             requests += [Planned(role, name) for name in names if name in plan["templates"]]
-            most += 2 + definition.most_checks + reserve_for(definition)[0]
+            most += 2 + definition.most_checks
+        most += reserve_for_all([definition_of(self._case, role, path) for path in changed])[0]
         approve_test(plan, self._access, self._approvals, test_id, requests, most)
 
     def _with_changes(self, test_id: int, role: Role, paths: list[str], rule: str) -> Result:
@@ -263,7 +273,7 @@ class Runner:
         if seen == "unclear":
             raise NotValid("A check could not show that a changed setting was still in place.")
         if not self._changes.undo_all():
-            raise CaseStopped(BLOCKED)
+            raise CaseStopped(BLOCKED.format(case_id=self._case_id))
         return result
 
     # --- Readings

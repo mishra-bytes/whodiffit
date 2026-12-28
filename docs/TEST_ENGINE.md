@@ -111,7 +111,7 @@ The table does not cover unclear readings, bursts of bad replies, or the effect 
 3. Check the unchanged setup.
 4. Make the changes, confirm them, and wait.
 5. Take readings until the result settles.
-6. Undo the changes, confirm, and wait.
+6. Undo the changes, confirm, and wait. Server settings come first, then manual changes. A set with a manual change is checked once more as a whole (ARCHITECTURE.md section 7).
 7. Check the unchanged setup again.
 
 The test is **valid** if steps 3, 4, 6 and 7 went as planned, whatever step 5 showed. If it is not valid, its evidence is thrown out and the cause stays Unconfirmed. A cause that has its label is not tested again in this case, so nobody can keep trying until they like the answer.
@@ -320,6 +320,7 @@ The user can change them in `case.toml` before the case starts. A limit can stop
 | For every | Requests held back | Time held back |
 |---|---|---|
 | Setting in the set | 1 undo, plus its confirming checks and any operation-status checks | The timeouts of those requests, plus the waiting time |
+| Setting in a set of two or more with a manual change | Its confirming checks once more | The timeouts of those requests, plus the waiting time |
 | Item the tested request may leave behind | 1 cleanup, plus its confirming checks | The timeouts of those requests |
 
 - If the reserve cannot be worked out or does not fit, the test does not start.

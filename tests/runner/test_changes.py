@@ -309,7 +309,9 @@ def test_the_rest_is_undone_before_the_user_is_asked(tmp_path, start, computer_s
             assert sent is None
         assert not started.changes.undo_all()
         assert seen[0] == region_of(api) == "us"
-    assert states(started)[0] == "restored" and states(started)[1] != "restored"
+    # With a manual change in the set, nothing is unblocked before a last check of everything.
+    assert states(started)[0] == ("not_restored" if is_manual else "restored")
+    assert states(started)[1] != "restored"
     with pytest.raises(Blocked):
         started.send("failing")
 

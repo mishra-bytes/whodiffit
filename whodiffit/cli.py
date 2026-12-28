@@ -116,7 +116,9 @@ def restore(case_id: Annotated[int, typer.Argument(help="The number of the case.
         if not found:
             screen.show(f"Case {case_id} has no change that is still to be undone.")
             return
-        screen.show("Put these back in your test setup. whodiffit does not change anything here.")
+        screen.show(
+            "Put these back in your test setup, in this order. whodiffit changes nothing here."
+        )
         for change in found:
             # The credentials are not known here, so saved text is checked by name and shape.
             steps = json.loads(check_saved(change["undo_steps"]))

@@ -77,6 +77,7 @@ class Change:
     is_accepted: bool = False  # the API, or the user, said that the change was made
     undo_was_sent: bool = False  # or the user was asked for it. It is never simply sent again.
     ended_at: float = 0.0  # when the last request was answered or given up
+    is_back: bool = False  # a check showed the original value, but `restored` is not saved yet
 
 
 def reserve_for(definition: Definition) -> tuple[int, float]:
@@ -96,6 +97,22 @@ def reserve_for(definition: Definition) -> tuple[int, float]:
     elif definition.status_check is None:  # after the user says that each of them has ended
         seconds += 2 * definition.wait_seconds
     return requests, seconds
+
+
+def is_checked_again(definitions: list[Definition]) -> bool:
+    """Whether all settings are checked once more at the end (docs/ARCHITECTURE.md section 7)."""
+    return len(definitions) > 1 and any(isinstance(each, ManualChange) for each in definitions)
+
+
+def reserve_for_all(definitions: list[Definition]) -> tuple[int, float]:
+    """The most requests and seconds that undoing one set of settings can take."""
+    needs = [reserve_for(each) for each in definitions]
+    if is_checked_again(definitions):
+        needs += [
+            (each.most_checks, each.most_checks * (each.timeout_seconds + each.wait_seconds))
+            for each in definitions
+        ]
+    return sum(requests for requests, _ in needs), sum(seconds for _, seconds in needs)
 
 
 class Changes:
@@ -134,6 +151,7 @@ class Changes:
         checks = case.rules.pass_check, case.rules.failure_check
         self._checks = [hide_check(check, access.hider) for check in checks]
         self._open: list[Change] = []
+        self._made: list[Change] = []  # every setting since the last `undo_all`
         self._is_all_undone = True  # of what was undone since the last `undo_all`
         # Set when a reply could not be hidden safely. After that, only undoing goes on.
         self.is_unsafe = False
@@ -145,8 +163,7 @@ class Changes:
     def hold(self, role: Role, paths: list[str]) -> None:
         """Hold back what undoing these settings needs. If it does not fit, do not start."""
         definitions = [definition_of(self._case, role, path) for path in paths]
-        needs = [reserve_for(each) for each in definitions]
-        self._limits.hold_for_undo(sum(n for n, _ in needs), sum(s for _, s in needs))
+        self._limits.hold_for_undo(*reserve_for_all(definitions))
 
     def make(self, test_id: int, role: Role, path: str) -> bool:
         """Change one setting to the value of the other setup. True if a check confirmed it."""
@@ -235,12 +252,14 @@ class Changes:
         return next((seen for seen in looks if seen != "changed"), "changed")
 
     def undo_all(self) -> bool:
-        """Undo everything that is still changed, the last change first. True if all is restored.
+        """Undo everything that is still changed. True if all is restored.
 
-        Each change gets one try. If it fails, its target stays blocked.
+        What the program changed comes first, then what the user changed, each with the last
+        change first. Each change gets one try. If it fails, its target stays blocked.
         """
         self._undo_all_but(None)
-        is_all_undone, self._is_all_undone = self._is_all_undone, True
+        is_all_undone = self._is_all_back() and self._is_all_undone
+        self._made, self._is_all_undone = [], True
         if is_all_undone:
             self._limits.release_undo()
         return is_all_undone
@@ -249,7 +268,7 @@ class Changes:
         """Also comes before each question to the user while undoing `asking`.
 
         A person can take longer than the time held back, so nothing else may wait for the answer.
-        Only manual changes wait for each other, because each of them needs that person anyway.
+        Only manual changes wait, because each of them needs that person anyway.
         """
 
         def must_go_first(change: Change) -> bool:
@@ -257,13 +276,33 @@ class Changes:
                 return True
             if change is asking or change.path is None:  # an item here is being removed right now
                 return False
-            is_manual = isinstance(change.definition, ManualChange)
-            return not (is_manual and isinstance(asking.definition, ManualChange))
+            return asking.path is None or not isinstance(change.definition, ManualChange)
 
         while others := [change for change in self._open if must_go_first(change)]:
             self._open.remove(others[-1])
             if not self._undo(others[-1]):
                 self._is_all_undone = False
+
+    def _is_all_back(self) -> bool:
+        """Undoing a manual change can touch the other settings, so check them all once more."""
+        waiting = [change for change in self._made if change.state != "restored"]
+        if not all(change.is_back for change in waiting):
+            return False
+        try:
+            for change in waiting:
+                if not self._confirm(change, "original", "confirm_restored", "reserve"):
+                    return False
+        except LimitReached, Refused:
+            return False
+        for change in waiting:
+            self._save(change, "restored")
+        return True
+
+    def _save_back(self, change: Change) -> None:
+        """A check showed the original value. Until all of the set is back, it still blocks."""
+        definitions = [each.definition for each in self._made]
+        change.is_back = change.path is not None and is_checked_again(definitions)
+        self._save(change, "not_restored" if change.is_back else "restored")
 
     # --- Moving from state to state
 
@@ -302,6 +341,8 @@ class Changes:
             updated_clock=self._clock(),
         )
         self._open.append(change)
+        if change.path is not None:
+            self._made.append(change)
 
     def _save(self, change: Change, state: str, settled: dict[str, Any] | None = None) -> None:
         if state == "unknown" and settled is None:  # its request was just answered or given up
@@ -352,7 +393,10 @@ class Changes:
                 # If the API said that the item exists, not finding it proves nothing.
                 is_hidden = change.path is None and change.is_accepted
                 is_restored = seen == "original" and not is_hidden
-                self._save(change, "restored" if is_restored else "not_restored")
+                if is_restored:
+                    self._save_back(change)
+                else:
+                    self._save(change, "not_restored")
                 return is_restored
         self._save(change, "undoing")
         if not self._act(change, "undo"):
@@ -362,7 +406,7 @@ class Changes:
         if not self._confirm(change, "original", "confirm_restored", "reserve"):
             self._save(change, "not_restored")  # it is never simply sent again
             return False
-        self._save(change, "restored")
+        self._save_back(change)
         self._wait(change.definition.wait_seconds, "reserve")
         return True
 
@@ -607,10 +651,11 @@ def undo_steps(plan: dict[str, Any], path: str | None, access: Access) -> Hidden
 
 
 def leftovers(database: Database, case_id: int) -> list[dict[str, Any]]:
-    """The changes of a case that are not confirmed as undone."""
+    """The changes of a case that are not confirmed as undone, in the order to undo them."""
     tests = [test["id"] for test in database.select("tests", case_id=case_id)]
     changes = [change for test in tests for change in database.select("changes", test_id=test)]
-    return [change for change in changes if change["state"] != "restored"]
+    left = [change for change in changes if change["state"] != "restored"]
+    return sorted(left, key=lambda change: (change["made_by"] == "user", -change["id"]))
 
 
 def check_restored(
@@ -625,7 +670,10 @@ def check_restored(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = elapsed,
 ) -> dict[int, bool]:
-    """Check each leftover once. It never changes anything itself. Returns which are restored."""
+    """Check each leftover once. It never changes anything itself. Returns which are back.
+
+    Nothing is saved as `restored` before all of them are back.
+    """
     found = leftovers(database, case_id)
     differences = compare_setups(case)
     plans = {role: plan_of(case, differences, role) for role in ROLES}
@@ -705,9 +753,10 @@ def check_restored(
         else:
             values = plans[role]["values"][path]
             is_back = seen_value(definition, values, role, reply, access.hider) == "original"
-        if is_back:
-            database.update("changes", change["id"], state="restored", updated_at=now())
         results[change["id"]] = is_back
+    if all(results.values()):
+        for number in results:
+            database.update("changes", number, state="restored", updated_at=now())
     return results
 
 
