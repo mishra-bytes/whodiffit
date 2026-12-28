@@ -58,7 +58,7 @@ tests = [
 
 [[part]]
 name = "Report and command line"
-done = false
+done = true
 tests = [
     "TE-14", "SE-38", "SE-51",
 ]
