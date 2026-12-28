@@ -88,6 +88,23 @@ def work_out(database: Database, cause_id: int) -> tuple[Label, str]:
     return "Unconfirmed", f"{said['repair', 1]} {said['break', 1]}"
 
 
+def shown_by(database: Database, cause_id: int) -> dict[Kind, Result | None]:
+    """What each direction showed in round 1, to choose what to test next. It is not a label.
+
+    Once round 2 has begun, neither direction points anywhere: both worked, or the rounds disagree.
+    """
+    (cause,) = database.select("causes", id=cause_id)
+    tests = {(test["kind"], test["round"]): test for test in tests_of(database, cause_id)}
+    if any(number > 1 for _, number in tests):
+        return dict.fromkeys(HOPED)
+    (case,) = database.select("cases", id=cause["case_id"])
+    rules = json.loads(case["rules_json"].text)["repeat_rules"]
+    return {
+        kind: outcome(database, tests.get((kind, 1)), kind, rules, is_possible=True)[0]
+        for kind in HOPED
+    }
+
+
 def tests_of(database: Database, cause_id: int) -> list[dict[str, Any]]:
     """The repair and break tests of a cause, the first round first."""
     return sorted(database.select("tests", cause_id=cause_id), key=lambda test: test["round"])

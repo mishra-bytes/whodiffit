@@ -55,6 +55,7 @@ BLOCKED = (
     "A change is not confirmed as undone, so its target is blocked and the case stopped. "
     "Run `whodiffit restore {case_id}` to see what to put back."
 )
+DECLINED = "The user did not approve it."
 UNSAFE = "A reply could not be hidden safely, so the case stopped."
 
 
@@ -105,6 +106,8 @@ class Runner:
         disposable = case.rules.disposable
         self._reset = None if disposable is None else disposable.reset
         self._units_of: dict[int, list[Unit]] = {}  # by cause
+        self._change_sets: dict[frozenset[str], int] = {}  # by the paths of their differences
+        self._searched: dict[tuple[Kind, frozenset[str]], Result | None] = {}
         self._stopped: str | None = None
 
     # --- What the search and the agent call
@@ -125,29 +128,27 @@ class Runner:
         for cause_id, known in self._units_of.items():
             if paths_of(known) == paths_of(units):
                 return cause_id
-        is_confirmed_group = len(units) == 1 and len(units[0].differences) > 1
-        is_suggested_group = len(units) > 1 and suggested_by == "agent"
-        kind = "confirmed" if is_confirmed_group else "suggested" if is_suggested_group else None
-        with self._database.transaction():
-            change_set = self._database.insert(
-                "change_sets", case_id=self._case_id, group_kind=kind
-            )
-            for difference in (each for unit in units for each in unit.differences):
-                self._database.insert(
-                    "change_set_members",
-                    change_set_id=change_set,
-                    difference_id=self._difference_ids[difference.path],
-                )
-            cause_id = self._database.insert(
-                "causes",
-                case_id=self._case_id,
-                change_set_id=change_set,
-                suggested_by=suggested_by,
-                reason=reason,
-                suggested_fix=suggested_fix,
-            )
+        cause_id = self._database.insert(
+            "causes",
+            case_id=self._case_id,
+            change_set_id=self._change_set(units, is_suggested=suggested_by == "agent"),
+            suggested_by=suggested_by,
+            reason=reason,
+            suggested_fix=suggested_fix,
+        )
         self._units_of[cause_id] = units
         return cause_id
+
+    def causes(self) -> dict[int, list[Unit]]:
+        """The units of every cause so far, the first one first."""
+        return dict(self._units_of)
+
+    def tests_by_set(self) -> dict[frozenset[str], list[dict[str, Any]]]:
+        """The saved tests of every set of changes so far, by the paths of its differences."""
+        return {
+            paths: self._database.select("tests", change_set_id=row)
+            for paths, row in self._change_sets.items()
+        }
 
     def prove(self, cause_id: int) -> Label:
         """Test a cause in both directions, twice if round 1 works. A label is never repeated."""
@@ -160,6 +161,45 @@ class Runner:
         finally:  # also if the case stops here, or the user stops the program
             label = set_label(self._database, cause_id)
         return label
+
+    def search_test(self, kind: Kind, units: list[Unit]) -> Result | None:
+        """Section 7: one direction, without the checks of the unchanged setup. It proves nothing.
+
+        None if it did not finish, such as when the user said no. The same test never runs twice.
+        """
+        key = kind, frozenset(paths_of(units))
+        if key in self._searched:
+            return self._searched[key]
+        self._refuse_if_stopped()
+        if self._limits.requests_left() < self._proof_cost(units[:2]):
+            self._stop("There are not enough requests left to prove what the search could find.")
+        role = SETUP_OF[kind]
+        paths = in_order(units, role)
+        test_id = self._new_test("search", role, change_set_id=self._change_set(units))
+
+        def steps() -> Result:
+            self._prepare(test_id, role, paths, ["search"])
+            return self._with_changes(test_id, role, paths, "search")
+
+        result = self._searched[key] = self._run(test_id, steps)
+        if result is not None:
+            self._finish(test_id, result)
+        return result
+
+    def _proof_cost(self, units: list[Unit]) -> int:
+        """An estimate of the most requests that a full proof of these units takes."""
+        readings = 2 * RULES["unchanged"]["most"] + RULES["test"]["most"]
+        # With an item: create it, find it, remove it, and look again.
+        each = 4 if self._case.rules.created_item is not None else 1
+        each += self._reset is not None
+        changed = [
+            path
+            for role in ROLES
+            for path in paths_of(units)
+            if path not in self._plans[role]["swaps"]
+        ]
+        # Read, change, confirm, undo and confirm, for each changed setting.
+        return RULES["rounds"] * (len(ROLES) * readings * each + 5 * len(changed))
 
     # --- One test
 
@@ -348,6 +388,25 @@ class Runner:
 
     # --- What is saved
 
+    def _change_set(self, units: list[Unit], is_suggested: bool = False) -> int:
+        """The row of this set of changes. A set that is tested again keeps its row."""
+        paths = frozenset(paths_of(units))
+        if paths in self._change_sets:
+            return self._change_sets[paths]
+        is_confirmed_group = len(units) == 1 and len(units[0].differences) > 1
+        is_suggested_group = len(units) > 1 and is_suggested
+        kind = "confirmed" if is_confirmed_group else "suggested" if is_suggested_group else None
+        with self._database.transaction():
+            row = self._database.insert("change_sets", case_id=self._case_id, group_kind=kind)
+            for difference in (each for unit in units for each in unit.differences):
+                self._database.insert(
+                    "change_set_members",
+                    change_set_id=row,
+                    difference_id=self._difference_ids[difference.path],
+                )
+        self._change_sets[paths] = row
+        return row
+
     def _new_test(self, kind: str, role: Role, **values: Any) -> int:
         self._refuse_if_stopped()
         if "cause_id" in values:
@@ -399,7 +458,7 @@ def in_order(units: list[Unit], role: Role) -> list[str]:
 def reason_of(problem: BaseException) -> str:
     """Words that are safe to save. A message from a library could hold case data."""
     if isinstance(problem, Declined):
-        return "The user did not approve it."
+        return DECLINED
     if isinstance(problem, SecretFound):
         return UNSAFE
     if isinstance(problem, CaseStopped | LimitReached | NotAsExpected | NotValid | Refused):
