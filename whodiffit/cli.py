@@ -61,10 +61,20 @@ class Screen:
         self.show("Type yes to approve. Anything else means no.")
         return sys.stdin.readline().strip() == "yes"
 
+    def show_error(self, text: str) -> None:
+        try:
+            text = self.hider.second_check(text)
+        except SecretFound as found:
+            text = str(found)
+        typer.echo(printable(text), err=True)
+
+
+screen = Screen()
+
 
 def show_version(wanted: bool) -> None:
     if wanted:
-        Screen().show(version("whodiffit"))
+        screen.show(version("whodiffit"))
         raise typer.Exit
 
 
@@ -85,12 +95,12 @@ def main() -> None:
     try:
         app()
     except SAFE_ERRORS as error:
-        typer.echo(printable(str(error)), err=True)
+        screen.show_error(str(error))
         sys.exit(1)
     except Exception as error:
         # Say only where the program stopped. The message of the error could hold a secret.
         lines = [f"whodiffit stopped because of a mistake in the program ({type(error).__name__})."]
         for frame in traceback.extract_tb(error.__traceback__):
             lines.append(f"  {Path(frame.filename).name}, line {frame.lineno}")
-        typer.echo("\n".join(lines), err=True)
+        screen.show_error("\n".join(lines))
         sys.exit(1)

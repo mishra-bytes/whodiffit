@@ -92,6 +92,15 @@ def test_the_screen_checks_for_secrets_once_more(capsys):
     assert capsys.readouterr().out == ""
 
 
+def test_an_error_message_with_a_secret_is_replaced(capsys):
+    screen = Screen()
+    screen.hider = Hider([Known("made-up-token")])
+    screen.show_error("no file named made-up-token\x1b")
+    screen.show_error("no file\x1b")
+    shown = capsys.readouterr().err
+    assert "made-up-token" not in shown and "no file\\u{1b}\n" in shown
+
+
 CRASH = """
 import sys
 from whodiffit import cli
