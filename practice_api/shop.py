@@ -1,7 +1,9 @@
 """The shop service: the endpoints in docs/TESTING.md section 4.1, and a log of every request."""
 
+import asyncio
 import json
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
@@ -11,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, JsonValue
 from starlette.exceptions import HTTPException as AnyHTTPException
 
-from practice_api.fault_file import Fault, same
+from practice_api.fault_file import Fault, Write, same
 
 
 class NewOrder(BaseModel):
@@ -37,6 +39,7 @@ def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_fil
         for customer in settings
     }
     orders_made = 1
+    writes = iter(fault.writes)
     log = log_file.open("a", encoding="utf-8", buffering=1)
 
     # The automatic pages would describe the endpoints, and a slash redirect would hide a mistake.
@@ -96,6 +99,22 @@ def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_fil
                     raise refuse(rule.status, rule.code, rule.message)
                 return
 
+    async def carry_out(change: Callable[[], None]) -> None:
+        """Make a change in the way that the fault file says."""
+        write = next(writes, Write(does="normal"))
+        later = asyncio.get_running_loop().call_later
+        if write.does == "slow":
+            later(write.seconds, change)
+        elif write.does in ("normal", "lost reply", "error but done"):
+            change()
+        if write.does in ("lost reply", "late", "never"):
+            # A client that gives up closes the connection. The server goes on.
+            if write.does == "late":
+                later(write.seconds, change)
+            await asyncio.sleep(write.seconds)
+        if write.does in ("refused", "error but done"):
+            raise refuse(500, "internal_error", "Something went wrong.")
+
     @shop.get("/v1/customers/{customer}/orders")
     async def list_orders(customer: Customer, request: Request, marker: str | None = None):
         found = list(orders[customer].values())
@@ -116,13 +135,14 @@ def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_fil
             "item": order.item,
             "marker": order.marker,
         }
-        orders[customer][made["id"]] = made
+        await carry_out(lambda: orders[customer].update({made["id"]: made}))
         return made
 
     @shop.delete("/v1/customers/{customer}/orders/{order}", status_code=204)
     async def delete_order(customer: Customer, order: str) -> None:
-        if orders[customer].pop(order, None) is None:
+        if order not in orders[customer]:
             raise refuse(404, "order_not_found", "There is no such order.")
+        await carry_out(lambda: orders[customer].pop(order, None))
 
     @shop.get("/v1/customers/{customer}/settings/{name}")
     async def read_setting(customer: Customer, name: str):
@@ -133,7 +153,7 @@ def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_fil
     @shop.put("/v1/customers/{customer}/settings/{name}")
     async def change_setting(customer: Customer, name: str, new: NewValue):
         await read_setting(customer, name)
-        settings[customer][name] = new.value
+        await carry_out(lambda: settings[customer].update({name: new.value}))
         return {"name": name, "value": new.value}
 
     return shop

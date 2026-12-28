@@ -10,6 +10,7 @@ A setting is named by where it is: `header.x-api-version`, `query.currency`, `bo
 import json
 import tomllib
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
@@ -39,6 +40,21 @@ class Reply(Strict):
     message: str = ""
 
 
+class Write(Strict):
+    """How one request that changes something (POST, PUT or DELETE) behaves."""
+
+    does: Literal[
+        "normal",
+        "slow",  # the reply comes at once, and the change works only later
+        "lost reply",  # it is carried out at once, and the reply comes too late
+        "late",  # the reply comes too late, and only then it is carried out
+        "never",  # the reply comes too late, and it is not carried out
+        "refused",  # an error at once, and it is not carried out
+        "error but done",  # an error at once, although it is carried out
+    ]
+    seconds: float = Field(default=0, ge=0)  # how late
+
+
 class Fault(Strict):
     customers: Customers
     # Every setting that differs, as [working value, failing value].
@@ -50,6 +66,9 @@ class Fault(Strict):
     # The result for every combination of the settings that matter. Written by hand and used only
     # by tests, so that a mistake in the rules is noticed.
     expected: list[Reply] = Field(min_length=1)
+    # The first request that changes something behaves like the first one here, and so on. After the
+    # last one, all are normal.
+    writes: list[Write] = []
 
     @model_validator(mode="after")
     def names_are_known(self) -> Fault:
