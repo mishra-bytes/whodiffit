@@ -47,6 +47,7 @@ check = { method = "GET", path = "/v1/customers/{customer}/settings/region" }
 value_at = "/value"
 apply = { method = "PUT", path = "/v1/customers/{customer}/settings/region", body = { value = "{value}" } }
 undo = { method = "PUT", path = "/v1/customers/{customer}/settings/region", body = { value = "{value}" } }
+audit_log = "Admin page, Audit log"
 wait_seconds = 0
 timeout_seconds = 5
 most_checks = 2

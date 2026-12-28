@@ -25,6 +25,7 @@ cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
 wait_seconds = 0
 timeout_seconds = TIMEOUT
 most_checks = 2
+audit_log = "Admin page, Audit log"
 SETTLING
 """
 CREATING = ("tested", "find item", "remove item")  # what a test of such a request sends

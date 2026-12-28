@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from made_up_case import CASE, setups, write_case
+from practice_shop import creating
 
 from whodiffit.case import (
     EVIDENCE_FILE_LIMIT,
@@ -251,3 +252,36 @@ def test_logs_have_a_size_limit(folder, monkeypatch):
         (folder / "logs" / name).write_bytes(b"x" * 10)
     with pytest.raises(CaseError, match="together"):
         list(read_evidence(folder))
+
+
+# --- A change that could never be settled
+
+
+def without_audit_log(text):
+    return text.replace('audit_log = "Admin page, Audit log"\n', "")
+
+
+def test_a_server_change_that_nothing_can_settle_is_refused(tmp_path):
+    text = without_audit_log(CASE)
+    line = 'path = "/settings/region"\n'
+    for more in ("", "finished_when_seen = true\n"):  # that one never settles what did nothing
+        with pytest.raises(CaseError, match="lost reply would block this target for good"):
+            load_case(write_case(tmp_path / "case", text.replace(line, line + more)))
+    for more in ("longest_effect_seconds = 30\n", 'audit_log = "Admin page"\n'):  # one is enough
+        load_case(write_case(tmp_path / "case", text.replace(line, line + more)))
+
+
+def test_a_created_item_that_nothing_can_settle_is_refused(tmp_path):
+    options = creating(settling="")
+    text = options["change"](CASE)
+    pair = options["working"], options["failing"]
+    load_case(write_case(tmp_path / "case", text, *pair))
+    before, item, after = text.partition("[created_item]")
+    with pytest.raises(CaseError, match="created_item: a lost reply"):
+        load_case(write_case(tmp_path / "case", before + item + without_audit_log(after), *pair))
+
+
+@pytest.mark.parametrize("name", ["repeat_rules", "repeats", "rounds"])
+def test_a_case_cannot_change_the_repeat_rules(tmp_path, name):
+    with pytest.raises(CaseError, match="Extra inputs are not permitted"):
+        load_case(write_case(tmp_path / "case", f"{name} = 1\n{CASE}"))

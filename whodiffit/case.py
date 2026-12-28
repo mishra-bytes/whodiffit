@@ -329,10 +329,22 @@ class CanBeUndone(Strict):
     wait_seconds: Seconds  # how long a change needs to take effect
     timeout_seconds: Annotated[float, Field(gt=0, le=300)]
     most_checks: Annotated[int, Field(ge=1, le=20)]
-    # Both must come from the documentation of the API (docs/ARCHITECTURE.md section 7). Without
-    # them, only the user can settle a change whose outcome is unknown.
+    # What can settle a request whose outcome is unknown (docs/ARCHITECTURE.md section 7). The first
+    # two must come from the documentation of the API.
     longest_effect_seconds: Seconds | None = None  # after this, a request can have no more effect
     finished_when_seen: bool = False  # once its effect is seen, a request can have no more effect
+    # Where the user can look up what became of one exact request, such as an audit log.
+    audit_log: Annotated[str, Field(min_length=1, max_length=300)] | None = None
+
+    def refuse_if_nothing_settles_it(self) -> None:
+        if self.longest_effect_seconds is None and self.audit_log is None:
+            raise ValueError(
+                "a lost reply would block this target for good. Say how to find out what became "
+                "of a request: `longest_effect_seconds`, if the documentation of the API says how "
+                "long one can stay active, or `audit_log`, the place where you can look up one "
+                "exact request. `finished_when_seen` is not enough alone, because a request that "
+                "did nothing is never seen"
+            )
 
 
 class CreatedItem(CanBeUndone):
@@ -359,6 +371,7 @@ class CreatedItem(CanBeUndone):
             raise ValueError("`find` must contain {marker}")
         if "{id}" not in self.cleanup.path or self.cleanup.method == "GET":
             raise ValueError("`cleanup` must have {id} in its path, and must not use GET")
+        self.refuse_if_nothing_settles_it()
         return self
 
 
@@ -388,9 +401,14 @@ class ServerChange(ChangeWithUndo):
     apply: Request
     undo: Request
 
+    @model_validator(mode="after")
+    def can_be_settled(self) -> ServerChange:
+        self.refuse_if_nothing_settles_it()
+        return self
+
 
 class ManualChange(ChangeWithUndo):
-    """A setting that the user changes and puts back."""
+    """A setting that the user changes and puts back, so the user also knows what became of it."""
 
     kind: Literal["manual"]
     what_to_do: Annotated[str, Field(min_length=1)]
