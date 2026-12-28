@@ -45,6 +45,8 @@ class TableApi:
         self.answer = answer
         self.sent: list[tuple[str, str]] = []  # the purpose and the answer
         self.replies = ANSWERS | (replies or {})
+        self.hidden: dict[str, HiddenReply] = {}
+        self.role = ""  # the setup of the current request, for a cause that is in no file
         self.names = {
             path: path.removeprefix("/request/headers/x-") for path in started.difference_ids
         }
@@ -55,11 +57,15 @@ class TableApi:
         swapped = {self.names[path] for path in planned.swapped}
         is_failing = planned.role == "failing"
         bad = set(self.names.values()) - swapped if is_failing else swapped
+        self.role = planned.role
         name = self.answer(frozenset(bad))
         self.sent.append((row["purpose"], name))
-        status, body, *headers = self.replies[name]
-        content = {"status": status, "headers": headers[0] if headers else {}, "body": body}
-        return Sent(request_id, HiddenReply(status, self.started.access.hider.hide_json(content)))
+        if name not in self.hidden:
+            status, body, *headers = self.replies[name]
+            content = {"status": status, "headers": headers[0] if headers else {}, "body": body}
+            hidden = self.started.access.hider.hide_json(content)
+            self.hidden[name] = HiddenReply(status, hidden)
+        return Sent(request_id, self.hidden[name])
 
     def cause(self, *names: str) -> int:
         paths = {f"/request/headers/x-{name}" for name in names}
