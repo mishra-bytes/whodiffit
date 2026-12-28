@@ -86,6 +86,7 @@ def plan_of(case: Case, differences: list[Difference], role: Role) -> dict[str, 
     values = {}
     swaps = {}
     manual = {}
+    new_credentials = []
     item = case.rules.created_item
     if item is not None:
         templates["find item"] = item.find.model_dump(exclude_unset=True)
@@ -105,6 +106,8 @@ def plan_of(case: Case, differences: list[Difference], role: Role) -> dict[str, 
             swaps[change.path] = both
         elif change.setup == role:
             values[change.path] = both
+            if change.new_credential:
+                new_credentials.append(change.path)
             templates[f"check {change.path}"] = change.check.model_dump(exclude_unset=True)
             if change.status_check is not None:
                 status = change.status_check.request.model_dump(exclude_unset=True)
@@ -127,6 +130,7 @@ def plan_of(case: Case, differences: list[Difference], role: Role) -> dict[str, 
         "values": values,
         "swaps": swaps,
         "manual": manual,
+        "new_ones": new_credentials,  # a name with `credential` in it would be hidden as a secret
         "item": None if item is None else item.model_dump(exclude={"find", "cleanup"}),
         "disposable": None if disposable is None else disposable.model_dump(),
         "unordered": case.rules.unordered,
@@ -611,6 +615,8 @@ def check_network(addresses: list[str], network: str | list[str]) -> None:
 
 
 type Ask = Callable[[str], bool]  # shows a text, and returns True only if the user typed `yes`
+# Shows a text, and returns what the user typed without showing it. Empty if the seconds are over.
+type AskSecret = Callable[[str, float | None], str]
 type ApprovalKind = Literal["access", "target", "test", "restore"]
 
 
@@ -640,8 +646,7 @@ class Approvals:
         yes = self._ask(text)
         if not yes and kind != "test":  # the case does not start, so nothing about it is kept
             scope = None
-            for earlier in self._rows:
-                self._database.update("approvals", earlier, scope_json=None)
+            self.forget()
         row = self._database.insert(
             "approvals",
             case_id=self._case_id,
@@ -659,6 +664,11 @@ class Approvals:
         for subject, each in exact.items():
             self._approved[kind, subject] = json.dumps(each)  # the order counts too
         return row
+
+    def forget(self) -> None:
+        """Keep only that something was approved, and not what."""
+        for row in self._rows:
+            self._database.update("approvals", row, scope_json=None)
 
     def check(self, kind: ApprovalKind, subject: Role | int, exact: Any) -> None:
         """Just before each use, compare what is about to happen with what was approved."""
@@ -718,8 +728,21 @@ class Access:
     hider: Hider = field(repr=False)
 
 
+def no_secret(question: str, seconds: float | None = None) -> str:
+    """The answer if there is no person at the terminal."""
+    return ""
+
+
+def is_sendable(credential: str) -> bool:
+    return bool(credential and HEADER_VALUE.fullmatch(credential))
+
+
 def open_access(
-    case: Case, database: Database, approvals: Approvals, environment: Mapping[str, str]
+    case: Case,
+    database: Database,
+    approvals: Approvals,
+    environment: Mapping[str, str],
+    ask_secret: AskSecret = no_secret,
 ) -> Access:
     """The first question. It comes before any credential is read, and sends nothing."""
     access = access_of(case)
@@ -744,11 +767,14 @@ def open_access(
     credentials: dict[Role, str] = {}
     for role in ROLES:
         name = approvals.approved("access", role)["credential_name"]
-        value = environment.get(name)
+        value = environment.get(name) or ask_secret(
+            f"The environment variable {name} is not set. Type this credential of the {role} "
+            "setup now, or leave it empty to stop. It is kept only until whodiffit ends."
+        )
         if not value:
             raise CaseError(f"The environment variable {name} is not set.")
-        if not HEADER_VALUE.fullmatch(value):
-            raise CaseError(f"The environment variable {name} has a character that cannot be sent.")
+        if not is_sendable(value):
+            raise CaseError(f"The credential {name} has a character that cannot be sent.")
         credentials[role] = value
     hider = Hider(case.known_values(credentials))
     database.hider = hider
@@ -761,14 +787,19 @@ def open_access(
     return Access(credentials, certificates, hider)
 
 
+def check_plans(plans: dict[Role, dict[str, Any]], access: Access) -> None:
+    """Refuse a case that could not be carried out as it is described."""
+    for role, plan in plans.items():
+        check_plan(plan, access.credentials[role])
+        refuse_secret_values(plan, access.hider)
+
+
 def approve_targets(
     plans: dict[Role, dict[str, Any]], access: Access, approvals: Approvals
 ) -> None:
     """The second question, for each target: every request that may ever be sent to it."""
     hider = access.hider
-    for role, plan in plans.items():
-        check_plan(plan, access.credentials[role])
-        refuse_secret_values(plan, hider)
+    check_plans(plans, access)
     for role, plan in plans.items():
         shown = json.loads(hider.hide_json(plan).text)
         lines = [
@@ -787,6 +818,8 @@ def approve_targets(
             ]
         for path, steps in plan["manual"].items():
             lines += manual_steps(path, steps, hider)
+        for path in plan["new_ones"]:
+            lines += new_credential_note(path, hider)
         lines += example_note(plan)
         if plan["disposable"]:
             lines += [
@@ -796,6 +829,20 @@ def approve_targets(
             ]
         lines += ["", "Is this a test target, and may whodiffit send these requests to it?"]
         approvals.request("target", {role: plan}, "\n".join(lines), hider.hide_json(plan))
+
+
+def templates_of(plan: dict[str, Any], hider: Hider) -> str:
+    """Every request of a plan with its slots, to see whether each field is marked rightly."""
+    shown, sign_in = json.loads(hider.hide_json(plan).text), plan["sign_in"]
+    lines = [
+        f"The {plan['setup']} setup",
+        *where(shown),
+        f"  sign-in:   {sign_in['name']}, in the {sign_in['place']} {sign_in['field']}",
+    ]
+    for name, template in shown["templates"].items():
+        lines += ["", f"  {json.dumps(name)}"]
+        lines += [f"    {part}: {json.dumps(value)}" for part, value in template.items()]
+    return "\n".join(lines)
 
 
 def example_note(plan: dict[str, Any]) -> list[str]:
@@ -817,6 +864,14 @@ def manual_steps(path: str, steps: dict[str, str], hider: Hider) -> list[str]:
         f"  You will be asked to change {json.dumps(hider.hide(path).text)} yourself:",
         f"    to make it: {json.dumps(hider.hide(steps['do']).text)}",
         f"    to undo it: {json.dumps(hider.hide(steps['undo']).text)}",
+    ]
+
+
+def new_credential_note(path: str, hider: Hider) -> list[str]:
+    return [
+        "",
+        f"  After {json.dumps(hider.hide(path).text)} is changed, you will be asked for a new",
+        "  credential of this setup. It is used only for the tested request, and never saved.",
     ]
 
 
@@ -845,6 +900,8 @@ def approve_test(
         ]
         if path in plan["manual"]:
             lines += manual_steps(path, plan["manual"][path], hider)
+        if path in plan["new_ones"]:
+            lines += new_credential_note(path, hider)
     lines += ["", "These are its requests. A request named `undo` puts the old value back."]
     for planned in requests:
         lines += described(plan, planned, access)

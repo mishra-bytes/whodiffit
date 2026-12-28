@@ -4,6 +4,7 @@ import itertools
 
 import pytest
 from made_up_case import CASE, setups, write_case
+from started_case import with_change
 
 from whodiffit.case import CaseError, load_case
 from whodiffit.compare import (
@@ -115,6 +116,15 @@ def test_a_time_or_token_expiry_that_changes_every_run_stays_visible_and_testabl
     assert found[path].changes_every_run
     assert found[path].type_in_failing == "automatic"
     assert not found["/settings/region"].changes_every_run
+
+
+def test_a_change_that_needs_a_new_credential_needs_the_user(tmp_path):
+    (region,) = [
+        each
+        for each in compared(tmp_path, with_change(new_credential=True)(CASE))
+        if each.path == "/settings/region"
+    ]
+    assert region.type_in_failing == "manual"
 
 
 def test_differences_in_the_responses_are_not_causes(tmp_path):

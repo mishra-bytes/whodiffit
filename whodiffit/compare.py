@@ -141,7 +141,8 @@ def compare_setups(case: Case) -> list[Difference]:
         if isinstance(change, RequestChange):
             types[change.path, "working"] = types[change.path, "failing"] = "automatic"
         else:
-            types[change.path, change.setup] = "automatic" if change.kind == "server" else "manual"
+            is_automatic = change.kind == "server" and not change.new_credential
+            types[change.path, change.setup] = "automatic" if is_automatic else "manual"
     requests = {change.path for change in case.rules.changes if change.kind == "request"}
     differences = []
     for path, working, failing in sorted(found, key=lambda each: each[0]):

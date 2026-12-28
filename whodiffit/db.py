@@ -265,12 +265,27 @@ def make_key(own: LocalFiles) -> None:
 def make_database(own: LocalFiles) -> None:
     # SQLite gives its extra files the same access rights as the database.
     make_private_file(own.database)
-    schema = files("whodiffit").joinpath("schema.sql").read_text("utf-8")
     database = Database(connect(own.database))
+    make_tables(database)
+    database.close()
+
+
+def make_tables(database: Database) -> None:
+    schema = files("whodiffit").joinpath("schema.sql").read_text("utf-8")
     database._connection.executescript(
         f"BEGIN IMMEDIATE; {schema}; PRAGMA user_version = {SCHEMA_NUMBER}; COMMIT;"
     )
-    database.close()
+
+
+@contextmanager
+def nothing_saved() -> Iterator[Database]:
+    """A database in memory, for a command that must not keep anything."""
+    database = Database(sqlite3.connect(":memory:", autocommit=True), key=secrets.token_bytes(32))
+    try:
+        make_tables(database)
+        yield database
+    finally:
+        database.close()
 
 
 def why_the_record_is_lost(own: LocalFiles) -> str | None:

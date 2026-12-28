@@ -7,27 +7,41 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from whodiffit.case import ROLES, Case, Role
-from whodiffit.compare import MISSING, Difference, Found, compare_setups, names_in
+from whodiffit.compare import (
+    MISSING,
+    Difference,
+    Found,
+    compare_setups,
+    make_units,
+    names_in,
+)
 from whodiffit.db import Database
 from whodiffit.limits import Limits, elapsed
-from whodiffit.redact import Hidden, Hider
-from whodiffit.report import save_report
+from whodiffit.redact import SHORTEST_CREDENTIAL, Hidden, Hider, without_secrets
+from whodiffit.report import difference_lines, save_report
 from whodiffit.runner.changes import AskText, Changes, nobody
 from whodiffit.runner.checks import check_last_responses
 from whodiffit.runner.guard import (
     Access,
     Approvals,
     Ask,
+    AskSecret,
+    Declined,
     approve_targets,
+    check_plans,
     fingerprint,
+    no_secret,
     open_access,
     plan_of,
     refuse_blocked,
+    templates_of,
 )
 from whodiffit.runner.http import Lookup, Sender, look_up
 from whodiffit.runner.repeats import RULES
 from whodiffit.runner.runner import CaseStopped, Runner, reason_of
 from whodiffit.runner.search import Search, in_priority
+
+type Show = Callable[[str], None]
 
 
 @dataclass
@@ -54,11 +68,13 @@ def start_case(
     environment: Mapping[str, str],
     ask: Ask,
     ask_text: AskText = nobody,
+    show: Show = lambda text: None,
     mode: Literal["ai", "no-ai"] = "no-ai",
     lookup: Lookup = look_up,
     clock: Callable[[], float] = elapsed,
     now: Callable[[], float] = time.time,
     sleep: Callable[[float], None] = time.sleep,
+    ask_secret: AskSecret = no_secret,
 ) -> Started:
     """Everything before the first request. It stops if a target is blocked or the user says no."""
     differences = compare_setups(case)
@@ -72,8 +88,12 @@ def start_case(
     # If the user says no, this row and the answer are all that is saved.
     case_id = database.insert("cases", state="refused", mode=mode, started_at=now())
     approvals = Approvals(database, case_id, ask)
-    access = open_access(case, database, approvals, environment)
+    access = open_access(case, database, approvals, environment, ask_secret)
     check_last_responses(case, access.hider)
+    show(shown_differences(case, differences, access.hider))
+    if not case.is_same_operation() and not ask(both_requests(case, access.hider)):
+        approvals.forget()
+        raise Declined("You did not confirm this, so nothing was sent.")
     approve_targets(plans, access, approvals)
 
     setup_ids, difference_ids = save_case(database, case_id, case, plans, differences, access.hider)
@@ -110,6 +130,7 @@ def start_case(
         database,
         now,
         sleep,
+        ask_secret,
     )
     return Started(
         case,
@@ -125,6 +146,103 @@ def start_case(
         changes,
         runner,
     )
+
+
+def check_case(
+    case: Case,
+    database: Database,
+    environment: Mapping[str, str],
+    ask: Ask,
+    show: Show,
+    ask_secret: AskSecret = no_secret,
+) -> None:
+    """`whodiffit check`. It sends nothing. `database` is one that keeps nothing."""
+    differences = compare_setups(case)
+    plans = {role: plan_of(case, differences, role) for role in ROLES}
+    case_id = database.insert("cases", state="refused", started_at=time.time())
+    try:
+        approvals = Approvals(database, case_id, ask)
+        access = open_access(case, database, approvals, environment, ask_secret)
+    except Declined:
+        show(
+            "Without the credentials, a secret in the case could not be hidden. So these are only "
+            "the names of the differences:\n"
+        )
+        for each in differences:
+            show(f"  {json.dumps(without_secrets(each.path))}")
+        return
+    check_last_responses(case, access.hider)
+    check_plans(plans, access)
+    show(shown_differences(case, differences, access.hider))
+    for plan in plans.values():
+        show(f"\n{templates_of(plan, access.hider)}")
+    show("")
+    for warning in warnings_about(case, differences):
+        show(f"Warning: {warning}")
+    show("The case can be used. Nothing was sent, and nothing was saved.")
+
+
+def shown_differences(case: Case, differences: list[Difference], hider: Hider) -> str:
+    """The differences, and which of them always change together."""
+    numbers = {each.path: number for number, each in enumerate(differences, start=1)}
+    listed = []
+    for each in differences:
+        values = {
+            role: None if value is MISSING else hider.hide_json(value, names_in(each.path)).text
+            for role, value in (("working", each.working), ("failing", each.failing))
+        }
+        listed.append(
+            {
+                "number": numbers[each.path],
+                "path": hider.hide(each.path).text,
+                "change_in_working": each.type_in_working,
+                "change_in_failing": each.type_in_failing,
+                "changes_every_run": each.changes_every_run,
+            }
+            | values
+        )
+    lines = ["\nThe differences between the two setups:\n", *difference_lines(listed)]
+    for unit in make_units(differences, case.rules.groups):
+        if len(unit.differences) > 1:
+            group = " and ".join(str(numbers[each.path]) for each in unit.differences)
+            lines.append(f"\nDifferences {group} always change together, in this order.")
+    return "\n".join(lines)
+
+
+def both_requests(case: Case, hider: Hider) -> str:
+    lines = ["The requests of the two setups do not look like the same operation:", ""]
+    for role in ROLES:
+        request = case.setups[role].request
+        lines.append(f"  {role}: {request.method} {json.dumps(hider.hide_path(request.path).text)}")
+    return "\n".join([*lines, "", "Should they do the same thing?"])
+
+
+def warnings_about(case: Case, differences: list[Difference]) -> list[str]:
+    warnings = []
+    paths = {each.path for each in differences}
+    on_the_server = {
+        each.path for each in case.rules.changes if each.kind == "server" and each.path in paths
+    }
+    wanted = 250 + 40 * len(on_the_server)  # docs/TEST_ENGINE.md section 9
+    if case.rules.limits.requests < wanted:
+        warnings.append(
+            f"the limit of {case.rules.limits.requests} requests is low. With "
+            f"{len(on_the_server)} settings that are changed on the server, at least {wanted} are "
+            "better. Otherwise the search may stop before it finds the cause."
+        )
+    listed = [*(target.customer for target in case.rules.targets.values())]
+    listed += case.rules.hidden_values
+    if any(value and len(value) < SHORTEST_CREDENTIAL for value in listed):
+        warnings.append(
+            f"a customer ID or a value in `hidden_values` has fewer than {SHORTEST_CREDENTIAL} "
+            "characters. It is hidden only in its own field, and not inside other text."
+        )
+    if not case.is_same_operation():
+        warnings.append(
+            "the requests of the two setups do not look like the same operation. You will be "
+            "asked to confirm that they are."
+        )
+    return warnings
 
 
 def save_case(
@@ -179,7 +297,7 @@ def save_case(
     return setup_ids, difference_ids
 
 
-def investigate(started: Started, database: Database, show: Callable[[str], None]) -> None:
+def investigate(started: Started, database: Database, show: Show) -> None:
     """Everything from the first request to the saved report, without AI."""
     case_id, runner = started.case_id, started.runner
     show(f"This is case {case_id}. First, both setups must give their expected results.")

@@ -33,6 +33,7 @@ from whodiffit.runner.guard import (
     Access,
     Approvals,
     Ask,
+    AskSecret,
     ItemNotCertain,
     Planned,
     Refused,
@@ -42,6 +43,7 @@ from whodiffit.runner.guard import (
     fingerprint,
     from_plan,
     new_marker,
+    no_secret,
     open_access,
     other_role,
     plan_of,
@@ -669,6 +671,7 @@ def check_restored(
     now: Callable[[], float] = time.time,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = elapsed,
+    ask_secret: AskSecret = no_secret,
 ) -> dict[int, bool]:
     """Check each leftover once. It never changes anything itself. Returns which are back.
 
@@ -692,7 +695,7 @@ def check_restored(
             "certificate as then."
         )
     approvals = Approvals(database, case_id, ask)
-    access = open_access(case, database, approvals, environment)
+    access = open_access(case, database, approvals, environment, ask_secret)
     limits = Limits(database, case_id, LimitValues())
     wanted = []
     for change in found:

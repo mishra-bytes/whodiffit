@@ -1,0 +1,160 @@
+"""`whodiffit check`, and what the user is asked before anything is sent."""
+
+import os
+
+import pytest
+from made_up_case import CASE, setups, write_case
+from settings_api import settings_case
+from small_server import SmallServer
+from started_case import TOKENS, StartedCase
+
+from whodiffit import cli
+from whodiffit.case import CaseError, load_case
+from whodiffit.compare import compare_setups
+from whodiffit.db import open_database
+from whodiffit.investigation import warnings_about
+from whodiffit.runner.guard import Declined
+
+NOWHERE = "http://127.0.0.1:8000"
+
+
+@pytest.fixture
+def check(tmp_path, monkeypatch, capsys):
+    """Runs the command with a person who gives this answer. Returns what is on the screen."""
+
+    def run(answer=True, tokens=TOKENS, **files) -> str:
+        screen = cli.Screen()
+        monkeypatch.setattr(cli, "screen", screen)
+        monkeypatch.setattr(screen, "ask", lambda question: (screen.show(question), answer)[1])
+        for name, value in tokens.items():
+            monkeypatch.setenv(name, value)
+        cli.check(write_case(tmp_path / "case", **files))
+        return capsys.readouterr().out
+
+    return run
+
+
+def test_check_shows_the_differences_and_requests_and_does_nothing(check, empty_home_folder):
+    with SmallServer() as server:
+        case = CASE.replace(NOWHERE, server.address)
+        shown = check(case=case)
+        assert server.connections == 0
+    assert '"/settings/region"' in shown and '"us"' in shown and '"eu"' in shown
+    assert "with your help" in shown  # the permission, which only the user can give
+    assert "/v1/customers/{customer}/settings/region" in shown and "{value}" in shown
+    assert "Nothing was sent, and nothing was saved." in shown
+    assert "Warning" not in shown
+    for secret in (*TOKENS.values(), "cust-1001", "cust-1002"):
+        assert secret not in shown
+    assert os.listdir(empty_home_folder) == []
+
+
+def test_check_shows_only_names_if_the_credentials_may_not_be_read(check, empty_home_folder):
+    shown = check(answer=False, tokens={})
+    assert '"/settings/region"' in shown
+    after = shown[shown.index("Without the credentials") :]
+    assert '"us"' not in after and "{customer}" not in after
+    assert os.listdir(empty_home_folder) == []
+
+
+def test_check_refuses_a_case_that_could_not_be_carried_out(check):
+    pair = setups()
+    pair[0]["settings"]["api_key"], pair[1]["settings"]["api_key"] = "made-up-one", "made-up-two"
+    case = CASE.replace("settings/region", "settings/api_key")
+    with pytest.raises(CaseError, match="could not be put back after a crash"):
+        check(case=case, working=pair[0], failing=pair[1])
+
+
+def warnings(folder, text=None, **files) -> list[str]:
+    case = load_case(write_case(folder, text or CASE, **files))
+    return warnings_about(case, compare_setups(case))
+
+
+@pytest.mark.parametrize(("settings", "is_low"), [(8, False), (9, True)])
+def test_a_low_request_limit_gives_a_warning(tmp_path, settings, is_low):
+    """The default is 600, and 250 + 40 for each setting is advised."""
+    names = "abcdefghi"[:settings]
+    files = settings_case(names, times=dict.fromkeys(names, (0, 5, "longest_effect_seconds = 0\n")))
+    text = files.pop("change")(CASE)
+    found = warnings(tmp_path / "case", text, **files)
+    assert ["at least 610" in each for each in found] == [True] * is_low
+
+
+@pytest.mark.parametrize(("customer", "is_short"), [("shop-2", False), ("shop2", True)])
+def test_a_short_customer_id_gives_a_warning(tmp_path, customer, is_short):
+    text = CASE.replace("cust-1002", customer)
+    found = warnings(tmp_path / "case", text)
+    assert ["fewer than 6 characters" in each for each in found] == [True] * is_short
+
+
+def other_operation() -> dict:
+    _, failing = setups()
+    failing["request"]["path"] = "/v1/customers/{customer}/invoices"
+    return failing
+
+
+def test_two_different_operations_give_a_warning(tmp_path):
+    (found,) = warnings(tmp_path / "case", failing=other_operation())
+    assert "do not look like the same operation" in found
+
+
+def test_the_user_confirms_that_two_requests_are_the_same_operation(tmp_path):
+    with open_database() as database:
+        started = StartedCase(tmp_path / "case", database, NOWHERE, failing=other_operation())
+    access, question, *targets = started.shown
+    assert "GET" in question and "/invoices" in question and "/orders" in question
+    assert "Should they do the same thing?" in question
+    assert "cust-100" not in question and len(targets) == 2
+
+
+def test_nothing_is_sent_or_kept_if_they_are_not_the_same_operation(tmp_path):
+    with open_database() as database, SmallServer() as server:
+        with pytest.raises(Declined):
+            StartedCase(
+                tmp_path / "case",
+                database,
+                server.address,
+                failing=other_operation(),
+                answers=(True, False),
+            )
+        assert server.connections == 0
+        (case,) = database.select("cases")
+        assert (case["state"], case["name"]) == ("refused", None)
+        assert [row["scope_json"] for row in database.select("approvals")] == [None]
+        assert not database.select("setups")
+
+
+def test_a_missing_credential_is_asked_for_only_after_the_approval(tmp_path):
+    asked = []
+
+    def ask_secret(question, seconds=None):
+        asked.append(question)
+        return TOKENS["CUSTOMER_B_TOKEN"]
+
+    options = {
+        "environment": {"CUSTOMER_A_TOKEN": TOKENS["CUSTOMER_A_TOKEN"]},
+        "ask_secret": ask_secret,
+    }
+    with open_database() as database:
+        with pytest.raises(Declined):
+            StartedCase(tmp_path / "case", database, NOWHERE, answers=(False,), **options)
+        assert asked == []
+        started = StartedCase(tmp_path / "case", database, NOWHERE, **options)
+        (question,) = asked
+        assert "CUSTOMER_B_TOKEN" in question and "failing setup" in question
+        assert started.access.credentials["failing"] == TOKENS["CUSTOMER_B_TOKEN"]
+        assert TOKENS["CUSTOMER_B_TOKEN"] not in started.everything_saved()
+
+
+@pytest.mark.parametrize(
+    ("typed", "words"), [("", "is not set"), ("made-up\x1btoken", "cannot be sent")]
+)
+def test_a_typed_credential_that_cannot_be_used_stops_the_start(tmp_path, typed, words):
+    with open_database() as database, pytest.raises(CaseError, match=words):
+        StartedCase(
+            tmp_path / "case",
+            database,
+            NOWHERE,
+            environment={},
+            ask_secret=lambda question, seconds=None: typed,
+        )

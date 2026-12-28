@@ -87,6 +87,8 @@ class Sender:
         self._approvals = approvals
         self._current_plan = current_plan
         self._credentials = access.credentials
+        # Only for the tested request, while a setting is changed that is part of a credential.
+        self.new_credential: str | None = None
         self._certificates = access.certificates
         self._hider = access.hider
         self._database = database
@@ -129,7 +131,10 @@ class Sender:
         item = self._item(change)
         if planned.template == "tested" and (plans[role]["disposable"] or {}).get("unique_name"):
             item = Item(new_marker())  # saved with the request, before it is sent
-        expected = fill(plans[role], planned, self._credentials[role], item)
+        credential = self._credentials[role]
+        if planned.template == "tested" and self.new_credential is not None:
+            credential = self.new_credential
+        expected = fill(plans[role], planned, credential, item)
         foreign = other_customer(plans, self._credentials, role)
         check_finished(build(expected), expected, foreign)  # refused requests are not counted
 

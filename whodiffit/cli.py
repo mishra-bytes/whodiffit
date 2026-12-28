@@ -1,12 +1,14 @@
 """The command line. Each command only shows, asks and starts the work."""
 
+import getpass
 import json
 import os
 import re
+import signal
 import sys
 import traceback
 import unicodedata
-from collections.abc import Callable
+import warnings
 from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated
@@ -15,8 +17,8 @@ import typer
 
 from whodiffit.case import CaseError, load_case
 from whodiffit.compare import names_in
-from whodiffit.db import CannotStart, Database, open_database
-from whodiffit.investigation import investigate, start_case
+from whodiffit.db import CannotStart, Database, nothing_saved, open_database
+from whodiffit.investigation import check_case, investigate, start_case
 from whodiffit.limits import LimitReached
 from whodiffit.redact import Hidden, Hider, SecretFound, UnsafeValue, check_saved
 from whodiffit.report import save_report
@@ -51,22 +53,23 @@ def printable(text: str) -> str:
     return "".join(map(shown, text))
 
 
-class Screen:
-    """The only way text gets to the terminal. `hider` is set once the credentials are known."""
+class TooLate(Exception):
+    """The user did not answer in time."""
 
-    hider: Hider = Hider([])
+
+class Screen:
+    """The only way text gets to the terminal. The secrets of `database` are checked for."""
+
+    database: Database | None = None
+    hider: Hider = Hider([])  # until the credentials are known
+
+    def _checked(self, text: str | Hidden) -> str:
+        if self.database is not None and self.database.hider is not None:
+            self.hider = self.database.hider
+        return self.hider.second_check(text)
 
     def show(self, text: str | Hidden) -> None:
-        typer.echo(printable(self.hider.second_check(text)))
-
-    def ask_with(self, database: Database) -> Callable[[str], bool]:
-        """Asks with the secrets of the database, as soon as they are known."""
-
-        def ask(question: str) -> bool:
-            self.hider = database.hider or self.hider
-            return self.ask(question)
-
-        return ask
+        typer.echo(printable(self._checked(text)))
 
     def ask(self, question: str) -> bool:
         """True only if a person at the terminal types `yes`."""
@@ -77,6 +80,12 @@ class Screen:
         self.show("Type yes to approve. Anything else means no.")
         return sys.stdin.readline().strip() == "yes"
 
+    def confirm_new_start(self, reason: str) -> bool:
+        return self.ask(
+            f"{reason} So whodiffit no longer knows whether an earlier case left something "
+            "changed.\n\nHave you checked every test setup, and put back whatever was changed?"
+        )
+
     def ask_text(self, question: str) -> str:
         """What a person at the terminal types. Empty if there is nobody."""
         self.show(question)
@@ -84,9 +93,32 @@ class Screen:
             return ""
         return sys.stdin.readline().rstrip("\n")
 
+    def ask_secret(self, question: str, seconds: float | None = None) -> str:
+        """What a person types without seeing it. Empty if there is nobody, or it took too long."""
+        self.show(question)
+        is_over = seconds is not None and seconds <= 0
+        if is_over or not (sys.stdin.isatty() and sys.stdout.isatty()):
+            return ""
+
+        def too_late(*_: object) -> None:
+            raise TooLate
+
+        before = signal.signal(signal.SIGALRM, too_late)
+        try:
+            signal.setitimer(signal.ITIMER_REAL, seconds or 0)  # 0 means no limit
+            with warnings.catch_warnings():
+                # If the terminal cannot hide what is typed, nothing is asked.
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                return getpass.getpass("(It is not shown.) ")
+        except EOFError, TooLate, getpass.GetPassWarning:
+            return ""
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, before)
+
     def show_error(self, text: str) -> None:
         try:
-            text = self.hider.second_check(text)
+            text = self._checked(text)
         except SecretFound as found:
             text = str(found)
         typer.echo(printable(text), err=True)
@@ -111,6 +143,15 @@ def whodiffit(
 
 
 @app.command()
+def check(folder: Annotated[Path, typer.Argument(help="The case folder.")]) -> None:
+    """Checks a case folder and lists the differences. It sends nothing."""
+    case = load_case(folder)
+    with nothing_saved() as database:
+        screen.database = database
+        check_case(case, database, os.environ, screen.ask, screen.show, screen.ask_secret)
+
+
+@app.command()
 def run(
     folder: Annotated[Path, typer.Argument(help="The case folder.")],
     no_ai: Annotated[bool, typer.Option("--no-ai", help="Search without an AI agent.")] = False,
@@ -118,10 +159,18 @@ def run(
     """Finds what causes the failure, and writes a report."""
     if not no_ai:
         raise CannotStart("The AI agent is not ready yet. Add --no-ai to search without it.")
-    with open_database() as database:
+    with open_database(screen.confirm_new_start) as database:
+        screen.database = database
         case = load_case(folder)
-        ask = screen.ask_with(database)
-        started = start_case(case, database, os.environ, ask, screen.ask_text)
+        started = start_case(
+            case,
+            database,
+            os.environ,
+            screen.ask,
+            screen.ask_text,
+            screen.show,
+            ask_secret=screen.ask_secret,
+        )
         investigate(started, database, screen.show)
         show_report(database, started.case_id)
         screen.show(f"You can read this again with `whodiffit report {started.case_id}`.")
@@ -177,8 +226,15 @@ def restore(case_id: Annotated[int, typer.Argument(help="The number of the case.
             return
         case = load_case(Path(folder).expanduser())
         screen.show("")
+        screen.database = database
         results = check_restored(
-            case, case_id, database, os.environ, screen.ask_with(database), screen.ask_text
+            case,
+            case_id,
+            database,
+            os.environ,
+            screen.ask,
+            screen.ask_text,
+            ask_secret=screen.ask_secret,
         )
         for number, is_restored in results.items():
             state = "is undone" if is_restored else "is NOT confirmed as undone"

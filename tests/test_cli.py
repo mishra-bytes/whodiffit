@@ -9,9 +9,11 @@ import sys
 from pathlib import Path
 
 import pytest
-from practice_shop import change_region, practice_shop
+from made_up_case import CASE, write_case
+from practice_shop import DEVELOPMENT, case_of, change_region, practice_shop
 from started_case import TOKENS, StartedCase
 
+from practice_api.launcher import PracticeApi
 from whodiffit.cli import Screen, printable
 from whodiffit.db import open_database
 from whodiffit.redact import Hidden, Hider, Known, SecretFound
@@ -30,6 +32,7 @@ def at_a_terminal(command: list, typed: list[tuple[str, str]], **environment: st
         stdin=terminal,
         stdout=terminal,
         stderr=terminal,
+        start_new_session=True,  # otherwise a hidden question goes to the terminal of the tests
     )
     os.close(terminal)
     seen, answered = "", 0
@@ -69,6 +72,38 @@ def test_without_a_terminal_the_answer_is_no():
     )
     assert "answer: False" in done.stdout
     assert "no person at the terminal" in done.stdout
+
+
+ASK_SECRET = """
+import sys, termios
+from whodiffit.cli import Screen
+answer = Screen().ask_secret("Type it.", {seconds})
+echo = sys.stdin.isatty() and bool(termios.tcgetattr(0)[3] & termios.ECHO)
+print("letters:", len(answer), "echo:", echo)
+"""
+
+
+@pytest.mark.parametrize(
+    ("typed", "seconds", "letters"),
+    [("made-up-token\n", None, 13), ("made-up-token\n", 20, 13), ("\n", None, 0)]
+    + [("\x04", None, 0), ("made-up", 0.5, 0), ("", 0, 0), ("", -1, 0)],
+)
+def test_a_secret_is_typed_without_being_shown(typed, seconds, letters):
+    command = [sys.executable, "-c", ASK_SECRET.format(seconds=seconds)]
+    seen = at_a_terminal(command, [("It is not shown.", typed)])
+    assert f"letters: {letters} echo: True" in seen
+    assert "made-up" not in seen
+
+
+def test_no_secret_is_read_without_a_terminal():
+    done = subprocess.run(
+        [sys.executable, "-c", ASK_SECRET.format(seconds=None)],
+        cwd=ROOT,
+        input="made-up-token\n",
+        capture_output=True,
+        text=True,
+    )
+    assert "letters: 0" in done.stdout
 
 
 @pytest.mark.covers("SE-50")
@@ -142,6 +177,40 @@ def test_the_program_starts():
     command = Path(sys.executable).with_name("whodiffit")
     done = subprocess.run([command, "--help"], capture_output=True, text=True)
     assert done.returncode == 0 and "Usage" in done.stdout
+
+
+def test_f8_one_command_runs_a_whole_case(tmp_path, empty_home_folder):
+    """One credential is typed, and the record of an earlier case is lost."""
+    program = Path(sys.executable).with_name("whodiffit")
+    fault = DEVELOPMENT / "case-001/fault.toml"
+    options, folder = case_of(fault), tmp_path / "case"
+    tokens = options["environment"]
+    with open_database():
+        pass
+    (empty_home_folder / ".whodiffit/whodiffit.db").unlink()
+    with PracticeApi(fault, tmp_path / "requests.jsonl") as api:
+        text = options["change"](CASE.replace("http://127.0.0.1:8000", api.address))
+        write_case(folder, text, options["working"], options["failing"])
+        typed = [("Have you checked every test setup", "")] + [("means no.", "yes\n")] * 2
+        typed += [("It is not shown.", f"{tokens['CUSTOMER_B_TOKEN']}\n")]
+        typed += [("means no.", "yes\n")] * 200
+        given = {"CUSTOMER_A_TOKEN": tokens["CUSTOMER_A_TOKEN"]}
+        seen = at_a_terminal([program, "run", folder, "--no-ai"], typed, **given)
+    assert "**Verified**" in seen and "`whodiffit report 1`" in seen
+    assert not any(token in seen for token in tokens.values())
+    again = subprocess.run([program, "report", "1"], capture_output=True, text=True)
+    assert again.returncode == 0 and "**Verified**" in again.stdout
+    assert again.stdout.strip() in seen
+
+
+def test_run_stops_if_the_lost_record_is_not_confirmed(tmp_path, empty_home_folder):
+    with open_database():
+        pass
+    (empty_home_folder / ".whodiffit/whodiffit.db").unlink()
+    program = Path(sys.executable).with_name("whodiffit")
+    command = [program, "run", write_case(tmp_path / "case"), "--no-ai"]
+    seen = at_a_terminal(command, [("means no.", "no\n")], **TOKENS)
+    assert "nothing was sent" in seen and "CUSTOMER_A_TOKEN" not in seen
 
 
 def test_restore_shows_what_to_put_back_and_then_checks_it(tmp_path):

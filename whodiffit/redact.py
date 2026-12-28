@@ -118,9 +118,9 @@ class Hider:
         self._roles: set[str | None] = set()  # the roles that already stand for a value
         self._numbered = 0
         for known in known_values:
-            self._add(known)
+            self.add(known)
 
-    def _add(self, known: Known) -> None:
+    def add(self, known: Known) -> None:
         is_short = len(known.value) < SHORTEST_CREDENTIAL
         if known.is_credential and is_short:
             raise UnsafeValue(

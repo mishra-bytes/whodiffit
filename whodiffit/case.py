@@ -471,6 +471,9 @@ class ChangeWithUndo(CanBeUndone):
     check: Annotated[Request, AfterValidator(is_only_reading)]
     value_at: str
     missing_status: int | None = None  # the status of `check` when the setting does not exist
+    # The API writes this setting into a credential when it makes one, such as a permission in a
+    # token. So the user makes a new one after the change, and types it.
+    new_credential: bool = False
 
     @field_validator("path")
     @classmethod

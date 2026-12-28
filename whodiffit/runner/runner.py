@@ -11,7 +11,7 @@ from whodiffit.case import ROLES, Case, Role
 from whodiffit.compare import Difference, Unit, make_units
 from whodiffit.db import Database
 from whodiffit.limits import LimitReached, Limits
-from whodiffit.redact import Hidden, SecretFound
+from whodiffit.redact import Hidden, Known, SecretFound, UnsafeValue
 from whodiffit.runner.changes import (
     Changes,
     NotAsExpected,
@@ -30,11 +30,14 @@ from whodiffit.runner.checks import (
 from whodiffit.runner.guard import (
     Access,
     Approvals,
+    AskSecret,
     Blocked,
     Declined,
     Planned,
     Refused,
     approve_test,
+    is_sendable,
+    no_secret,
 )
 from whodiffit.runner.http import Sender
 from whodiffit.runner.proof import (
@@ -86,6 +89,7 @@ class Runner:
         database: Database,
         now: Callable[[], float] = time.time,
         sleep: Callable[[float], None] = time.sleep,
+        ask_secret: AskSecret = no_secret,
     ):
         self.units = make_units(differences, case.rules.groups)
         self._case = case
@@ -101,6 +105,9 @@ class Runner:
         self._database = database
         self._now = now
         self._sleep = sleep
+        self._ask_secret = ask_secret
+        # An earlier credential may hold other settings, so none is taken as a new one.
+        self._earlier_credentials = set(access.credentials.values())
         checks = case.rules.pass_check, case.rules.failure_check
         self._checks = [hide_check(check, access.hider) for check in checks]
         disposable = case.rules.disposable
@@ -309,7 +316,12 @@ class Runner:
         for path in paths:
             if path not in swapped and not self._changes.make(test_id, role, path):
                 raise NotValid("A change could not be confirmed.")
-        result = self._take(test_id, role, "test", rule, swapped)
+        try:
+            if any(path in self._plans[role]["new_ones"] for path in paths):
+                self._sender.new_credential = self._new_credential(role)
+            result = self._take(test_id, role, "test", rule, swapped)
+        finally:
+            self._sender.new_credential = None
         seen = "changed" if self._reset is None else self._changes.look_again()
         if seen == "original":
             raise NotValid("The reset also put back a setting that was changed for the test.")
@@ -318,6 +330,25 @@ class Runner:
         if not self._changes.undo_all():
             raise CaseStopped(BLOCKED.format(case_id=self._case_id))
         return result
+
+    def _new_credential(self, role: Role) -> str:
+        """Ask for one that was made after the change, but not for longer than a test may take."""
+        typed = self._ask_secret(
+            f"The {role} setup is changed now. Make a new credential for it at the provider, and "
+            "type it here. Do not end the first one, because it is still needed to put the "
+            "setting back. Leave this empty to skip the test.",
+            self._limits.seconds_left(),
+        )
+        self._limits.check_time(0)
+        user_name = self._case.rules.targets[role].credential.user_name
+        try:
+            if is_sendable(typed) and typed not in self._earlier_credentials:
+                self._earlier_credentials.add(typed)
+                self._access.hider.add(Known(typed, is_credential=True, user_name=user_name))
+                return typed
+        except UnsafeValue:
+            pass  # such as one that is too short
+        raise NotValid("No new credential was given, or it was not new or cannot be used safely.")
 
     # --- Readings
 

@@ -478,7 +478,7 @@ def value_line(difference: dict[str, Any], role: str) -> str:
 
 
 def difference_lines(differences: list[dict[str, Any]]) -> list[str]:
-    who = {"automatic": "by whodiffit", "manual": "by you", "not testable": "not described"}
+    who = {"automatic": "by whodiffit", "manual": "with your help", "not testable": "not described"}
     lines = []
     for each in differences:
         lines += [
