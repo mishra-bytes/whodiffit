@@ -49,6 +49,12 @@ The agent cannot approve its own answer. A separate test runner labels each find
 - Requests that change data need your approval.
 - Secrets are removed before anything is sent to an AI model.
 
+## Known limits
+
+- **Hiding secrets can also hide a clue.** Nobody can tell whether `expired` in `token: expired` is a status or a password, so everything in such a place is hidden, without exceptions. If your failure depends on such a word, look at the original log. The pass and failure checks still work with hidden values.
+- It cannot find every secret in free text. You can list more values to hide.
+- It cannot prove a cause that it cannot change, such as a hidden setting at the API provider.
+
 ## Who it is for
 
 Technical support engineers and developers who work with API integrations.
