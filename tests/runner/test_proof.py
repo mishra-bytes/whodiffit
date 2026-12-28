@@ -160,7 +160,7 @@ def test_not_run_is_not_the_same_as_not_testable(start, testable, label):
     cause = TableApi(started, lambda bad: P).cause("a")
     found = work_out(started.database, cause)
     assert found[0] == label
-    assert ("did not run" in found[1]) == (label == "Unconfirmed")
+    assert found[1].startswith("Not run.") == (label == "Unconfirmed")
 
 
 def test_only_the_proof_writes_a_label():

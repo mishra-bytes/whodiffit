@@ -38,7 +38,7 @@ from whodiffit.runner.guard import (
 )
 from whodiffit.runner.http import Lookup, Sender, look_up
 from whodiffit.runner.repeats import RULES
-from whodiffit.runner.runner import CaseStopped, Runner, reason_of
+from whodiffit.runner.runner import CaseStopped, Runner
 from whodiffit.runner.search import Search, in_priority
 
 type Show = Callable[[str], None]
@@ -323,14 +323,11 @@ def investigate(started: Started, database: Database, show: Show) -> None:
         show("They do. Now whodiffit searches for the cause. This can take a while.")
         found = Search(runner, database, in_priority(started.case, runner.units)).run()
         if found.stopped is None:
-            database.update("cases", case_id, state="finished", finished_at=time.time())
+            runner.finish()
     except CaseStopped:
         pass  # the runner saved why
     except BaseException as problem:  # such as Ctrl-C. Everything was undone, or it is blocked.
-        reason = reason_of(problem)
-        database.update(
-            "cases", case_id, state="stopped", stop_reason=reason, finished_at=time.time()
-        )
+        runner.give_up(problem)
         save_report(database, case_id)
         raise
     save_report(database, case_id)

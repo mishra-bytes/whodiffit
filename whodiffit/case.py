@@ -695,7 +695,11 @@ def json_of(name: str, content: bytes) -> JsonValue:
         raise CaseError(f"{name}: NaN and Infinity are not JSON.")
 
     try:
-        return json.loads(text_of(name, content), object_pairs_hook=once, parse_constant=not_json)
+        found = json.loads(text_of(name, content), object_pairs_hook=once, parse_constant=not_json)
+        json.dumps(found, ensure_ascii=False).encode()
+        return found
+    except UnicodeEncodeError:
+        raise CaseError(f"{name}: a text contains only half of a character.") from None
     except json.JSONDecodeError as error:
         raise CaseError(f"{name} is not valid JSON. Look at line {error.lineno}.") from None
     except RecursionError:

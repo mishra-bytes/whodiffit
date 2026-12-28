@@ -62,6 +62,26 @@ class SettingsApi(SmallServer):
             yield answer(200, {"value": self.values[customer][name]})
 
 
+class Person:
+    """Does what is asked, except for the settings in `refuses`."""
+
+    def __init__(self, api: SettingsApi, refuses: str = ""):
+        self.api, self.refuses = api, refuses
+        self.approved: list[str] = []  # the approval of each test with a manual change
+
+    def __call__(self, question: str) -> bool:
+        if "Please do this now" in question:
+            role = "cust-1001" if "in the working setup" in question else "cust-1002"
+            name = question.split("the permission ")[1][0]
+            self.api.values[role][name] = 1 - self.api.values[role][name]
+            return True
+        if "May whodiffit run this test" not in question:
+            return True
+        named = [name for name in "abmnopqrs" if f"check /settings/{name}" in question]
+        self.approved.append("".join(named))
+        return not set(named) & set(self.refuses)
+
+
 def settings_case(names: str, groups: tuple[str, ...] = (), times=TIMES, manual="") -> dict:
     """A case where only these settings differ. The user changes those named in `manual`."""
     pair = setups()

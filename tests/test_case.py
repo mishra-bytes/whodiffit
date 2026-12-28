@@ -96,6 +96,8 @@ def test_an_error_never_shows_what_was_in_the_file(tmp_path):
     ("content", "message"),
     [
         (b'{"a": 1, "a": 2}', "appears twice"),
+        (b'{"a": {"\\ud800": 2}}', "only half of a character"),
+        (b'{"a": ["x\\udc00"]}', "only half of a character"),
         (b'{"a": NaN}', "not JSON"),
         (b"{\n\n!", "line 3"),
         (b'{"a": "\xff"}', "not UTF-8"),

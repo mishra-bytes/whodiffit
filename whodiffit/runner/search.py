@@ -164,7 +164,9 @@ class Search:
         def is_hit(part: list[Unit]) -> bool:
             return self._is_hit(kind, [*(always or []), *part])
 
-        if not units or not is_hit(units):
+        # The user may have declined all of them together, and still allow a part.
+        whole = [*(always or []), *units]
+        if not units or not (is_hit(units) or self._runner.is_declined(whole)):
             return None
         count = 2
         while len(units) > 1:

@@ -46,6 +46,8 @@ def work_out(database: Database, cause_id: int) -> tuple[Label, str]:
             "either setup."
         )
     tests = {(test["kind"], test["round"]): test for test in tests_of(database, cause_id)}
+    if not tests:
+        return "Unconfirmed", "Not run. The case ended before this cause was tested."
     results: dict[tuple[Kind, int], Result | None] = {}
     said: dict[tuple[Kind, int], str] = {}
     for number in range(1, rules["rounds"] + 1):

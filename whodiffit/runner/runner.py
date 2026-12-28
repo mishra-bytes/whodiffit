@@ -4,7 +4,9 @@ It saves what happened. It never decides about a label, which only `proof.py` do
 """
 
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
+from contextlib import suppress
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from whodiffit.case import ROLES, Case, Role
@@ -16,6 +18,7 @@ from whodiffit.runner.changes import (
     Changes,
     NotAsExpected,
     definition_of,
+    is_checked_again,
     reserve_for,
     reserve_for_all,
 )
@@ -51,6 +54,7 @@ from whodiffit.runner.proof import (
 )
 from whodiffit.runner.repeats import RULES, settled
 
+PROOF_READINGS = ("unchanged", "test", "unchanged")  # before, during and after a change
 MOST_WAITS = 3  # for each condition, if the API limits the rate
 
 DRIFT = "The unchanged {role} setup no longer gives its expected result, so the case stopped."
@@ -61,6 +65,15 @@ BLOCKED = (
 THROWN_OUT = "Thrown out, because an unchanged setup did not keep its expected result."
 DECLINED = "The user did not approve it."
 UNSAFE = "A reply could not be hidden safely, so the case stopped."
+
+
+@dataclass(frozen=True)
+class Proof:
+    """What a full proof of a cause takes, before it starts."""
+
+    kinds: dict[Kind, str]  # each possible direction, and what the user must do in its tests
+    fewest_requests: int
+    most_requests: int
 
 
 class CaseStopped(Exception):
@@ -116,7 +129,7 @@ class Runner:
         self._units_of: dict[int, list[Unit]] = {}  # by cause
         self._change_sets: dict[frozenset[str], int] = {}  # by the paths of their differences
         self._searched: dict[tuple[Kind, frozenset[str]], Result | None] = {}
-        self._stopped: str | None = None
+        self.ended: str | None = None  # why no test can run any more
 
     # --- What the search and the agent call
 
@@ -139,6 +152,7 @@ class Runner:
         for cause_id, known in self._units_of.items():
             if paths_of(known) == paths_of(units):
                 return cause_id
+        self._refuse_if_ended()
         cause_id = self._database.insert(
             "causes",
             case_id=self._case_id,
@@ -161,12 +175,52 @@ class Runner:
             for paths, row in self._change_sets.items()
         }
 
+    def what_a_proof_takes(self, cause_id: int) -> Proof:
+        (cause,) = self._database.select("causes", id=cause_id)
+        kinds, fewest, most = {}, 0, 0
+        for kind in testable_kinds(self._database, cause["change_set_id"]):
+            role = SETUP_OF[kind]
+            plan = self._plans[role]
+            paths = paths_of(self._units_of[cause_id])
+            changed = [path for path in paths if path not in plan["swaps"]]
+            by_hand = [path for path in changed if path in plan["manual"]]
+            actions = {
+                "approve": self._must_ask(role, changed),
+                "change something by hand": by_hand,
+                "type a new credential": any(path in plan["new_ones"] for path in changed),
+            }
+            needed = [action for action, is_needed in actions.items() if is_needed]
+            kinds[kind] = " and ".join(needed) or "nothing"
+            fewest += self._fewest_requests(kind, changed, len(by_hand))
+            most += self._most_requests(role, changed, PROOF_READINGS)
+        # With only one direction, there is no second round.
+        rounds = RULES["rounds"] if len(kinds) == len(HOPED) else 1
+        return Proof(kinds, rounds * fewest, rounds * most)
+
+    def finish(self, reason: str = "The investigation has ended.") -> None:
+        """The case ends as planned. No test can run after this."""
+        self._refuse_if_ended()
+        self._label_the_rest()
+        self._database.update("cases", self._case_id, state="finished", finished_at=self._now())
+        self.ended = reason
+
+    def give_up(self, problem: BaseException) -> None:
+        """The case ends because of an error, or because the user stopped the program.
+
+        If this came while the case was ending, the rest of that is done now.
+        """
+        self.ended = self.ended or reason_of(problem)
+        (case,) = self._database.select("cases", id=self._case_id)
+        if case["state"] == "running":
+            with suppress(CaseStopped):
+                self._stop(self.ended)
+
     def prove(self, cause_id: int) -> Label:
         """Test a cause in both directions, twice if round 1 works. A label is never repeated."""
         (cause,) = self._database.select("causes", id=cause_id)
         if cause["label"] is not None:
             return cause["label"]
-        self._refuse_if_stopped()
+        self._refuse_if_ended()
         try:
             self._prove(cause_id, testable_kinds(self._database, cause["change_set_id"]))
         finally:  # also if the case stops here, or the user stops the program
@@ -176,12 +230,15 @@ class Runner:
     def search_test(self, kind: Kind, units: list[Unit]) -> Result | None:
         """Section 7: one direction, without the checks of the unchanged setup. It proves nothing.
 
-        None if it did not finish, such as when the user said no. The same test never runs twice.
+        None if it did not finish, such as when the user said no. The same test never runs twice,
+        and the user is not asked again for a cause that they declined.
         """
         key = kind, frozenset(paths_of(units))
         if key in self._searched:
             return self._searched[key]
-        self._refuse_if_stopped()
+        if self.is_declined(units):
+            return None
+        self._refuse_if_ended()
         if self._limits.requests_left() < self._proof_cost(units[:2]):
             self._stop("There are not enough requests left to prove what the search could find.")
         role = SETUP_OF[kind]
@@ -196,6 +253,16 @@ class Runner:
         if result is not None:
             self._finish(test_id, result)
         return result
+
+    def is_declined(self, units: list[Unit]) -> bool:
+        """Whether the user said no to a proof of exactly this set. It says nothing of its parts."""
+        paths = frozenset(paths_of(units))
+        if paths not in self._change_sets:
+            return False
+        tests = self._database.select(
+            "tests", change_set_id=self._change_sets[paths], invalid_reason=DECLINED
+        )
+        return any(test["cause_id"] is not None for test in tests)
 
     def _proof_cost(self, units: list[Unit]) -> int:
         """An estimate of the most requests that a full proof of these units takes."""
@@ -240,7 +307,7 @@ class Runner:
         test_id = self._new_test(kind, role, cause_id=cause_id, round=number)
 
         def steps() -> tuple[Result, Result]:
-            self._prepare(test_id, role, paths, ["unchanged", "test", "unchanged"])
+            self._prepare(test_id, role, paths, PROOF_READINGS)
             if self._take(test_id, role, "before", "unchanged") != UNCHANGED[role]:
                 raise CaseStopped(DRIFT.format(role=role))
             result = self._with_changes(test_id, role, paths, "test")
@@ -272,7 +339,7 @@ class Runner:
 
     def _run[T](self, test_id: int, steps: Callable[[], T]) -> T | None:
         """Whatever goes wrong, undo first. Then save it, and stop the case if it must not go on."""
-        self._refuse_if_stopped()
+        self._refuse_if_ended()
         try:
             return steps()
         except BaseException as problem:
@@ -292,33 +359,63 @@ class Runner:
                 return None
             raise
 
-    def _prepare(self, test_id: int, role: Role, paths: list[str], rules: list[str]) -> None:
+    def _prepare(self, test_id: int, role: Role, paths: list[str], rules: Sequence[str]) -> None:
         """Hold back what undoing needs, and ask the user if the test can change data."""
         plan = self._plans[role]
         swapped = frozenset(paths) & plan["swaps"].keys()
         changed = [path for path in paths if path not in swapped]
         self._changes.hold(role, changed)
-        if not changed and plan["item"] is None and plan["disposable"] is None:
+        if not self._must_ask(role, changed):
             return
         requests = [Planned(role)]
         if swapped:
             requests.append(Planned(role, swapped=swapped))
-        # Every reading, and trying again when the API limits the rate.
-        most = sum(RULES[rule]["most"] + MOST_WAITS for rule in rules)
         if plan["item"] is not None:
             names = ("find item", "remove item", "status item")
             requests += [Planned(role, name) for name in names if name in plan["templates"]]
-            most += most * reserve_for(definition_of(self._case, role, None))[0]
         if self._reset is not None:
             requests.append(Planned(role, "reset"))
-            most += most + len(changed)
         for path in changed:
-            definition = definition_of(self._case, role, path)
             names = [f"{step} {path}" for step in ("check", "apply", "undo", "status")]
             requests += [Planned(role, name) for name in names if name in plan["templates"]]
-            most += 2 + definition.most_checks
-        most += reserve_for_all([definition_of(self._case, role, path) for path in changed])[0]
+        most = self._most_requests(role, changed, rules)
         approve_test(plan, self._access, self._approvals, test_id, requests, most)
+
+    def _must_ask(self, role: Role, changed: list[str]) -> bool:
+        """Whether a test can change data, so that the user must approve it."""
+        plan = self._plans[role]
+        return bool(changed) or plan["item"] is not None or plan["disposable"] is not None
+
+    def _fewest_requests(self, kind: Kind, changed: list[str], by_hand: int) -> int:
+        """What one proof test sends if everything works the first time."""
+        role = SETUP_OF[kind]
+        has_reset = self._reset is not None
+        extra, item = {}, self._case.rules.created_item
+        if item is not None:
+            # Find it, remove it and look again. After a failure, look twice, and ask in between.
+            extra = {"pass": 3, "target failure": 2 + (item.status_check is not None)}
+        results = {"unchanged": UNCHANGED[role], "test": HOPED[kind]}
+        fewest = sum(
+            RULES[rule]["lead"] * (1 + has_reset + extra.get(results[rule], 0))
+            for rule in PROOF_READINGS
+        )
+        # Read, change, confirm, undo and confirm. The user makes a manual change.
+        fewest += 5 * len(changed) - 2 * by_hand
+        # Look once more after the resets, and once more at the whole set.
+        definitions = [definition_of(self._case, role, path) for path in changed]
+        return fewest + (has_reset + is_checked_again(definitions)) * len(changed)
+
+    def _most_requests(self, role: Role, changed: list[str], rules: Sequence[str]) -> int:
+        """Every request that one test can send."""
+        # Every reading, and trying again when the API limits the rate.
+        most = sum(RULES[rule]["most"] + MOST_WAITS for rule in rules)
+        if self._plans[role]["item"] is not None:
+            most += most * reserve_for(definition_of(self._case, role, None))[0]
+        if self._reset is not None:
+            most += most + len(changed)
+        definitions = [definition_of(self._case, role, path) for path in changed]
+        most += sum(2 + definition.most_checks for definition in definitions)
+        return most + reserve_for_all(definitions)[0]
 
     def _with_changes(self, test_id: int, role: Role, paths: list[str], rule: str) -> Result:
         """Make the changes, take the readings, and undo the changes."""
@@ -451,7 +548,7 @@ class Runner:
         return row
 
     def _new_test(self, kind: str, role: Role, **values: Any) -> int:
-        self._refuse_if_stopped()
+        self._refuse_if_ended()
         if "cause_id" in values:
             (cause,) = self._database.select("causes", id=values["cause_id"])
             values["change_set_id"] = cause["change_set_id"]
@@ -477,19 +574,26 @@ class Runner:
 
     def _stop(self, reason: str) -> None:
         """End the case. The labels that are complete stay as they are."""
-        self._stopped = reason
+        self.ended = reason
         if reason in [DRIFT.format(role=role) for role in ROLES]:
             found = self._database.select("tests", case_id=self._case_id, kind="search", valid=1)
             for test in found:
                 self._database.update("tests", test["id"], valid=0, invalid_reason=THROWN_OUT)
+        self._label_the_rest()
         self._database.update(
             "cases", self._case_id, state="stopped", stop_reason=reason, finished_at=self._now()
         )
         raise CaseStopped(reason)
 
-    def _refuse_if_stopped(self) -> None:
-        if self._stopped is not None:
-            raise CaseStopped(self._stopped)
+    def _label_the_rest(self) -> None:
+        """When a case ends, no cause stays without a label."""
+        for cause in self._database.select("causes", case_id=self._case_id):
+            if cause["label"] is None:
+                set_label(self._database, cause["id"])
+
+    def _refuse_if_ended(self) -> None:
+        if self.ended is not None:
+            raise CaseStopped(self.ended)
 
 
 def paths_of(units: list[Unit]) -> set[str]:

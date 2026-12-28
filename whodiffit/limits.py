@@ -69,6 +69,11 @@ class Limits:
         used, _, _ = self._database.used(self._case_id)
         return self._values.requests - used - self._held_requests
 
+    def ai_left(self) -> tuple[int, int]:
+        """Agent steps, and money in millionths of a US dollar."""
+        _, calls, cost = self._database.used(self._case_id)
+        return self._values.ai_calls - calls, self._values.ai_cost - cost
+
     def check_time(self, seconds: float) -> None:
         """Ask this before waiting."""
         if seconds > self.seconds_left():

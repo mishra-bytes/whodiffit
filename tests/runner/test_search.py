@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from made_up_case import setups
 from practice_shop import creating, disposable, reset_with, states
-from settings_api import AUDIT, FAILED, PASSED, SettingsApi, settings_case
+from settings_api import AUDIT, FAILED, PASSED, Person, SettingsApi, settings_case
 from started_case import REGION, StartedCase
 from table_api import TableApi, with_headers
 
@@ -388,26 +388,6 @@ def test_a_search_test_starts_only_if_a_full_proof_still_fits(many, requests, st
 
 
 SAME = (0, 2, "longest_effect_seconds = 0\n" + AUDIT)
-
-
-class Person:
-    """Does what is asked, except for the settings in `refuses`."""
-
-    def __init__(self, api: SettingsApi, refuses: str = ""):
-        self.api, self.refuses = api, refuses
-        self.approved: list[str] = []  # the approval of each test with a manual change
-
-    def __call__(self, question: str) -> bool:
-        if "Please do this now" in question:
-            role = "cust-1001" if "in the working setup" in question else "cust-1002"
-            name = question.split("the permission ")[1][0]
-            self.api.values[role][name] = 1 - self.api.values[role][name]
-            return True
-        if "May whodiffit run this test" not in question:
-            return True
-        named = [name for name in "abmnopqrs" if f"check /settings/{name}" in question]
-        self.approved.append("".join(named))
-        return not set(named) & set(self.refuses)
 
 
 def settings_search(start, api, names, manual, person, order=None, **options):

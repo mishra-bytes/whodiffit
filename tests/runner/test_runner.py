@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from contextlib import suppress
 from dataclasses import replace
 from itertools import groupby
 
@@ -28,7 +29,7 @@ from whodiffit.redact import SecretFound
 from whodiffit.runner.checks import HiddenReply
 from whodiffit.runner.guard import Planned
 from whodiffit.runner.proof import work_out
-from whodiffit.runner.runner import CaseStopped, asked_wait, in_order
+from whodiffit.runner.runner import THROWN_OUT, CaseStopped, asked_wait, in_order
 
 NOWHERE = "http://127.0.0.1:9"
 P, T, U = "pass", "target failure", "unclear"
@@ -211,8 +212,52 @@ def test_the_case_stops_if_an_unchanged_setup_drifts(table, first_wrong, tests, 
     assert case_row(api)["state"] == "stopped"
     sent = len(api.sent)
     with pytest.raises(CaseStopped):
-        runner.prove(api.cause("b"))
-    assert len(api.sent) == sent and api.row(api.cause("b"))["label"] is None
+        api.cause("b")
+    with pytest.raises(CaseStopped):
+        runner.search_test("repair", runner.units)
+    assert len(api.sent) == sent and list(runner.causes()) == [cause]
+
+
+@pytest.mark.parametrize("interrupted", ["causes", "tests", "cases"])
+@pytest.mark.parametrize("drifts", [True, False])
+def test_an_end_that_is_interrupted_is_completed(table, monkeypatch, drifts, interrupted):
+    """Such as with Ctrl-C while the last labels are saved."""
+    drifted = [(number, U) for number in range(20, 29)] if drifts else []
+    api = table(answers_in_turn(*drifted))
+    runner, database = api.started.runner, api.started.database
+    assert runner.search_test("repair", runner.units) == P
+    cause = api.cause("a")
+    api.cause("b")
+    update, pressed = database.update, []
+
+    def pressed_once(name, row, **values):
+        is_end = "stop_reason" in values or values.get("state") == "finished" and name == "cases"
+        is_last = is_end or "label" in values or values.get("invalid_reason") == THROWN_OUT
+        if name == interrupted and is_last and not pressed:
+            pressed.append(name)
+            raise KeyboardInterrupt
+        update(name, row, **values)
+
+    if drifts:
+        monkeypatch.setattr(database, "update", pressed_once)
+        with pytest.raises((KeyboardInterrupt, CaseStopped)):
+            runner.prove(cause)
+    else:
+        runner.prove(cause)
+        monkeypatch.setattr(database, "update", pressed_once)
+        with suppress(KeyboardInterrupt):
+            runner.finish()
+    assert pressed or (not drifts and interrupted == "tests")
+    runner.give_up(KeyboardInterrupt())
+    case = case_row(api)
+    if drifts:
+        assert case["state"] == "stopped" and "no longer gives" in case["stop_reason"]
+        assert [test["valid"] for test in database.select("tests", kind="search")] == [0]
+    elif pressed:
+        assert (case["state"], case["stop_reason"]) == ("stopped", "The user stopped the program.")
+    else:
+        assert case["state"] == "finished"
+    assert all(row["label"] for row in database.select("causes")) and runner.ended
 
 
 @pytest.mark.covers("TE-08")
