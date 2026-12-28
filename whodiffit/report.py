@@ -475,8 +475,8 @@ def ai_used(ai: dict[str, Any] | None) -> str:
     if ai is None:
         return "No AI was used."
     return (
-        f"An AI agent suggested causes. It used {ai['steps']} of at most {ai['most_steps']} steps, "
-        f"and ${ai['dollars']:.2f} of at most ${ai['most_dollars']:.2f}."
+        f"An AI agent worked on this case. It used {ai['steps']} of at most {ai['most_steps']} "
+        f"steps, and ${ai['dollars']:.2f} of at most ${ai['most_dollars']:.2f}."
     )
 
 
@@ -681,7 +681,7 @@ def quotes_of(content: dict[str, Any]) -> list[str]:
                 block(quote["text"]),
             ]
     if len(parts) == 1:
-        return [*parts, "The AI pointed to nothing in your files."]
+        return [*parts, "No text from your files was saved for a cause."]
     note = (
         "The text is really there. This does not show that it supports the cause, because the AI "
         "chose it."

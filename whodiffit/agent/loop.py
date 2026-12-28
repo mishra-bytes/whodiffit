@@ -8,8 +8,10 @@ import json
 import re
 from asyncio import Runner
 from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from importlib.resources import files
+from signal import SIGINT, signal
 from typing import Any, Protocol
 
 from mcp.client import Client
@@ -306,13 +308,15 @@ class Loop:
 
     def _over_mcp[T](self, ask: Callable[[Client], Awaitable[T]]) -> T:
         """Not with `runner.run`, because Ctrl-C would then not stop a tool that waits."""
+        ctrl_c = CtrlC()
 
         async def session() -> T:
-            async with Client(server_of(self._tools), raise_exceptions=True) as client:
+            server = server_of(self._tools, ctrl_c.stops_this)
+            async with Client(server, raise_exceptions=True) as client:
                 return await ask(client)
 
         try:
-            with Runner() as runner:
+            with ctrl_c.waits(), Runner() as runner:
                 return runner.get_loop().run_until_complete(session())
         except (BaseExceptionGroup, MCPError) as problem:
             raise what_went_wrong(problem) from None
@@ -348,6 +352,42 @@ class Loop:
             content_json=Hidden(json.dumps(content)),
             **more,
         )
+
+
+class CtrlC:
+    """Stops a tool at once. The MCP library finishes first, because stopping it can hang.
+
+    That takes milliseconds. If it does not finish, pressing Ctrl-C again stops it.
+    """
+
+    def __init__(self) -> None:
+        self._is_pressed = False
+        self._is_in_a_tool = False
+
+    def _on_ctrl_c(self, *_: Any) -> None:
+        if self._is_in_a_tool or self._is_pressed:
+            raise KeyboardInterrupt
+        self._is_pressed = True
+
+    @contextmanager
+    def waits(self) -> Iterator[None]:
+        before = signal(SIGINT, self._on_ctrl_c)
+        try:
+            yield
+        finally:
+            signal(SIGINT, before)
+        if self._is_pressed:
+            raise KeyboardInterrupt
+
+    @contextmanager
+    def stops_this(self) -> Iterator[None]:
+        self._is_in_a_tool = True
+        try:
+            if self._is_pressed:
+                raise KeyboardInterrupt
+            yield
+        finally:
+            self._is_in_a_tool = False
 
 
 def texts_of(messages: list[Told | Reply]) -> Iterator[str]:

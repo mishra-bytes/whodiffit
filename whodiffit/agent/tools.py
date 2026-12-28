@@ -8,8 +8,8 @@ tools ask the engine for tests. They never set a label and never send a request 
 import json
 import re
 from collections import Counter
-from collections.abc import Iterable, Iterator, Sequence
-from contextlib import suppress
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import AbstractContextManager, nullcontext, suppress
 from dataclasses import dataclass
 from itertools import chain
 from typing import TYPE_CHECKING, Annotated, Any, Literal
@@ -463,7 +463,10 @@ class Tools:
 
     def _run_search(self, cause_id: int | None, order: list[str]) -> dict[str, Any]:
         first = self._units_named(order, "order")
-        rest = in_priority(self._started.case, self._runner.units)
+        # Only what the user allowed is saved. The order must not tell the AI about other files.
+        saved = self._database.select("source_text", case_id=self._case_id)
+        logs = [row["text"].text for row in saved if row["source_file"].text.startswith("logs/")]
+        rest = in_priority(self._started.case, self._runner.units, logs)
         units = [*first, *(unit for unit in rest if unit not in first)]
         before = {row["id"] for row in self._database.select("tests", case_id=self._case_id)}
         result = Search(self._runner, self._database, units).run(cause_id)
@@ -701,14 +704,17 @@ def shortened(content: dict[str, Any], names: Iterable[str]) -> dict[str, Any]:
     return content | {name: content[name][:SHORT] for name in long} | {"shortened": long}
 
 
-def server_of(tools: Tools) -> Server:
+def server_of(
+    tools: Tools, during_a_call: Callable[[], AbstractContextManager[None]] = nullcontext
+) -> Server:
     """The tools behind the MCP protocol. It has no other way in."""
 
     async def list_tools(_: Any, __: Any) -> types.ListToolsResult:
         return types.ListToolsResult(tools=tools.offered())
 
     async def call_tool(_: Any, request: types.CallToolRequestParams) -> types.CallToolResult:
-        answer = tools.call(request.name, request.arguments)
+        with during_a_call():
+            answer = tools.call(request.name, request.arguments)
         content = [types.TextContent(text=answer.text)]
         return types.CallToolResult(content=content, is_error=answer.is_error)
 

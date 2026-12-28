@@ -280,6 +280,14 @@ def test_hidden_text_is_never_hidden_again(hider):
     [
         ("Authorization: Bearer abc.def", "Authorization: Bearer [HIDDEN_1]"),
         ("authorization=Basic c2hvcDp4", "authorization=Basic [HIDDEN_1]"),
+        ("Authorization: ApiKey k-1 more\nnext line", "Authorization: [HIDDEN_1]\nnext line"),
+        ("> authorization: SSWS 00aB", "> authorization: [HIDDEN_1]"),
+        ('Authorization: Digest username="a", response="b"', "Authorization: [HIDDEN_1]"),
+        ("Authorization: AWS4-HMAC-SHA256 Credential=a, Signature=b", "Authorization: [HIDDEN_1]"),
+        ("authorization=abc status=403", "authorization=[HIDDEN_1]"),
+        ("password=true-horse, n=1", "password=[HIDDEN_1], n=1"),
+        ("token: null.abc", "token: [HIDDEN_1]"),
+        ("password: true, token=none", "password: true, token=none"),
         ("Set-Cookie: a=b; Path=/\nnext line", "Set-Cookie: [HIDDEN_1]\nnext line"),
         ('{"cookie": "a=b; c=d", "status": 403}', '{"cookie": "[HIDDEN_1]", "status": 403}'),
         ('{"api_key": "two words", "n": 1}', '{"api_key": "[HIDDEN_1]", "n": 1}'),
@@ -708,6 +716,31 @@ def test_json_inside_too_many_texts_is_left_out_as_a_whole():
         hidden = Hider([]).hide(text).text
         assert "made-up" not in hidden
         assert has_a_part_left_out(hidden) == (level >= MOST_LEVELS)
+
+
+def test_an_object_in_a_secret_field_has_one_name_in_any_order():
+    raw = {"first": {"token": {"a": 1, "b": 2}}, "second": {"token": {"b": 2, "a": 1}}}
+    hidden = json.loads(Hider([]).hide_json(raw).text)
+    assert hidden["first"] == hidden["second"] == {"token": "[HIDDEN_1]"}
+
+
+@pytest.mark.parametrize(
+    ("value", "written"),
+    [
+        ("Xy8~Qmadeup.value_1", "Xy8%7EQmadeup.value_1"),  # as Java and browsers do in forms
+        ("jane doe@example.com", "jane%20doe@example.com"),  # in the path of an address
+        ("made up!value/x", "made%20up!value%2fx"),  # as JavaScript does
+        ("made up!value/x", "made+up!value/x"),
+        ("k\u00fcnde one@x", "k%c3%BCnde%20one@x"),
+    ],
+)
+def test_a_known_value_is_found_however_an_address_writes_it(value, written):
+    hider = Hider([Known(value, is_credential=True)])
+    hidden = hider.hide(f"GET /x?v={written}&n=1").text
+    assert re.fullmatch(r"GET /x\?v=\[HIDDEN_[\d:form-]+\]&n=1", hidden)
+    assert undo(hider, hidden) == f"GET /x?v={written}&n=1"
+    with pytest.raises(SecretFound):
+        hider.second_check(f"x{written}")
 
 
 # --- The same letters in the two forms of Unicode

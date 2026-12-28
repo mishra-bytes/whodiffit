@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from itertools import combinations
 
-from whodiffit.case import ROLES, Case, read_evidence
+from whodiffit.case import ROLES, Case
 from whodiffit.compare import Unit, names_in
 from whodiffit.db import Database
 from whodiffit.runner.checks import Result
@@ -28,10 +28,9 @@ class Found:
     stopped: str | None = None  # why the case stopped, if it did
 
 
-def in_priority(case: Case, units: list[Unit]) -> list[Unit]:
+def in_priority(case: Case, units: list[Unit], logs: list[str]) -> list[Unit]:
     """Units named in the failing reply or the logs come first, then the rest by path."""
-    reply = case.setups["failing"].response.model_dump_json()
-    texts = [reply, *(text for name, text in read_evidence(case.folder) if name.startswith("logs"))]
+    texts = [case.setups["failing"].response.model_dump_json(), *logs]
 
     def is_named(unit: Unit) -> bool:
         names = {each.path for each in unit.differences}

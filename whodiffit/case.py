@@ -600,7 +600,9 @@ class Case:
 
     def known_values(self, credentials: dict[Role, str]) -> list[Known]:
         """Everything that must be hidden. Without `credentials`, all except these."""
-        fields = frozenset({"customer", *self.rules.customer_id_fields})
+        listed = self.rules.customer_id_fields
+        # The names of headers are in small letters in every setup and reply.
+        fields = frozenset({"customer", *listed, *map(str.lower, listed)})
         known = []
         for role, letter in zip(ROLES, "AB", strict=True):
             target = self.rules.targets[role]
@@ -616,6 +618,9 @@ class Case:
             if target.customer:
                 known.append(Known(target.customer, f"CUSTOMER_{letter}_ID", fields=fields))
         known += [Known(value, fields=fields) for value in self.rules.hidden_values]
+        for target in self.rules.targets.values():
+            for name, value in target.resources.items():
+                known.append(Known(value, fields=fields | {name}))
         for setup in self.setups.values():
             known += map(Known, values_in_secret_fields(setup.model_dump()))
         return known

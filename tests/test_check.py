@@ -240,6 +240,13 @@ def test_a_short_customer_id_gives_a_warning(tmp_path, customer, is_short):
     assert ["fewer than 6 characters" in each for each in found] == [True] * is_short
 
 
+def test_a_short_resource_id_gives_a_warning(tmp_path):
+    credential = 'credential = { name = "CUSTOMER_A_TOKEN" }'
+    text = CASE.replace(credential, f'{credential}\nresources = {{ order = "77" }}')
+    (found,) = warnings(tmp_path / "case", text)
+    assert "a resource ID" in found and "77" not in found
+
+
 def other_operation() -> dict:
     _, failing = setups()
     failing["request"]["path"] = "/v1/customers/{customer}/invoices"

@@ -721,23 +721,17 @@ def test_a_path_that_ends_with_a_number_can_be_named_in_the_logs(many):
         failing=pair[1],
         change=lambda text: edit(text).replace("/headers/x-", "/query/"),
     )
-    logs = started.case.folder / "logs"
-    logs.mkdir()
-    (logs / "app.log").write_text("12:10:20 bad value at /request/query/30")
-    ordered = in_priority(started.case, started.runner.units)
+    text = "12:10:20 bad value at /request/query/30"
+    ordered = in_priority(started.case, started.runner.units, [text])
     # The bare numbers are only a time of day, so they name nothing.
     assert [paths_of([unit]).pop()[-2:] for unit in ordered] == ["30", "10", "20"]
 
 
-def test_units_named_in_the_failing_reply_or_the_logs_come_first(many, tmp_path):
+def test_units_named_in_the_failing_reply_or_the_logs_come_first(many):
     options = with_headers("alpha", "beta", "gamma", "delta-two", "delta")
     options["failing"]["response"]["body"] = {"code": "permission_missing", "field": "X-Gamma"}
     started = many(**options)
-    logs = started.case.folder / "logs"
-    logs.mkdir()
-    (logs / "app.log").write_text("ERROR x-delta-two was refused; prefix-x-beta is something else")
-    (started.case.folder / "docs").mkdir()
-    (started.case.folder / "docs/api.md").write_text("x-alpha is described here")
-    ordered = in_priority(started.case, started.runner.units)
+    text = "ERROR x-delta-two was refused; prefix-x-beta is something else"
+    ordered = in_priority(started.case, started.runner.units, [text])
     names = ["".join(names_of([unit])) for unit in ordered]
     assert names == ["delta-two", "gamma", "alpha", "beta", "delta"]

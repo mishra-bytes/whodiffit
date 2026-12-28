@@ -1,5 +1,6 @@
 """Loading a case folder: F2, and the file rules in docs/SECURITY.md section 7."""
 
+import json
 import os
 import time
 from pathlib import Path
@@ -148,6 +149,17 @@ def test_customer_ids_and_credentials_become_known_values(tmp_path):
     assert hider.hide(raw).text == (
         "[CUSTOMER_A_TOKEN] [CUSTOMER_B_TOKEN] [CUSTOMER_A_ID] [CUSTOMER_B_ID] [HIDDEN_1]"
     )
+
+
+def test_a_listed_resource_is_hidden_and_a_short_one_only_in_its_own_field(tmp_path):
+    credential = 'credential = { name = "CUSTOMER_A_TOKEN" }'
+    resources = 'resources = { order = "order-7788", shelf = "77" }'
+    text = 'customer_id_fields = ["X-Shop"]\n' + CASE.lstrip()
+    text = text.replace(credential, f"{credential}\n{resources}")
+    hider = Hider(load_case(write_case(tmp_path / "case", text)).known_values(CREDENTIALS))
+    assert hider.hide("GET /orders/order-7788 77").text == "GET /orders/[HIDDEN_1] 77"
+    hidden = json.loads(hider.hide_json({"shelf": "77", "x-shop": "77", "count": "77"}).text)
+    assert hidden == {"shelf": "[HIDDEN_2]", "x-shop": "[HIDDEN_2]", "count": "77"}
 
 
 # --- Files

@@ -77,7 +77,7 @@ def empty_home_folder(monkeypatch, tmp_path_factory):
     yield home
     attempts = list(own_home.attempts)
     own_home.attempts.clear()
-    assert not attempts, f"The test tried to use the real home folder: {attempts}"
+    assert not attempts, f"The test tried to use the real home folder or a scoring case: {attempts}"
 
 
 @pytest.fixture

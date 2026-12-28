@@ -314,6 +314,13 @@ def test_a_call_that_could_cost_too_much_is_not_made(case):
     assert "might not fit in the spending limit" in found.report
 
 
+def test_the_report_does_not_say_that_the_ai_suggested_something_if_it_did_not(case):
+    found = case()
+    found.run(ScriptedModel(ProviderFailed()))
+    assert found.causes == [] and "An AI agent worked on this case. It used 1 " in found.report
+    assert found.by_ai and "suggested" not in found.not_by_ai
+
+
 def test_without_a_highest_cost_nothing_is_sent(case):
     found = case()
     found.run(ScriptedModel(asks(COMPARE), highest=lambda number: None))
@@ -402,6 +409,24 @@ def test_a_refused_file_is_not_sent_and_not_named(case, yes, no):
     assert "no such tool" in model.was_told(5)[0]["error"]
     assert found.used() == (16, 7, 0.35)
     assert any("jade.log (11 bytes)" in question for question in ask.questions)
+
+
+@pytest.mark.covers("Rule 9")
+@pytest.mark.parametrize("log_is_allowed", [False, True, None])
+def test_only_logs_that_may_be_used_decide_the_order_of_a_search(case, log_is_allowed):
+    """Without AI (None), nobody else sees the logs, so they count. Documents never do."""
+    asked = []
+
+    def answer(bad: frozenset[str]) -> str:
+        asked.append(set(bad))
+        return F if bad else P
+
+    files = {"logs/a.log": "refused: x-zone", "docs/a.md": "read about x-version"}
+    found = case(answer, files=files)
+    model = None if log_is_allowed is None else ScriptedModel(asks(SEARCH), says("a"), says("b"))
+    found.run(model, answers(**{} if log_is_allowed else {"log files": False}))
+    first = next(bad for bad in asked if len(bad) == 1)
+    assert first == ({"version"} if log_is_allowed is False else {"zone"})
 
 
 def test_the_user_sees_what_would_be_sent_before_anything_is_sent(case):
@@ -828,6 +853,44 @@ def test_ctrl_c_undoes_everything_and_saves_the_report(server_case, while_it):
     else:
         assert found.case["stop_reason"] == "The user stopped the program."
         assert found.labels == ["Unconfirmed"]
+
+
+@pytest.mark.parametrize("presses", [1, 2])
+def test_ctrl_c_waits_for_the_library_and_a_second_one_does_not(case, monkeypatch, presses):
+    """Stopping the MCP library half-way could hang. No tool starts after the first Ctrl-C."""
+    found, seen = case(), []
+    offered = loop.Tools.offered
+
+    def pressed(tools: loop.Tools) -> list[Any]:
+        for number in range(presses):
+            os.kill(os.getpid(), signal.SIGINT)
+            seen.append(number)
+        return offered(tools)
+
+    monkeypatch.setattr(loop.Tools, "offered", pressed)
+    monkeypatch.setattr(loop.Tools, "call", lambda *_: seen.append("a tool ran"))
+    before = signal.getsignal(signal.SIGINT)
+    with pytest.raises(KeyboardInterrupt):
+        found.run(ScriptedModel(asks(COMPARE)))
+    assert seen == [0] and signal.getsignal(signal.SIGINT) == before
+    assert found.case["stop_reason"] == "The user stopped the program." and found.report
+
+
+def test_no_tool_starts_after_ctrl_c(case, monkeypatch):
+    """Pressed after the call of the tool was sent, and before the tool runs."""
+    found, seen, server_of = case(), [], loop.server_of
+
+    def pressed(*given: Any) -> Any:
+        seen.append("a session")
+        if len(seen) == 2:  # the first one only lists the tools
+            os.kill(os.getpid(), signal.SIGINT)
+        return server_of(*given)
+
+    monkeypatch.setattr(loop, "server_of", pressed)
+    monkeypatch.setattr(loop.Tools, "call", lambda *_: seen.append("a tool ran"))
+    with pytest.raises(KeyboardInterrupt):
+        found.run(ScriptedModel(asks(COMPARE)))
+    assert seen == ["a session", "a session"]
 
 
 def test_an_error_in_the_program_reaches_the_user_as_it_is(case, monkeypatch):

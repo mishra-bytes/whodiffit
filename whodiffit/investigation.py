@@ -244,12 +244,14 @@ def warnings_about(case: Case, differences: list[Difference]) -> list[str]:
             f"{len(on_the_server)} settings that are changed on the server, at least {wanted} are "
             "better. Otherwise the search may stop before it finds the cause."
         )
-    listed = [*(target.customer for target in case.rules.targets.values())]
-    listed += case.rules.hidden_values
+    listed = list(case.rules.hidden_values)
+    for target in case.rules.targets.values():
+        listed += [target.customer, *target.resources.values()]
     if any(value and len(value) < SHORTEST_CREDENTIAL for value in listed):
         warnings.append(
-            f"a customer ID or a value in `hidden_values` has fewer than {SHORTEST_CREDENTIAL} "
-            "characters. It is hidden only in its own field, and not inside other text."
+            f"a customer ID, a resource ID or a value in `hidden_values` has fewer than "
+            f"{SHORTEST_CREDENTIAL} characters. It is hidden only in its own field, and not inside "
+            "other text."
         )
     if not case.is_same_operation():
         warnings.append(
@@ -338,7 +340,9 @@ def investigate(
             Loop(tools, model, started.limits, database, case_id).run()
         else:
             show("Now whodiffit searches for the cause. This can take a while.")
-            found = Search(runner, database, in_priority(started.case, runner.units)).run()
+            files = read_evidence(started.case.folder)
+            logs = [text for name, text in files if name.startswith("logs/")]
+            found = Search(runner, database, in_priority(started.case, runner.units, logs)).run()
             if found.stopped is None:
                 runner.finish()
     except CaseStopped:

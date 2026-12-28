@@ -54,11 +54,18 @@ SECRET_SHAPES = [
         r"([^\r\n]+)",
         re.IGNORECASE | re.MULTILINE,
     ),
+    # A sign-in header with another scheme, such as `ApiKey ...`. Its value can have many parts, so
+    # everything up to the end of the line is hidden.
+    re.compile(
+        r"authorization\\*[\"']?[ \t]*[:=][ \t]*+(?!(?:bearer|basic|token)[ \t])"
+        r"([a-z][\w-]*+[ \t]+[^\s\x00][^\r\n]*)",
+        re.IGNORECASE,
+    ),
     # A field in a log or an address, such as `password=...` or `"token": "..."`.
     re.compile(
         # In JSON, the value can be on the next line.
         SECRET_FIELD + r"(?:\\*\"\s*:\s*+|\\*[\"']?[ \t]*[:=][ \t]*+)"
-        r"(?!(?:null|none|true|false)\b)"
+        r"(?!(?:null|none|true|false)(?:[\s&,;\"'}\]\\\x00]|\Z))"
         r"(?:"
         rf"\"{SCHEME}((?:[^\"\\\r\n]|\\.)+)"
         rf"|'{SCHEME}((?:[^'\\\r\n]|\\.)+)"
@@ -192,6 +199,16 @@ def encoded(value: str, user_name: str | None) -> list[str]:
     return forms + [form.replace("~", "~0").replace("/", "~1") for form in forms[:4]]
 
 
+def in_an_address(value: str) -> re.Pattern:
+    """This value in an address, whichever of its characters are written as codes such as `%2F`."""
+    signs = []
+    for sign in value:
+        code = "".join(f"%{byte:02X}" for byte in sign.encode())
+        plus = r"|\+" if sign == " " else ""
+        signs.append(f"(?:{re.escape(sign)}|(?i:{code}){plus})")
+    return re.compile("".join(signs))
+
+
 def could_be_in_a_name(value: str) -> bool:
     """Whether a name or marker that we could write contains this value, or the other way round."""
     short = re.sub(r"(?<!\d)\d{1,5}(?!\d)", "0", value)
@@ -206,6 +223,7 @@ class Hider:
 
     def __init__(self, known_values: list[Known]):
         self._forms: list[str] = []  # every spelling that is hidden wherever it is found
+        self._addresses: list[re.Pattern] = []  # the same values, as an address can write them
         self._names: dict[tuple[str, str], str] = {}  # ("text" or "json", exact spelling) to name
         self._short: dict[tuple[str, str], Known] = {}  # (field, value) of IDs that are too short
         self._short_in_text: list[tuple[re.Pattern, re.Pattern]] = []  # such a field, and the value
@@ -246,6 +264,7 @@ class Hider:
             )
         else:
             self._forms += forms
+            self._addresses += map(in_an_address, as_unicode(known.value))
         if ("text", known.value) in self._names:
             return  # the same value was listed twice, and keeps its first name
         if known.role is not None and (known.role not in ROLES or known.role in self._roles):
@@ -326,6 +345,7 @@ class Hider:
     def _stretches(self, raw: str, more: list[Place]) -> list[Place]:
         """Where the secrets are. Secrets that overlap become one stretch."""
         found = [*more, *self._secrets(raw)]
+        found += [(*match.span(), False) for match in self._in_addresses(raw)]
         for form in self._forms:
             start = raw.find(form)
             while start != -1:
@@ -339,6 +359,11 @@ class Hider:
             else:
                 stretches.append((start, end, is_part))
         return stretches
+
+    def _in_addresses(self, text: str) -> Iterator[re.Match]:
+        if "%" in text or "+" in text:
+            for address in self._addresses:
+                yield from address.finditer(text)
 
     def _secrets(self, text: str) -> list[Place]:
         """Secrets that are found by their field name or their shape, and short IDs."""
@@ -466,7 +491,7 @@ class Hider:
                 if names_stay and LOOKS_LIKE_A_NAME.fullmatch(rest):
                     return value
                 return scheme + self._name("text", rest) if rest else self._name("text", value)
-            return self._name("json", json.dumps(value))
+            return self._name("json", json.dumps(value, sort_keys=True))
         if isinstance(value, dict):
             hide = self.hide_ai if names_stay else self.hide
             return {hide(k).text: self._hide_value(v, k, names_stay) for k, v in value.items()}
@@ -488,7 +513,7 @@ class Hider:
     def second_check(self, text: str | Hidden) -> str:
         """The complete text, checked again just before it is saved, shown or sent."""
         text = text.text if isinstance(text, Hidden) else text
-        if any(form in text for form in self._forms):
+        if any(form in text for form in self._forms) or any(self._in_addresses(text)):
             raise SecretFound("A secret was still visible, so the text was thrown away.")
         return text
 
