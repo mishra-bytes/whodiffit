@@ -5,6 +5,7 @@ import os
 import sys
 import time
 
+import own_home
 import pytest
 
 LOOKUPS = {
@@ -72,7 +73,11 @@ def empty_home_folder(monkeypatch, tmp_path_factory):
     """Each test has its own home, so it never touches the user's `~/.whodiffit/`."""
     home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(home))
-    return home
+    own_home.attempts.clear()
+    yield home
+    attempts = list(own_home.attempts)
+    own_home.attempts.clear()
+    assert not attempts, f"The test tried to use the real home folder: {attempts}"
 
 
 @pytest.fixture

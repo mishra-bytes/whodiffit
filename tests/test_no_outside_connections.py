@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 CONFTEST = Path(__file__).with_name("conftest.py").read_text()
+TESTS = str(Path(__file__).parent)  # where conftest.py finds own_home.py
 
 # 192.0.2.1 is reserved for documentation, so it leads nowhere even without the block.
 OUTSIDE = {
@@ -32,7 +33,7 @@ def run_inner_test(folder: Path, line: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(folder)],
         cwd=folder,
-        env={**os.environ, "HTTP_PROXY": "http://127.0.0.1:9", "NO_PROXY": ""},
+        env={**os.environ, "HTTP_PROXY": "http://127.0.0.1:9", "NO_PROXY": "", "PYTHONPATH": TESTS},
         capture_output=True,
         text=True,
         timeout=60,

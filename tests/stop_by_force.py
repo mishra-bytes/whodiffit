@@ -17,6 +17,8 @@ from pathlib import Path
 from threading import Timer
 from typing import Any, Literal
 
+import own_home  # noqa: F401  (gives a script a temporary home folder)
+
 ROOT = Path(__file__).parents[1]
 LONGEST = 60  # seconds
 MARK = "the chosen moment was reached"

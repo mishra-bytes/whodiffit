@@ -7,6 +7,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from threading import Thread
 
+import own_home  # noqa: F401  (gives a script a temporary home folder)
+
 type Reply = bytes | Callable[[], Iterable[bytes]]
 
 

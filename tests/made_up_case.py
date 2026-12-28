@@ -4,6 +4,8 @@ import copy
 import json
 from pathlib import Path
 
+import own_home  # noqa: F401  (gives a script a temporary home folder)
+
 CASE = """
 name = "Orders are refused for the second shop"
 api = "Practice shop"
