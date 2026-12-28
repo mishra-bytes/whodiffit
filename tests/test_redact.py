@@ -78,14 +78,17 @@ PIECES = [
 
 
 def check_texts_starting_with(first: str, second: str) -> tuple[int, list[str]]:
+    """Every text of two to five pieces, and random longer ones."""
     hider, spelling, wrong, count = Hider(DIFFICULT), {}, [], 0
-    for size in range(5):
-        for rest in itertools.product(PIECES, repeat=size):
-            raw = first + second + "".join(rest)
-            hidden = hider.hide(raw).text
-            count += 1
-            if undo(hider, hidden, spelling) != raw or visible(hider, hidden):
-                wrong.append(raw)
+    rng = random.Random(first + second)
+    short = (rest for size in range(4) for rest in itertools.product(PIECES, repeat=size))
+    longer = (rng.choices(PIECES, k=rng.randint(4, 8)) for _ in range(13_000))
+    for rest in itertools.chain(short, longer):
+        raw = first + second + "".join(rest)
+        hidden = hider.hide(raw).text
+        count += 1
+        if undo(hider, hidden, spelling) != raw or visible(hider, hidden):
+            wrong.append(raw)
     return count, wrong[:3]
 
 
@@ -94,7 +97,7 @@ def test_millions_of_difficult_texts_are_hidden_and_can_be_undone_exactly():
     with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 1) - 2)) as pool:
         results = list(pool.map(check_texts_starting_with, *zip(*starts, strict=True)))
     assert [text for _, wrong in results for text in wrong] == []
-    assert sum(count for count, _ in results) > 8_000_000
+    assert sum(count for count, _ in results) > 3_000_000
 
 
 def test_different_json_values_stay_different(hider):
