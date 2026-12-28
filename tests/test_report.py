@@ -10,13 +10,21 @@ import pytest
 from practice_shop import DEVELOPMENT, case_of
 from settings_api import SettingsApi, settings_case
 from started_case import StartedCase
-from table_api import TableApi, with_headers
+from table_api import TableApi, save_tests, with_headers
 
 from practice_api.launcher import PracticeApi
 from whodiffit.db import open_database
 from whodiffit.investigation import investigate
 from whodiffit.redact import Hidden
-from whodiffit.report import block, indented, listed, markdown_of, save_report
+from whodiffit.report import (
+    block,
+    indented,
+    listed,
+    markdown_of,
+    not_explored,
+    save_report,
+    verified,
+)
 from whodiffit.runner.runner import Runner
 
 NOWHERE = "http://127.0.0.1:9"
@@ -91,7 +99,14 @@ def test_f7_the_report_has_everything_an_engineer_needs(tmp_path, database, numb
     (case,) = database.select("cases")
     assert case["state"] == "finished" and case["finished_at"] >= case["started_at"]
     # The failure, and whether both starting results were confirmed
-    assert '"status": 4' in text and "| failing | target failure | 8 of 8 | yes |" in text
+    failure = json.loads(content["failure"])
+    assert f"matches this:\n\n{block(indented(content['failure']))}" in text
+    expected = case_of(fault)["failing"]["response"]
+    assert (failure["status"], failure["body"]) == (
+        expected["status"],
+        {"/code": expected["body"]["code"]},
+    )
+    assert "| failing | target failure | 8 of 8 | yes |" in text
     assert "| working | pass | 8 of 8 | yes |" in text
     # The differences found
     rows = database.select("differences")
@@ -107,6 +122,7 @@ def test_f7_the_report_has_everything_an_engineer_needs(tmp_path, database, numb
     assert [each["id"] for each in content["tests"]] == [row["id"] for row in tests]
     readings = sum(len(some) for each in content["tests"] for some in each["readings"].values())
     assert readings == len([row for row in database.select("requests") if row["result"]])
+    assert readings == sum(each["count"] for each in content["replies"])
     # Request and response evidence, with secrets hidden
     kinds = {(each["setup"], each["result"]) for each in content["replies"]}
     assert kinds == {(setup, result) for setup in ("working", "failing") for result in (P, T)}
@@ -117,15 +133,20 @@ def test_f7_the_report_has_everything_an_engineer_needs(tmp_path, database, numb
     paths = [content["differences"][place - 1]["path"] for place in best["differences"]]
     assert cause is None or paths == cause
     fix = text[text.index("Suggested fix") : text.index("## The failure")]
-    assert all(f'"{path}"\n  now:' in fix for path in paths)
+    rows = {row["path"].text: row for row in rows}
+    for path in paths:
+        now, wanted = rows[path]["failing_value"].text, rows[path]["working_value"].text
+        assert f'"{path}"\n  now:    "{path}" = {now}\n  change: "{path}" = {wanted}' in fix
     # What the result does not cover
     assert words in text and "Larger combinations of differences were not all tried." in text
 
 
 @pytest.mark.covers("TE-03")
 def test_what_repairs_and_what_causes_the_failure_are_reported_apart(table):
-    _, text = reported(table(fails_with("ab")))
+    content, text = reported(table(fails_with("ab")))
+    one_way = [each["id"] for each in content["causes"] if each["worked_in"] == ["repair"]]
     assert "Enough to repair the failing setup, but not shown to cause the failure" in text
+    assert f"in the working one: cause {', '.join(map(str, one_way))}. This" in text
     assert "Enough to cause" not in text
 
 
@@ -144,6 +165,8 @@ def test_a_case_that_stops_later_keeps_its_verified_cause_and_says_why_it_stoppe
     assert "**Result: a cause is Verified.**" in text
     assert "**The case stopped early.** The unchanged" in text and "gives its expected" in text
     assert "Verified, may not be minimal" in text
+    invalid = [each for each in content["tests"] if not each["is_valid"]]
+    assert invalid and all(f"| no. {each['reason']} |" in text for each in invalid)
 
 
 def test_a_report_without_a_proven_cause_says_so_and_what_to_do(table):
@@ -208,7 +231,69 @@ def test_groups_and_what_cannot_be_tested_are_listed(table):
     assert content["groups"] == [[1, 2]] and "Differences 1 and 2 always change together." in text
     assert "This cause has only one part" in text
     assert "Could not be tested in both setups: 3." in text
+    assert content["not_explored"]["pairs"] == []  # the only pair has a part that cannot be tested
     assert "how to change it: not described in the working setup" in text
+
+
+def test_a_set_whose_only_test_did_not_finish_counts_as_not_tested(table):
+    started = table(fails_with("a"), "ab").started
+    cause = started.runner.add_cause(started.runner.units[:1], "search")
+    save_tests(started, cause, repair_1=P)
+    started.database.update("tests", 1, state="unfinished", result=None, valid=0)
+    assert not_explored(started.database, 1).single_units == [
+        frozenset({"/request/headers/x-a"}),
+        frozenset({"/request/headers/x-b"}),
+    ]
+
+
+def test_a_pair_that_needs_the_user_is_listed_once(tmp_path, database):
+    """`a` worked in one direction, so it is wanted together with `m`, which the user changes."""
+    times = dict.fromkeys("am", (0, 5, "longest_effect_seconds = 0\n"))
+    case = settings_case("am", times=times, manual="m")
+    started = StartedCase(tmp_path / "case", database, NOWHERE, **case)
+    (a, _) = started.runner.units
+    save_tests(started, started.runner.add_cause([a], "search"), repair_1=P, break_1=P)
+    left = not_explored(database, 1)
+    both_paths = frozenset({"/settings/a", "/settings/m"})
+    assert left.manual_sets == [frozenset({"/settings/m"}), both_paths]
+    assert left.pairs == []
+
+
+def test_a_cause_that_worked_in_one_direction_is_the_first_thing_to_look_at(table):
+    """The first cause works in one direction, the second in none, and the third in both."""
+    started = table(fails_with("a")).started
+    causes = [started.runner.add_cause([unit], "search") for unit in started.runner.units]
+    save_tests(started, causes[0], repair_1=P, break_1=P)
+    save_tests(started, causes[1], repair_1=T, break_1=P)
+    save_tests(started, causes[2], repair_1=P, break_1=T)
+    for role, result in (("working", P), ("failing", T)):
+        started.database.insert(
+            "tests",
+            case_id=1,
+            setup_id=started.setup_ids[role],
+            kind="start",
+            state="finished",
+            result=result,
+            valid=1,
+        )
+    save_report(started.database, 1)
+    content, text = saved_report(started.database)
+    assert [each["worked_in"] for each in content["causes"]] == [
+        ["repair"],
+        [],
+        ["repair", "break"],
+    ]
+    assert "Look at cause 1 first." in text
+    assert "shown to cause the failure in the working one: cause 1. This" in text
+
+
+def test_a_value_that_changes_on_every_run_is_marked(tmp_path, database):
+    StartedCase(tmp_path / "case", database, NOWHERE)
+    save_report(database, 1)
+    content, text = saved_report(database)
+    marked = [each["path"] for each in content["differences"] if each["changes_every_run"]]
+    assert marked == ["/request/headers/x-sent-at"]
+    assert text.count("it changes on every run") == 1
 
 
 def test_something_that_is_still_changed_comes_first(tmp_path, database):
@@ -311,6 +396,9 @@ def test_a_token_that_was_put_into_the_database_is_left_out(table, is_built):
     shown = report_as_shown(database)
     assert "# Report of case 1" in shown and shown.count("looks like a secret") >= 3
     assert "eyJ" not in shown and "made-up-word" not in shown
+    if not is_built:  # the web page will read this
+        content = database.select("reports")[0]["content_json"].text
+        assert "eyJ" not in content and "made-up-word" not in content
 
 
 def report_as_shown(database) -> str:
@@ -325,6 +413,12 @@ def report_as_shown(database) -> str:
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     return done.stdout
+
+
+def test_the_smallest_verified_cause_is_the_result():
+    sizes = {1: [1, 2], 2: [1], 3: [2]}
+    causes = [{"id": i, "label": "Verified", "differences": d} for i, d in sizes.items()]
+    assert [each["id"] for each in verified({"causes": causes})] == [2, 3, 1]
 
 
 def test_long_replies_and_long_lists_are_cut():

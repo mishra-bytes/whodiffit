@@ -120,6 +120,18 @@ def test_a_credential_is_new_for_one_test_only(start, database):
     assert results[0] == 1 and set(results[1:]) == {0}
 
 
+def test_only_the_tested_request_uses_the_new_credential(start):
+    """The one that is always there must still be able to check and undo."""
+    with SettingsApi("a") as api:
+        started = start(api.address, **case_with())
+        started.sender.new_credential = "made-up-new-token-1"
+        started.send("failing")
+        started.send("failing", "check /settings/a")
+        tested, check = api.requests
+    assert b"Bearer made-up-new-token-1\r\n" in tested
+    assert b"Bearer made-up-token-for-1002\r\n" in check
+
+
 def test_waiting_for_a_new_credential_does_not_use_the_time_for_undoing(start, database):
     now, offered = [0.0], []
 

@@ -1,6 +1,7 @@
 """`whodiffit check`, and what the user is asked before anything is sent."""
 
 import os
+import re
 
 import pytest
 from made_up_case import CASE, setups, write_case
@@ -65,6 +66,28 @@ def test_check_refuses_a_case_that_could_not_be_carried_out(check):
         check(case=case, working=pair[0], failing=pair[1])
 
 
+def test_check_refuses_checks_that_do_not_fit_the_last_responses(check):
+    with pytest.raises(CaseError, match="last known response of the working setup"):
+        check(case=CASE.replace("status = 200", "status = 201"))
+
+
+def test_check_shows_which_differences_change_together(check):
+    group = 'groups = [["/settings/region", "/permissions/write"]]\n\n[targets.working]'
+    shown = check(case=CASE.replace("[targets.working]", group, 1))
+    assert re.findall("Differences .* always change together, in this order", shown) == [
+        "Differences 4 and 1 always change together, in this order"
+    ]
+    assert "always change together" not in check()
+
+
+def test_a_secret_in_a_name_is_hidden_also_without_the_credentials(check):
+    pair = setups()
+    for setup, value in zip(pair, "ab", strict=True):
+        setup["settings"]["eyJhbGci.eyJzdWI.c2ln"] = value
+    shown = check(answer=False, working=pair[0], failing=pair[1])
+    assert "eyJ" not in shown and '"/settings/' in shown
+
+
 def warnings(folder, text=None, **files) -> list[str]:
     case = load_case(write_case(folder, text or CASE, **files))
     return warnings_about(case, compare_setups(case))
@@ -78,6 +101,14 @@ def test_a_low_request_limit_gives_a_warning(tmp_path, settings, is_low):
     text = files.pop("change")(CASE)
     found = warnings(tmp_path / "case", text, **files)
     assert ["at least 610" in each for each in found] == [True] * is_low
+
+
+@pytest.mark.parametrize(("requests", "is_low"), [(290, False), (289, True)])
+def test_the_advised_limit_itself_gives_no_warning(tmp_path, requests, is_low):
+    """This case has one setting that is changed on the server."""
+    limit = f"[limits]\nrequests = {requests}\n\n[targets.working]"
+    found = warnings(tmp_path / "case", CASE.replace("[targets.working]", limit, 1))
+    assert ["at least 290" in each for each in found] == [True] * is_low
 
 
 @pytest.mark.parametrize(("customer", "is_short"), [("shop-2", False), ("shop2", True)])

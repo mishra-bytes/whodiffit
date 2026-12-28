@@ -339,7 +339,6 @@ class Runner:
             "setting back. Leave this empty to skip the test.",
             self._limits.seconds_left(),
         )
-        self._limits.check_time(0)
         user_name = self._case.rules.targets[role].credential.user_name
         try:
             if is_sendable(typed) and typed not in self._earlier_credentials:

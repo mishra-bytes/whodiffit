@@ -105,4 +105,6 @@ def save_tests(started, cause: int, **results: str) -> None:
         ):  # fmt: skip
             for _ in range(3):
                 request = started.limits.reserve_request(1, purpose=purpose, test_id=test)
-                started.database.update("requests", request, result=reading)
+                started.database.update(
+                    "requests", request, result=reading, request_json=Hidden('{"made": "up"}')
+                )
