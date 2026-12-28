@@ -1,8 +1,8 @@
 """The only place that hides secrets (docs/SECURITY.md section 4).
 
-Raw text is a plain `str`. Hidden text is a `Hidden`. Only this file makes one from raw text, and
-only `db.py` makes one from text that it saved. `second_check` runs on the complete text just before
-it leaves the program.
+Raw text is a plain `str`. Hidden text is a `Hidden`. Only this file makes one from raw text.
+`db.py` makes one from text that it saved, and `report.py` from parts that are hidden already.
+`second_check` runs on the complete text just before it leaves the program.
 """
 
 import base64

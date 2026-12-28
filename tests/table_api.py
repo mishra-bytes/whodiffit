@@ -5,6 +5,7 @@ from typing import Any
 
 from made_up_case import setups
 
+from whodiffit.redact import Hidden
 from whodiffit.runner.checks import HiddenReply
 from whodiffit.runner.http import Sent
 from whodiffit.runner.proof import SETUP_OF, UNCHANGED
@@ -53,18 +54,22 @@ class TableApi:
         started.sender.send = self.send
 
     def send(self, planned, *, timeout=5.0, limit="normal", **row) -> Sent:
-        request_id = self.started.limits.reserve_request(timeout, limit=limit, sent_at=1.0, **row)
         swapped = {self.names[path] for path in planned.swapped}
         is_failing = planned.role == "failing"
         bad = set(self.names.values()) - swapped if is_failing else swapped
         self.role = planned.role
         name = self.answer(frozenset(bad))
-        self.sent.append((row["purpose"], name))
         if name not in self.hidden:
             status, body, *headers = self.replies[name]
             content = {"status": status, "headers": headers[0] if headers else {}, "body": body}
             hidden = self.started.access.hider.hide_json(content)
             self.hidden[name] = HiddenReply(status, hidden)
+        row |= {
+            "request_json": Hidden('{"made": "up"}'),
+            "response_json": self.hidden[name].content,
+        }
+        request_id = self.started.limits.reserve_request(timeout, limit=limit, sent_at=1.0, **row)
+        self.sent.append((row["purpose"], name))
         return Sent(request_id, self.hidden[name])
 
     def cause(self, *names: str) -> int:

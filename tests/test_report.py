@@ -1,0 +1,365 @@
+"""The report (docs/PRD.md section 8), built from saved rows only."""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from practice_shop import DEVELOPMENT, case_of
+from settings_api import SettingsApi, settings_case
+from started_case import StartedCase
+from table_api import TableApi, with_headers
+
+from practice_api.launcher import PracticeApi
+from whodiffit.db import open_database
+from whodiffit.investigation import investigate
+from whodiffit.redact import Hidden
+from whodiffit.report import block, indented, listed, markdown_of, save_report
+from whodiffit.runner.runner import Runner
+
+NOWHERE = "http://127.0.0.1:9"
+P, T, U = "pass", "target failure", "unclear"
+COMMAND = Path(sys.executable).with_name("whodiffit")
+
+
+@pytest.fixture
+def database():
+    with open_database() as opened:
+        yield opened
+
+
+@pytest.fixture
+def table(tmp_path, database):
+    """A case where only request headers differ. `answer` says how the API replies to each set."""
+
+    def make(answer, names="abc", **options) -> TableApi:
+        options = with_headers(*names) | options
+        return TableApi(StartedCase(tmp_path / "case", database, NOWHERE, **options), answer)
+
+    return make
+
+
+def reported(api: TableApi) -> tuple[dict, str]:
+    """Run the case. Returns what its report holds, and how it is written."""
+    investigate(api.started.started, api.started.database, lambda _: None)
+    return saved_report(api.started.database)
+
+
+def saved_report(database) -> tuple[dict, str]:
+    (saved,) = database.select("reports")
+    return json.loads(saved["content_json"].text), saved["markdown"].text
+
+
+def outside_code(markdown: str) -> str:
+    """What a Markdown viewer reads as Markdown. A code block ends only with a fence as long."""
+    outside, fence = [], None
+    for line in markdown.split("\n"):
+        ticks = re.match(r" {0,3}(`{3,})(.*)$", line)
+        if fence is None and ticks and "`" not in ticks[2]:
+            fence = ticks[1]
+        elif fence is None:
+            outside.append(line)
+        elif ticks and len(ticks[1]) >= len(fence) and not ticks[2].strip():
+            fence = None
+    assert fence is None, "a code block does not end"
+    return "\n".join(outside)
+
+
+def fails_with(*sets: str):
+    return lambda bad: T if any(set(names) <= bad for names in sets) else P
+
+
+# --- Every item in PRD.md section 8
+
+
+@pytest.mark.parametrize(
+    ("number", "cause", "words"),
+    [
+        (1, ["/settings/orders_read"], "This cause has only one part"),
+        (2, ["/request/headers/x-api-version", "/settings/region"], "No single unit could be"),
+        (3, None, "No single unit could be"),
+    ],
+)
+def test_f7_the_report_has_everything_an_engineer_needs(tmp_path, database, number, cause, words):
+    fault = DEVELOPMENT / f"case-00{number}/fault.toml"
+    with PracticeApi(fault, tmp_path / "requests.jsonl") as api:
+        started = StartedCase(tmp_path / "case", database, api.address, **case_of(fault))
+        investigate(started.started, database, lambda _: None)
+    content, text = saved_report(database)
+    (case,) = database.select("cases")
+    assert case["state"] == "finished" and case["finished_at"] >= case["started_at"]
+    # The failure, and whether both starting results were confirmed
+    assert '"status": 4' in text and "| failing | target failure | 8 of 8 | yes |" in text
+    assert "| working | pass | 8 of 8 | yes |" in text
+    # The differences found
+    rows = database.select("differences")
+    assert [each["path"] for each in content["differences"]] == [r["path"].text for r in rows]
+    assert all(f'"{row["path"].text}" = ' in text for row in rows)
+    # Each suspected cause, with its label and evidence, also those that turned out wrong
+    causes = {row["id"]: row["label"] for row in database.select("causes")}
+    assert {each["id"]: each["label"] for each in content["causes"]} == causes
+    assert all(f"**{label}**" in text for label in causes.values())
+    assert ("turned out wrong" in text) == ("Ruled out" in causes.values())
+    # The tests that were run: conditions, number of repeats and results
+    tests = database.select("tests")
+    assert [each["id"] for each in content["tests"]] == [row["id"] for row in tests]
+    readings = sum(len(some) for each in content["tests"] for some in each["readings"].values())
+    assert readings == len([row for row in database.select("requests") if row["result"]])
+    # Request and response evidence, with secrets hidden
+    kinds = {(each["setup"], each["result"]) for each in content["replies"]}
+    assert kinds == {(setup, result) for setup in ("working", "failing") for result in (P, T)}
+    assert "Bearer [CUSTOMER_B_TOKEN]" in text and "made-up-token" not in text
+    assert "[CUSTOMER_B_ID]" in text and "cust-" not in text
+    # The suggested fix
+    (best,) = [each for each in content["causes"] if f"It is cause {each['id']}," in text]
+    paths = [content["differences"][place - 1]["path"] for place in best["differences"]]
+    assert cause is None or paths == cause
+    fix = text[text.index("Suggested fix") : text.index("## The failure")]
+    assert all(f'"{path}"\n  now:' in fix for path in paths)
+    # What the result does not cover
+    assert words in text and "Larger combinations of differences were not all tried." in text
+
+
+@pytest.mark.covers("TE-03")
+def test_what_repairs_and_what_causes_the_failure_are_reported_apart(table):
+    _, text = reported(table(fails_with("ab")))
+    assert "Enough to repair the failing setup, but not shown to cause the failure" in text
+    assert "Enough to cause" not in text
+
+
+@pytest.mark.covers("TE-14")
+def test_a_case_that_stops_later_keeps_its_verified_cause_and_says_why_it_stopped(table):
+    """The pair is Verified. Then the unchanged setups drift, while a smaller set is tested."""
+    readings = 0
+
+    def answer(bad):
+        nonlocal readings
+        readings += 1
+        return U if readings > 80 else fails_with("a", "b")(bad)
+
+    content, text = reported(table(answer, "ab"))
+    assert content["case"]["state"] == "stopped"
+    assert "**Result: a cause is Verified.**" in text
+    assert "**The case stopped early.** The unchanged" in text and "gives its expected" in text
+    assert "Verified, may not be minimal" in text
+
+
+def test_a_report_without_a_proven_cause_says_so_and_what_to_do(table):
+    api = table(lambda bad: P if api.role == "working" else T)
+    content, text = reported(api)
+    assert "**Result: the cause is not proven.**" in text and "Suggested fix" not in text
+    assert "This is only a possibility. It was not tested." in text
+    assert "The search found no cause to prove" in text
+    assert content["causes"] == content["not_explored"]["pairs"] == []
+
+
+def test_causes_that_turned_out_wrong_are_named(table):
+    """Only both together break or repair anything, so each one alone is Ruled out."""
+
+    def answer(bad):
+        return T if bad == {"a", "b"} or (bad and api.role == "failing") else P
+
+    api = table(answer, "ab")
+    content, text = reported(api)
+    assert [each["label"] for each in content["causes"]] == ["Verified", "Ruled out", "Ruled out"]
+    assert "The causes that are Ruled out turned out wrong" in text
+    assert "No single unit could be removed in these tests." in text
+
+
+def test_without_the_expected_starting_results_the_report_is_inconclusive(table):
+    content, text = reported(table(lambda bad: P))
+    assert "**Result: inconclusive.**" in text and "No cause was tested." in text
+    assert "| failing | target failure | 0 of 8 | no |" in text
+    assert "The two setups did not give their expected results at the start." in text
+    assert content["causes"] == []
+
+
+def test_a_limit_that_stopped_the_work_is_in_the_report(table):
+    change = with_headers(*"abc")["change"]
+    limit = "[limits]\nrequests = 120\n\n[targets.working]"
+    api = table(fails_with("ab"), change=lambda t: change(t).replace("[targets.working]", limit, 1))
+    _, text = reported(api)
+    assert "not enough requests left" in text and "of at most 120 requests" in text
+
+
+def test_what_was_not_explored_is_listed(tmp_path, database):
+    """`a` is changed by whodiffit and `m` by the user, who says no."""
+    same = (0, 2, 'longest_effect_seconds = 0\naudit_log = "Admin page"\n')
+    case = settings_case("am", times=dict.fromkeys("am", same), manual="m")
+    with SettingsApi("am") as api:
+        started = StartedCase(tmp_path / "case", database, api.address, **case)
+        started.approvals._ask = lambda question: "/settings/m" not in question
+        investigate(started.started, database, lambda _: None)
+    content, text = saved_report(database)
+    assert content["not_explored"]["declined"] == [[2], [1, 2]]
+    assert "You declined a test of: 2, 1 with 2." in text
+    assert "Allow the tests that you make by hand: 2, 1 with 2." in text
+
+
+def test_groups_and_what_cannot_be_tested_are_listed(table):
+    def change(text):
+        text = with_headers(*"abc", testable=("a", "b"))["change"](text)
+        group = '["/request/headers/x-a", "/request/headers/x-b"]'
+        return text.replace("[targets.working]", f"groups = [{group}]\n\n[targets.working]", 1)
+
+    content, text = reported(table(fails_with("ab"), change=lambda t: change(t)))
+    assert content["groups"] == [[1, 2]] and "Differences 1 and 2 always change together." in text
+    assert "This cause has only one part" in text
+    assert "Could not be tested in both setups: 3." in text
+    assert "how to change it: not described in the working setup" in text
+
+
+def test_something_that_is_still_changed_comes_first(tmp_path, database):
+    """The API accepts the undo and ignores it."""
+    same = (0, 2, 'longest_effect_seconds = 0\naudit_log = "Admin page"\n')
+    case = settings_case("a", times={"a": same})
+    with SettingsApi("a") as api:
+        write, writes = api.write, []
+
+        def once(values, name, value):
+            writes.append(value)
+            if len(writes) == 1:
+                write(values, name, value)
+
+        api.write = once
+        started = StartedCase(
+            tmp_path / "case", database, api.address, sleep=lambda _: None, **case
+        )
+        investigate(started.started, database, lambda _: None)
+    content, text = saved_report(database)
+    assert content["changes_left"] == [1]
+    assert "**Something may still be changed in the test setup.**" in text
+    next_step = text[text.index("## What to do next") :]
+    assert next_step.splitlines()[2].startswith("First run `whodiffit restore 1`")
+
+
+@pytest.mark.parametrize(
+    ("problem", "reason"),
+    [
+        (KeyboardInterrupt(), "The user stopped the program."),
+        (OSError("made-up-secret"), "The program had an error."),
+    ],
+)
+def test_a_program_that_is_interrupted_still_saves_a_report(table, monkeypatch, problem, reason):
+    def interrupted(*_):
+        raise problem
+
+    monkeypatch.setattr(Runner, "search_test", interrupted)
+    api = table(fails_with("a"))
+    with pytest.raises(type(problem)):
+        reported(api)
+    content, text = saved_report(api.started.database)
+    assert content["case"]["state"] == "stopped" and reason in text
+    assert "made-up-secret" not in api.started.everything_saved()
+
+
+# --- Text that is not trusted
+
+
+IMAGE = "![x](http://evil.test/i.png) <img src=//evil.test> [a](http://evil.test)"
+
+
+@pytest.mark.covers("SE-51")
+def test_text_from_outside_cannot_add_a_link_or_an_image(tmp_path, database):
+    """In a value, a name, a path, a reply and a log. It also tries to end the code block."""
+    evil = f"\n`````\n{IMAGE}\n```\n"
+    options = with_headers("a", "b")
+    options["failing"]["settings"] = {evil: evil}
+    change = options["change"]
+    options["change"] = lambda text: change(text).replace(
+        'api = "Practice shop"', f"api = {json.dumps(evil)}"
+    )
+    started = StartedCase(tmp_path / "case", database, NOWHERE, **options)
+    (tmp_path / "case/logs").mkdir()
+    (tmp_path / "case/logs/app.log").write_text(evil)
+    replies = {T: (403, {"code": "permission_missing", evil: evil}, {evil: evil})}
+    _, text = reported(TableApi(started, fails_with("a"), replies))
+    assert "evil.test" in text
+    assert "evil.test" not in outside_code(text) and "<" not in outside_code(text)
+    assert "](" not in outside_code(text) and "http" not in outside_code(text)
+
+
+@pytest.mark.parametrize("text", ["", "```", "a\n````\nb", "`` ` `````` `", "~~~"])
+def test_a_code_block_cannot_be_ended_by_what_is_in_it(text):
+    assert outside_code(f"before\n{block(text)}\nafter") == "before\nafter"
+
+
+@pytest.mark.covers("SE-38")
+@pytest.mark.parametrize("is_built", [True, False], ids=["report saved", "report not built yet"])
+def test_a_token_that_was_put_into_the_database_is_left_out(table, is_built):
+    api = table(fails_with("a"))
+    database = api.started.database
+    token = "eyJhbGciOiJub25l.eyJtYWRlIjoidXAifQ.bWFkZS11cA"
+    if is_built:
+        reported(api)
+        (saved,) = database.select("reports")
+        text = f'{saved["markdown"].text}\n{token}\n"api_key": "made-up-word"\n'
+        text += '"/settings/password" = "made-up-word"\n'
+        # The table has no `id`, so the row is written directly, as such a person would.
+        database._connection.execute("UPDATE reports SET markdown = ?", [text])
+    else:
+        api.started.runner.check_start()
+        database.update("cases", 1, state="stopped", stop_reason="x", name=Hidden(token))
+        row = {"path": Hidden("/settings/password"), "working_value": Hidden('"made-up-word"')}
+        database.update("differences", 1, **row)
+        for request in database.select("requests"):
+            reply = json.loads(request["response_json"].text)
+            reply["body"] = {"token": "made-up-word", "text": f"see {token}"}
+            database.update("requests", request["id"], response_json=Hidden(json.dumps(reply)))
+    shown = report_as_shown(database)
+    assert "# Report of case 1" in shown and shown.count("looks like a secret") >= 3
+    assert "eyJ" not in shown and "made-up-word" not in shown
+
+
+def report_as_shown(database) -> str:
+    """What `whodiffit report 1` prints, in its own process, without any credential."""
+    database._connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    code = (
+        "import contextlib, sys\nfrom whodiffit import cli, db\n"
+        "database = db.Database(db.connect(db.LocalFiles().database))\n"
+        "cli.open_database = lambda: contextlib.nullcontext(database)\n"  # the test has the lock
+        "sys.argv = ['whodiffit', 'report', '1']\ncli.main()"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
+
+def test_long_replies_and_long_lists_are_cut():
+    shown = indented(json.dumps({"text": "x" * 10_000}))
+    assert len(shown) < 4_100 and shown.endswith("characters in all)")
+    assert listed([[1], [2, 3]]) == "1, 2 with 3"
+    assert listed([[1]] * 60).endswith("1 and 10 more")
+
+
+# --- The commands
+
+
+def test_a_case_without_a_report_says_why(table):
+    api = table(fails_with("a"))
+    api.started.database.update("cases", 1, state="refused")
+    for number, words in ((1, "refused before it started"), (7, "There is no case 7.")):
+        api.started.database._connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        code = (
+            "import contextlib, sys\nfrom whodiffit import cli, db\n"
+            "database = db.Database(db.connect(db.LocalFiles().database))\n"
+            "cli.open_database = lambda: contextlib.nullcontext(database)\n"
+            f"sys.argv = ['whodiffit', 'report', '{number}']\ncli.main()"
+        )
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        assert done.returncode == 1 and words in done.stderr
+
+
+def test_the_report_is_saved_once_and_only_shown_after_that(table):
+    api = table(fails_with("a"))
+    content, text = reported(api)
+    assert markdown_of(content) == text
+    with pytest.raises(Exception, match="UNIQUE"):
+        save_report(api.started.database, 1)
+
+
+def test_run_without_the_agent_must_be_asked_for(tmp_path):
+    done = subprocess.run([COMMAND, "run", str(tmp_path)], capture_output=True, text=True)
+    assert done.returncode == 1 and "Add --no-ai" in done.stderr

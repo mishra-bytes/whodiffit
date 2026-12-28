@@ -12,23 +12,10 @@ from whodiffit.compare import Unit, names_in
 from whodiffit.db import Database
 from whodiffit.runner.checks import Result
 from whodiffit.runner.proof import HOPED, SETUP_OF, UNCHANGED, Kind, shown_by
-from whodiffit.runner.runner import DECLINED, CaseStopped, Runner, paths_of
+from whodiffit.runner.runner import CaseStopped, Runner, paths_of
 
 MOST_MANUAL_SETS = 6
 UNITS_IN_THREES = 6  # sets of three come only from the first units
-
-type Paths = frozenset[str]
-
-
-@dataclass(frozen=True)
-class NotExplored:
-    """What the report must list. Each set is given by the paths of its differences."""
-
-    not_testable: list[Paths]  # units that cannot be changed in at least one of the setups
-    declined: list[Paths]
-    manual_sets: list[Paths]  # not tested: over the most sets, or not reached or not finished
-    single_units: list[Paths]
-    pairs: list[Paths]  # without those in `manual_sets`
 
 
 @dataclass(frozen=True)
@@ -99,34 +86,6 @@ class Search:
             return Found(cause_id, stopped=str(problem))
         return Found(cause_id, is_minimal=True)
 
-    def not_explored(self) -> NotExplored:
-        tests = self._runner.tests_by_set()
-        reached = {
-            paths
-            for paths, rows in tests.items()
-            if any(row["state"] == "finished" for row in rows)
-        }
-        declined = [
-            paths
-            for paths, rows in tests.items()
-            if any(row["invalid_reason"] == DECLINED for row in rows)
-        ]
-
-        def not_reached(sets: list[list[Unit]]) -> list[Paths]:
-            found = [frozenset(paths_of(units)) for units in sets]
-            return [paths for paths in found if paths not in reached and paths not in declined]
-
-        testable = [unit for unit in self._order if "not testable" not in types_of(unit)]
-        manual_sets = not_reached(self._manual_sets())
-        pairs = not_reached([list(pair) for pair in combinations(testable, 2)])
-        return NotExplored(
-            [frozenset(paths_of([u])) for u in self._order if "not testable" in types_of(u)],
-            declined,
-            manual_sets,
-            not_reached([[unit] for unit in self._automatic]),
-            [pair for pair in pairs if pair not in manual_sets],
-        )
-
     # --- The steps of section 7.2
 
     def _search(self, suspected: int | None) -> list[Unit] | None:
@@ -173,15 +132,9 @@ class Search:
         )
 
     def _manual_sets(self) -> list[list[Unit]]:
-        """Each manual unit alone, and with each automatic set that worked in one direction."""
-        one_way = [
-            units
-            for units in self._runner.causes().values()
-            if all(unit in self._automatic for unit in units)
-            and [kind for kind, result in self._shown(units).items() if result == HOPED[kind]]
-            in (["repair"], ["break"])
-        ]
-        return [[*units, manual] for manual in self._manual for units in ([], *one_way)]
+        causes = self._runner.causes().values()
+        one_way = [units for units in causes if worked_one_way(units, self._shown(units))]
+        return sets_with_manual(self._order, one_way)
 
     def _try_small_sets(self) -> list[Unit] | None:
         """Settings can hide each other, so that changing all of them shows nothing."""
@@ -253,3 +206,15 @@ class Search:
 
 def types_of(unit: Unit) -> set[str]:
     return {unit.type_in(role) for role in ROLES}
+
+
+def worked_one_way(units: list[Unit], shown: dict[Kind, Result | None]) -> bool:
+    """Whether the program can change this set in both setups, and one direction worked."""
+    worked = [kind for kind in HOPED if shown[kind] == HOPED[kind]]
+    return all(types_of(unit) == {"automatic"} for unit in units) and len(worked) == 1
+
+
+def sets_with_manual(units: list[Unit], one_way: list[list[Unit]]) -> list[list[Unit]]:
+    """Each manual unit alone, and with each automatic set that worked in one direction."""
+    manual = [unit for unit in units if "manual" in types_of(unit)]
+    return [[*others, unit] for unit in manual for others in ([], *one_way)]

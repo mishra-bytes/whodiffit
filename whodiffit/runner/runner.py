@@ -114,6 +114,9 @@ class Runner:
 
     def check_start(self) -> None:
         """Both unchanged setups must give their expected results, or the case stops."""
+        for unit in self.units:
+            if len(unit.differences) > 1:
+                self._change_set([unit])  # so that the report knows every confirmed group
         if {role: self._start(role) for role in ROLES} != UNCHANGED:
             self._stop("The two setups did not give their expected results at the start.")
 

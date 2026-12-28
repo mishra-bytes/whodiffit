@@ -16,8 +16,10 @@ import typer
 from whodiffit.case import CaseError, load_case
 from whodiffit.compare import names_in
 from whodiffit.db import CannotStart, Database, open_database
+from whodiffit.investigation import investigate, start_case
 from whodiffit.limits import LimitReached
 from whodiffit.redact import Hidden, Hider, SecretFound, UnsafeValue, check_saved
+from whodiffit.report import save_report
 from whodiffit.runner.changes import check_restored, leftovers
 from whodiffit.runner.guard import Declined, Refused
 
@@ -106,6 +108,42 @@ def whodiffit(
     ] = False,
 ) -> None:
     """Finds why an API integration works in one setup but fails in another."""
+
+
+@app.command()
+def run(
+    folder: Annotated[Path, typer.Argument(help="The case folder.")],
+    no_ai: Annotated[bool, typer.Option("--no-ai", help="Search without an AI agent.")] = False,
+) -> None:
+    """Finds what causes the failure, and writes a report."""
+    if not no_ai:
+        raise CannotStart("The AI agent is not ready yet. Add --no-ai to search without it.")
+    with open_database() as database:
+        case = load_case(folder)
+        ask = screen.ask_with(database)
+        started = start_case(case, database, os.environ, ask, screen.ask_text)
+        investigate(started, database, screen.show)
+        show_report(database, started.case_id)
+        screen.show(f"You can read this again with `whodiffit report {started.case_id}`.")
+
+
+@app.command()
+def report(case_id: Annotated[int, typer.Argument(help="The number of the case.")]) -> None:
+    """Shows the saved report of a case."""
+    with open_database() as database:
+        show_report(database, case_id)
+
+
+def show_report(database: Database, case_id: int) -> None:
+    cases = database.select("cases", id=case_id)
+    if not cases:
+        raise CannotStart(f"There is no case {case_id}.")
+    if cases[0]["state"] == "refused":
+        raise CannotStart(f"Case {case_id} was refused before it started, so it has no report.")
+    if not database.select("reports", case_id=case_id):  # the program crashed before it was saved
+        save_report(database, case_id)
+    (saved,) = database.select("reports", case_id=case_id)
+    screen.show(check_saved(saved["markdown"]))
 
 
 @app.command()

@@ -11,6 +11,7 @@ from whodiffit.compare import MISSING, Difference, Found, compare_setups, names_
 from whodiffit.db import Database
 from whodiffit.limits import Limits, elapsed
 from whodiffit.redact import Hidden, Hider
+from whodiffit.report import save_report
 from whodiffit.runner.changes import AskText, Changes, nobody
 from whodiffit.runner.checks import check_last_responses
 from whodiffit.runner.guard import (
@@ -25,7 +26,8 @@ from whodiffit.runner.guard import (
 )
 from whodiffit.runner.http import Lookup, Sender, look_up
 from whodiffit.runner.repeats import RULES
-from whodiffit.runner.runner import Runner
+from whodiffit.runner.runner import CaseStopped, Runner, reason_of
+from whodiffit.runner.search import Search, in_priority
 
 
 @dataclass
@@ -175,3 +177,25 @@ def save_case(
             for each in differences
         }
     return setup_ids, difference_ids
+
+
+def investigate(started: Started, database: Database, show: Callable[[str], None]) -> None:
+    """Everything from the first request to the saved report, without AI."""
+    case_id, runner = started.case_id, started.runner
+    show(f"This is case {case_id}. First, both setups must give their expected results.")
+    try:
+        runner.check_start()
+        show("They do. Now whodiffit searches for the cause. This can take a while.")
+        found = Search(runner, database, in_priority(started.case, runner.units)).run()
+        if found.stopped is None:
+            database.update("cases", case_id, state="finished", finished_at=time.time())
+    except CaseStopped:
+        pass  # the runner saved why
+    except BaseException as problem:  # such as Ctrl-C. Everything was undone, or it is blocked.
+        reason = reason_of(problem)
+        database.update(
+            "cases", case_id, state="stopped", stop_reason=reason, finished_at=time.time()
+        )
+        save_report(database, case_id)
+        raise
+    save_report(database, case_id)

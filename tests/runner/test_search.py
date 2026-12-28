@@ -11,6 +11,7 @@ from settings_api import AUDIT, FAILED, PASSED, SettingsApi, settings_case
 from started_case import REGION, StartedCase
 from table_api import TableApi, with_headers
 
+from whodiffit.report import not_explored, smaller_sets
 from whodiffit.runner.runner import CaseStopped, paths_of
 from whodiffit.runner.search import Found, Search, in_priority
 
@@ -114,6 +115,9 @@ def compare(many, kind: str, seed: int, size: int = 20, guess: str | None = None
         None if final is None else name(final)
     )
     assert found.is_minimal == (final is not None and minimal == "confirmed")
+    if found.cause_id is not None:  # the report works it out again, from the saved rows
+        left_out = smaller_sets(started.database, started.case_id, api.row(found.cause_id))
+        assert (left_out in ("one unit", "rejected")) == found.is_minimal
     ours = labels_of(api)
     theirs = {name(units): label for units, (label, _, _) in expected.labels.items()}
     # If the case stops during a proof, the simulator gives no label and the engine Unconfirmed.
@@ -260,7 +264,8 @@ def test_a_hidden_cause_after_the_first_six_units_is_found_if_the_limit_allows(t
         (case,) = table_api.started.database.select("cases")
         assert case["state"] == "stopped"
         assert (
-            frozenset({"/request/headers/x-h"}) in search_of(table_api).not_explored().single_units
+            frozenset({"/request/headers/x-h"})
+            in not_explored(table_api.started.database, table_api.started.case_id).single_units
         )
 
 
@@ -270,7 +275,7 @@ def test_a_cause_that_is_in_no_file_is_not_proven(table):
     found = search_of(api).run()
     assert found == Found(None)
     assert set(labels_of(api).values()) <= {"Ruled out", "Unconfirmed"}
-    left = search_of(api).not_explored()
+    left = not_explored(api.started.database, api.started.case_id)
     assert left.single_units == left.pairs == left.not_testable == []
 
 
@@ -439,7 +444,7 @@ def test_a_declined_manual_set_is_listed_and_not_asked_again(start):
         assert search.run() == Found(None)
         asked = [each for each in person.approved if "m" in each]
         assert asked == ["m"]
-        left = search.not_explored()
+        left = not_explored(started.database, started.case_id)
     assert left.declined == paths("m")
     assert left.manual_sets == left.single_units == []
     assert left.pairs == paths("am")  # `a` did nothing alone, so `m` was not tried with it
@@ -453,7 +458,7 @@ def test_at_most_six_sets_with_manual_units_are_tried(start):
         started, search = settings_search(start, api, names, names, person)
         assert search.run() == Found(None)
         assert person.approved == list("mnopqr")
-        left = search.not_explored()
+        left = not_explored(started.database, started.case_id)
     assert left.declined == paths(*"mnopqr")
     assert left.manual_sets == paths("s")
     assert len(left.pairs) == 21
@@ -479,7 +484,7 @@ def test_a_manual_set_from_an_earlier_step_counts_as_one_of_the_six(start):
         assert "am" in person.approved
         alone = [each for each in person.approved if each in names[1:]]
         assert list(dict.fromkeys(alone)) == list("mnopqr")
-        assert search.not_explored().manual_sets == paths("s")
+        assert not_explored(started.database, started.case_id).manual_sets == paths("s")
 
 
 def test_each_manual_unit_is_tried_alone_and_with_every_automatic_set_that_worked_one_way(start):
@@ -498,7 +503,7 @@ def test_each_manual_unit_is_tried_alone_and_with_every_automatic_set_that_worke
             assert started.runner.prove(started.runner.add_cause([unit], "agent")) == "Unconfirmed"
         assert [paths_of(units) for units in search._manual_sets()] == paths("m", "am", "bm")
         assert search._manual_sets_tested() == 0
-        left = search.not_explored()
+        left = not_explored(started.database, started.case_id)
     assert (left.manual_sets, left.pairs) == (paths("m", "am", "bm"), paths("ab"))
 
 
@@ -543,7 +548,7 @@ def test_a_set_whose_test_did_not_finish_is_listed_as_not_reached(start):
         api.write = lambda values, name, value: name == "a" or write(values, name, value)
         started, search = settings_search(start, api, "ab", "", Person(api))
         assert search.run() == Found(None)
-        left = search.not_explored()
+        left = not_explored(started.database, started.case_id)
     assert (left.single_units, left.pairs) == (paths("a"), paths("ab"))
 
 
@@ -591,7 +596,7 @@ def test_what_can_be_changed_in_one_setup_only_is_used_there_and_listed(start):
         assert "break test gave a target failure" in cause["label_reason"]
         # Nothing was tried that this case cannot do.
         assert {test["state"] for test in started.database.select("tests")} == {"finished"}
-        left = search.not_explored()
+        left = not_explored(started.database, started.case_id)
     assert left.not_testable == paths("b")
     assert left.single_units == left.pairs == []
 
