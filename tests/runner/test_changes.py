@@ -103,6 +103,80 @@ def test_undoing_never_needs_more_than_its_reserve(tmp_path, start, writes):
     assert len(used) <= reserve_for(definition)[0]
 
 
+# --- The reserve is checked again at the moment of the change
+
+
+@pytest.mark.covers("Rule 12")
+@pytest.mark.parametrize("held", [None, "a request less", "a second less"])
+def test_nothing_is_changed_if_its_undo_is_not_held_back(tmp_path, start, held):
+    with practice_shop(tmp_path) as api:
+        started = start(api.address)
+        test = started.approve_region()
+        if held:
+            (definition,) = [c for c in started.case.rules.changes if c.kind == "server"]
+            requests, seconds = reserve_for(definition)
+            is_request = held == "a request less"
+            started.limits.hold_for_undo(requests - is_request, seconds - (not is_request))
+        with pytest.raises(LimitReached, match="not held back"):
+            started.changes.make(test, "failing", REGION)
+        assert not any(request["method"] == "PUT" for request in api.requests())
+    assert states(started) == ["restored"]
+
+
+@pytest.mark.covers("Rule 12")
+def test_the_user_is_not_asked_to_change_anything_without_a_reserve(tmp_path, start):
+    path = "/settings/orders_write"
+    with manual_shop(tmp_path) as api:
+        started = start(api.address, **manual_case())
+        test = started.approve_test(f"check {path}")
+        questions = len(started.shown)
+        with pytest.raises(LimitReached, match="not held back"):
+            started.changes.make(test, "failing", path)
+        assert len(started.shown) == questions
+    assert states(started) == ["restored"]
+
+
+@pytest.mark.covers("Rule 12")
+def test_the_reserve_must_cover_every_open_change(tmp_path, start, monkeypatch):
+    """The setting is changed and its undo is held back. The item needs its own reserve."""
+    options = creating()
+    create = options.pop("change")
+    # Undoing the setting needs more than removing the item, so the largest one is not enough.
+    more_checks = with_change(most_checks=9)
+    with allowed_to_create(tmp_path) as api:
+        started = start(api.address, change=lambda text: more_checks(create(text)), **options)
+        steps = [f"{step} {REGION}" for step in ("check", "apply", "undo")]
+        test = started.approve_test(*CREATING, *steps)
+        started.changes.hold("failing", [REGION])
+        assert started.changes.make(test, "failing", REGION)
+        hold = started.limits.hold_for_undo
+        monkeypatch.setattr(started.limits, "hold_for_undo", lambda requests, seconds: None)
+        with pytest.raises(LimitReached, match="not held back"):
+            started.changes.send_tested(Planned("failing"), test, purpose="test")
+        assert not any(request["method"] == "POST" for request in api.requests())
+        monkeypatch.setattr(started.limits, "hold_for_undo", hold)
+        assert started.changes.send_tested(Planned("failing"), test, purpose="test").status == 201
+        assert started.changes.undo_all()
+        assert region_of(api) == "us"
+    assert states(started) == ["restored"] * 3
+
+
+@pytest.mark.covers("Rule 12")
+def test_waiting_for_a_change_does_not_use_the_time_held_for_undoing(tmp_path, start):
+    def short(text):
+        text = with_change(wait_seconds=20, timeout_seconds=1)(text)
+        return text.replace("[targets.working]", "[limits]\nminutes = 1\n\n[targets.working]", 1)
+
+    waits = []
+    with practice_shop(tmp_path) as api:
+        started = start(api.address, change=short, sleep=waits.append)
+        with pytest.raises(LimitReached, match="time limit"):  # 47 of 60 seconds are held back
+            change_region(started)
+        assert waits == [] and region_of(api) == "eu"
+        assert started.changes.undo_all()
+        assert region_of(api) == "us"
+
+
 # --- Stopped by the user
 
 
@@ -200,6 +274,60 @@ def test_a_manual_change_that_is_not_undone_blocks_the_target(tmp_path, start):
     assert states(started) == ["not_restored"]
 
 
+@pytest.mark.covers("Rule 12")
+@pytest.mark.parametrize("waits_for", ["a manual undo", "what became of a cleanup"])
+def test_the_rest_is_undone_before_the_user_is_asked(tmp_path, start, computer_sleeps, waits_for):
+    """A person can take longer than the time held back, and that time is for undoing."""
+    seen, path = [], "/settings/orders_write"
+    is_manual = waits_for == "a manual undo"
+
+    def user(question):
+        if "Give the permission" in question:
+            api.change_setting("cust-1002", "orders_write", True)
+        elif "Remove the permission" in question or "Admin page" in question:
+            seen.append(region_of(api))
+            computer_sleeps(3700)
+        return True
+
+    if is_manual:
+        options, shop = manual_case(), manual_shop(tmp_path)
+    else:
+        options = creating(settling="", timeout=SHORT)
+        shop = allowed_to_create(tmp_path, ("normal", 0), ("normal", 0), ("lost reply", LATE))
+    with shop as api:
+        started = start(api.address, ask_text=lambda question: str(user(question)), **options)
+        steps = [f"{step} {REGION}" for step in ("check", "apply", "undo")]
+        test = started.approve_test(*steps, *([f"check {path}"] if is_manual else CREATING))
+        started.changes._ask = user
+        started.changes.hold("failing", [REGION, *([path] if is_manual else [])])
+        assert started.changes.make(test, "failing", REGION)
+        if is_manual:
+            assert started.changes.make(test, "failing", path)
+        else:  # the setting is not changed any more, so this reading may not be used
+            sent = started.changes.send_tested(Planned("failing"), test, purpose="test")
+            assert sent is None
+        assert not started.changes.undo_all()
+        assert seen[0] == region_of(api) == "us"
+    assert states(started)[0] == "restored" and states(started)[1] != "restored"
+    with pytest.raises(Blocked):
+        started.send("failing")
+
+
+def test_a_reading_is_not_used_if_the_change_was_undone_during_it(tmp_path, start):
+    options = creating(settling="", timeout=SHORT)
+    writes = [("normal", 0), ("normal", 0), ("lost reply", LATE)]
+    with allowed_to_create(tmp_path, *writes) as api:
+        started = start(api.address, ask_text=lambda question: "the audit log", **options)
+        steps = [f"{step} {REGION}" for step in ("check", "apply", "undo")]
+        test = started.approve_test(*CREATING, *steps)
+        started.changes.hold("failing", [REGION])
+        assert started.changes.make(test, "failing", REGION)
+        assert started.changes.send_tested(Planned("failing"), test, purpose="test") is None
+        assert region_of(api) == "us"
+        assert started.changes.undo_all()
+    assert states(started) == ["restored", "restored"]
+
+
 # --- Items that the tested request creates
 
 
@@ -245,6 +373,17 @@ def test_a_late_item_or_a_late_cleanup_keeps_the_target_blocked(tmp_path, start,
             started.changes.send_tested(Planned("failing"), test, purpose="test")
         with pytest.raises(Blocked):
             start(api.address, **options)
+
+
+def test_a_cleanup_that_is_not_confirmed_is_not_sent_again(tmp_path, start):
+    with allowed_to_create(tmp_path, ("normal", 0), ("slow", 60)) as api:
+        started = start(api.address, **creating())
+        test = started.approve_test(*CREATING)
+        assert started.changes.send_tested(Planned("failing"), test, purpose="test") is None
+        assert states(started) == ["not_restored"]
+        assert not started.changes.undo_all()
+        assert [r["method"] for r in api.requests()].count("DELETE") == 1
+    assert states(started) == ["not_restored"]
 
 
 @pytest.mark.parametrize("role", ["working", "failing"])

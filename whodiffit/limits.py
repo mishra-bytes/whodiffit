@@ -91,6 +91,15 @@ class Limits:
         self._held_requests = min(self._held_requests, still_needed[0])
         self._held_seconds = min(self._held_seconds, still_needed[1])
 
+    def check_undo_is_held(self) -> None:
+        """The last check before anything is changed, whatever the caller did before."""
+        requests, seconds = self._database.needed_for_undo(self._case_id)
+        # Adding up seconds in another order can change the last digits.
+        if requests > self._held_requests or seconds > self._held_seconds + 0.001:
+            raise LimitReached("What undoing this change needs was not held back.")
+        if self.requests_left() < 0 or self.seconds_left() < 0:
+            raise LimitReached("There is not enough left to undo this change.")
+
     def allow_restore(self, requests: int) -> None:
         """The small limit of `whodiffit restore`, which the user approves each time."""
         self._restore_requests = requests

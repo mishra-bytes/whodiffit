@@ -111,6 +111,9 @@ CREATE TABLE changes (
     original_value TEXT,
     undo_steps TEXT NOT NULL,
     settled_by TEXT,
+    -- What undoing it can take. Nothing is changed unless this much is held back.
+    reserve_requests INTEGER NOT NULL,
+    reserve_seconds REAL NOT NULL,
     updated_at REAL NOT NULL,
     CHECK ((kind = 'setting') = (difference_id IS NOT NULL))
 ) STRICT;

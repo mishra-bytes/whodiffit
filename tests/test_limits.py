@@ -185,6 +185,15 @@ def test_a_crash_gives_nothing_back():
         assert Limits(database, case["id"], LimitValues()).requests_left() == 598
 
 
+def test_nothing_is_changed_once_the_reserve_no_longer_fits(make, clock):
+    limits = make(seconds=100)
+    limits.hold_for_undo(requests=1, seconds=30)
+    limits.check_undo_is_held()
+    clock.now += 71
+    with pytest.raises(LimitReached, match="not enough left"):
+        limits.check_undo_is_held()
+
+
 # --- Time while the computer sleeps
 
 

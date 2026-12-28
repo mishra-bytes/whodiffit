@@ -11,7 +11,7 @@ from whodiffit.compare import MISSING, Difference, Found, compare_setups, names_
 from whodiffit.db import Database
 from whodiffit.limits import Limits, elapsed
 from whodiffit.redact import Hidden, Hider
-from whodiffit.runner.changes import Changes
+from whodiffit.runner.changes import AskText, Changes, nobody
 from whodiffit.runner.checks import check_last_responses
 from whodiffit.runner.guard import (
     Access,
@@ -48,6 +48,7 @@ def start_case(
     database: Database,
     environment: Mapping[str, str],
     ask: Ask,
+    ask_text: AskText = nobody,
     mode: Literal["ai", "no-ai"] = "no-ai",
     lookup: Lookup = look_up,
     clock: Callable[[], float] = elapsed,
@@ -75,7 +76,19 @@ def start_case(
     timeout = case.rules.request_timeout_seconds
     sender = Sender(approvals, current_plan, access, database, limits, timeout, lookup)
     changes = Changes(
-        case, plans, setup_ids, difference_ids, sender, database, limits, access, ask, now, sleep
+        case,
+        plans,
+        setup_ids,
+        difference_ids,
+        sender,
+        database,
+        limits,
+        access,
+        ask,
+        ask_text,
+        clock,
+        now,
+        sleep,
     )
     return Started(
         case,

@@ -110,6 +110,16 @@ class Database:
         ).fetchone()
         return requests, calls, cost
 
+    def needed_for_undo(self, case_id: int) -> tuple[int, float]:
+        """The requests and seconds that undoing every open change of a case can take."""
+        found = self._connection.execute(
+            "SELECT coalesce(sum(reserve_requests), 0), coalesce(sum(reserve_seconds), 0.0)"
+            " FROM changes JOIN tests ON tests.id = changes.test_id"
+            " WHERE tests.case_id = ? AND changes.state != 'restored'",
+            [case_id],
+        )
+        return tuple(found.fetchone())
+
     def close(self) -> None:
         self._connection.close()
 

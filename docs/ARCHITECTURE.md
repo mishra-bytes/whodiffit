@@ -166,7 +166,7 @@ my-case/
 
 | File | Contains |
 |---|---|
-| `case.toml` | API name and endpoint, pass check, failure check, approved targets, allowed changes, confirmed groups, repeat rules, limits, and whether the tested request changes data |
+| `case.toml` | API name and endpoint, pass check, failure check, approved targets, allowed changes, confirmed groups, limits, and whether the tested request changes data. It cannot change the repeat rules, which are fixed in TEST_ENGINE.md section 4. |
 | `working.json`, `failing.json` | Settings, request, last known response and known permissions |
 
 **Credentials** are never written in these files. The files hold only the name of an environment variable, such as `CUSTOMER_A_TOKEN`. If a change needs a fresh token, the user enters one for that same setup at a hidden prompt. It is kept in memory only.
@@ -381,6 +381,8 @@ There is one SQLite file, by default at `~/.whodiffit/whodiffit.db`. Secrets are
 | `whodiffit web` | Opens the local web page |
 
 `restore` never makes changes itself. The user follows the instructions, and the command then sends only checking requests that change nothing, through the same safety guard and its own limit.
+
+To check, `restore` asks for the original case folder, because the real customer ID is never saved. It compares the folder with the saved fingerprints of the target and of the approved undo plan. If anything that matters for undoing is different, it refuses the folder before it asks for approval or sends anything. What to put back always comes from the saved plan, never from the folder.
 
 ## 14. Web endpoints
 

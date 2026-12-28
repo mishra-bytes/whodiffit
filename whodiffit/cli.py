@@ -14,9 +14,10 @@ from typing import Annotated
 import typer
 
 from whodiffit.case import CaseError, load_case
+from whodiffit.compare import names_in
 from whodiffit.db import CannotStart, Database, open_database
 from whodiffit.limits import LimitReached
-from whodiffit.redact import Hidden, Hider, SecretFound, UnsafeValue
+from whodiffit.redact import Hidden, Hider, SecretFound, UnsafeValue, check_saved
 from whodiffit.runner.changes import check_restored, leftovers
 from whodiffit.runner.guard import Declined, Refused
 
@@ -117,12 +118,16 @@ def restore(case_id: Annotated[int, typer.Argument(help="The number of the case.
             return
         screen.show("Put these back in your test setup. whodiffit does not change anything here.")
         for change in found:
-            original = change["original_value"]
-            value = "it did not exist" if original is None else original.text
+            # The credentials are not known here, so saved text is checked by name and shape.
+            steps = json.loads(check_saved(change["undo_steps"]))
             if change["kind"] == "created_item":
-                value = f"there is no item with the marker {change['marker'].text}"
+                value = f"there is no item with the marker {check_saved(change['marker'])}"
+            elif change["original_value"] is None:
+                value = "it did not exist"
+            else:
+                value = check_saved(change["original_value"], names_in(steps["change"]))
             screen.show(f"\nChange {change['id']} ({change['state']})\n  original: {value}")
-            for name, part in json.loads(change["undo_steps"].text).items():
+            for name, part in steps.items():
                 screen.show(f"  {name}: {json.dumps(part)}")
         folder = screen.ask_text(
             "\nWhen this is done, type the path of the case folder, to check it. Leave it empty to "

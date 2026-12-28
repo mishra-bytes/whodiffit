@@ -2,6 +2,7 @@
 
 import inspect
 import json
+import re
 import time
 
 import httpx2
@@ -17,11 +18,12 @@ from practice_shop import (
     practice_shop,
     states,
 )
+from small_server import make_certificate
 from started_case import REGION, TOKENS, StartedCase, with_change
 
 from whodiffit.case import CaseError, load_case
 from whodiffit.db import open_database
-from whodiffit.runner.changes import check_restored, leftovers
+from whodiffit.runner.changes import Change, check_restored, definition_of, leftovers
 from whodiffit.runner.guard import Blocked, Declined, Planned, Refused, fingerprint, is_same_target
 
 # --- Recognising a target
@@ -65,8 +67,8 @@ def test_a_fingerprint_does_not_show_the_customer_and_needs_the_key():
     assert other["as_written"] != target()["as_written"]
 
 
-def leave_blocked(start, api) -> StartedCase:
-    started = start(api.address)
+def leave_blocked(start, api, **options) -> StartedCase:
+    started = start(api.address, **options)
     change_region(started)
     return started
 
@@ -236,6 +238,126 @@ def test_restore_needs_the_same_case_folder(tmp_path, start):
             with pytest.raises((CaseError, Refused)):
                 restore(started)
         assert states(started) == ["applied"]
+
+
+OTHER_PLANS = {
+    "settles at once": ("most_checks = 2\n", "most_checks = 2\nlongest_effect_seconds = 0\n"),
+    "settles when seen": ("most_checks = 2\n", "most_checks = 2\nfinished_when_seen = true\n"),
+    "another audit log": ("Admin page, Audit log", "My own notes"),
+    "another place": ('value_at = "/value"', 'value_at = "/name"'),
+    "missing looks normal": ("wait_seconds = 0\n", "wait_seconds = 0\nmissing_status = 200\n"),
+    "another check": ("settings/region", "settings/currency"),
+    "another waiting time": ("wait_seconds = 0", "wait_seconds = 1"),
+    "another timeout": ("timeout_seconds = 5", "timeout_seconds = 6"),
+    "another customer": ("cust-1002", "cust-1003"),
+    "the other customer": ("cust-1001", "cust-9999"),
+    "capitals": ("ignores_capitals = false", "ignores_capitals = true"),
+    "another address": ("http://127.0.0.1", "http://localhost"),
+    "another network": ('network = ["127.0.0.1"]', 'network = ["127.0.0.1", "127.0.0.2"]'),
+    "another credential": ("CUSTOMER_B_TOKEN", "CUSTOMER_C_TOKEN"),
+    "another sign-in": (
+        'name = "CUSTOMER_B_TOKEN"',
+        'name = "CUSTOMER_B_TOKEN", field = "x-key", format = "{credential}"',
+    ),
+    "less is hidden": ("unordered =", 'customer_id_fields = ["shop"]\nunordered ='),
+}
+
+
+@pytest.mark.parametrize("change", OTHER_PLANS.values(), ids=OTHER_PLANS)
+def test_the_folder_cannot_replace_the_approved_undo_plan(tmp_path, start, change):
+    with practice_shop(tmp_path) as api:
+        started = leave_blocked(start, api)
+        file = started.case.folder / "case.toml"
+        assert change[0] in file.read_text()
+        file.write_text(file.read_text().replace(*change))
+        refuse_the_folder(started, api)
+
+
+@pytest.mark.parametrize("place", ["working.json", "failing.json"])
+def test_the_folder_cannot_bring_another_original_value(tmp_path, start, place):
+    with practice_shop(tmp_path) as api:
+        started = leave_blocked(start, api)
+        file = started.case.folder / place
+        file.write_text(re.sub('"region": "[a-z]+"', '"region": "asia"', file.read_text()))
+        refuse_the_folder(started, api)
+
+
+def test_the_folder_cannot_hide_less_than_before(tmp_path, start):
+    """A reply to a check could repeat such a value under a name that says nothing."""
+    pair = setups()
+    for setup in pair:
+        setup["settings"]["signing_secret"] = "made-up-signing-value-42"
+    with practice_shop(tmp_path) as api:
+        started = leave_blocked(start, api, working=pair[0], failing=pair[1])
+        for place in ("working.json", "failing.json"):
+            file = started.case.folder / place
+            content = json.loads(file.read_text())
+            del content["settings"]["signing_secret"]
+            file.write_text(json.dumps(content))
+        refuse_the_folder(started, api)
+
+
+def refuse_the_folder(started, api):
+    """Before any question, any request, and any change of what is saved."""
+    before, sent, questions = started.everything_saved(), len(api.requests()), []
+
+    def ask(question):
+        questions.append(question)
+        return True
+
+    case = load_case(started.case.folder)
+    with pytest.raises(CaseError, match="the undo plan that you approved"):
+        check_restored(case, 1, started.database, TOKENS, ask, lambda _: "the audit log")
+    assert questions == [] and len(api.requests()) == sent
+    assert started.everything_saved() == before
+
+
+def test_a_folder_with_the_same_undo_plan_is_accepted(tmp_path, start):
+    """What does not matter for undoing may be different, such as the name or another limit."""
+    with practice_shop(tmp_path) as api:
+        started = leave_blocked(start, api)
+        api.change_setting("cust-1002", "region", "us")
+        file = started.case.folder / "case.toml"
+        text = file.read_text().replace("Orders are refused", "Orders fail")
+        file.write_text(text.replace("[pass]", "[limits]\nrequests = 9\n\n[pass]", 1))
+        assert restore(started)[0] == [True]
+
+
+def test_another_certificate_in_the_folder_is_refused(tmp_path, start):
+    folder = tmp_path / "case"
+    folder.mkdir()
+    certificates = [make_certificate(tmp_path, "shop.test", name) for name in ("one", "two")]
+    (folder / "server.pem").write_bytes(certificates[0].read_bytes())
+
+    def private(text):
+        return (
+            text.replace("127.0.0.1:9", "shop.test")
+            .replace("http:", "https:")
+            .replace(
+                'network = ["127.0.0.1"]', 'network = ["127.0.0.1"]\ncertificate = "server.pem"'
+            )
+        )
+
+    started = start("http://127.0.0.1:9", change=private)
+    test = started.approve_region()
+    change = Change(0, test, "failing", REGION, definition_of(started.case, "failing", REGION))
+    started.changes._record(change)
+    started.changes._save(change, "applied")
+    (folder / "server.pem").write_bytes(certificates[1].read_bytes())
+    with pytest.raises(CaseError, match="the undo plan that you approved"):
+        restore(started)
+
+
+def test_restore_names_the_time_of_the_change_and_not_of_a_later_check(tmp_path, start):
+    with practice_shop(tmp_path, ("never", LATE)) as api:
+        started = start(api.address, change=with_change(timeout_seconds=SHORT))
+        assert not change_region(started)
+        assert not started.changes.undo_all()  # this only looks at the value, a little later
+        assert started.rows()[-1]["purpose"] == "confirm_restored"
+        (apply,) = [row for row in started.rows() if row["purpose"] == "apply"]
+        started.database.update("requests", apply["id"], sent_at=1_700_000_000.0)
+        _, shown = restore(started)
+    assert "at 2023-11-14T22:13:20+00:00" in shown[-1]
 
 
 def test_restore_checks_a_created_item(tmp_path, start):

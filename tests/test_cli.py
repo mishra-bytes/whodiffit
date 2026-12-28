@@ -1,5 +1,6 @@
 """The terminal: questions, control characters and crashes."""
 
+import json
 import os
 import pty
 import select
@@ -13,7 +14,7 @@ from started_case import TOKENS, StartedCase
 
 from whodiffit.cli import Screen, printable
 from whodiffit.db import open_database
-from whodiffit.redact import Hider, Known, SecretFound
+from whodiffit.redact import Hidden, Hider, Known, SecretFound
 
 ROOT = Path(__file__).parents[1]
 ASK = "from whodiffit.cli import Screen\nprint('answer:', Screen().ask('May I?'))"
@@ -162,3 +163,25 @@ def test_restore_shows_what_to_put_back_and_then_checks_it(tmp_path):
         assert len(api.requests()) == sent + 2
     done = subprocess.run(command, capture_output=True, text=True)
     assert done.returncode == 0 and "no change that is still to be undone" in done.stdout
+
+
+def test_restore_leaves_out_saved_text_that_looks_like_a_secret(tmp_path):
+    """Such as in a database that somebody edited. No credential is known at this moment."""
+    command = [Path(sys.executable).with_name("whodiffit"), "restore", "1"]
+    with practice_shop(tmp_path) as api, open_database() as database:
+        change_region(StartedCase(tmp_path / "case", database, api.address))
+        (change,) = database.select("changes")
+        steps = json.loads(change["undo_steps"].text)
+        steps["undo"]["headers"]["authorization"] = "Bearer made-up-word-1"
+        steps["undo"]["body"] = {"value": "us", "api_key": "made-up-word-2"}
+        steps["change"] = "/settings/api_key"
+        database.update(
+            "changes",
+            change["id"],
+            undo_steps=Hidden(json.dumps(steps)),
+            original_value=Hidden('"made-up-word-3"'),
+        )
+    seen = subprocess.run(command, capture_output=True, text=True)
+    assert "made-up-word" not in seen.stdout + seen.stderr
+    assert seen.stdout.count("looks like a secret") == 3
+    assert "Bearer [CUSTOMER_B_TOKEN]" in seen.stdout  # the check, which was not touched

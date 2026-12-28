@@ -26,7 +26,7 @@ from whodiffit.case import (
 )
 from whodiffit.compare import MISSING, Found, compare_setups, find, names_in, pointer, same
 from whodiffit.db import Database
-from whodiffit.limits import LimitReached, Limits, LimitUsed, LimitValues
+from whodiffit.limits import LimitReached, Limits, LimitUsed, LimitValues, elapsed
 from whodiffit.redact import Hidden, Hider, SecretFound
 from whodiffit.runner.checks import HiddenReply, hidden_path
 from whodiffit.runner.guard import (
@@ -37,6 +37,7 @@ from whodiffit.runner.guard import (
     ItemNotCertain,
     Planned,
     Refused,
+    access_of,
     approve_restore,
     fill,
     fingerprint,
@@ -49,8 +50,14 @@ from whodiffit.runner.guard import (
 from whodiffit.runner.http import Lookup, Sender, look_up
 
 type Definition = ServerChange | ManualChange | CreatedItem
+type AskText = Callable[[str], str]  # shows a text, and returns what the user typed
 # What a check shows. For a created item, `changed` means that it is there.
 type Seen = Literal["original", "changed", "unclear"]
+
+
+def nobody(question: str) -> str:
+    """The answer if there is no person at the terminal."""
+    return ""
 
 
 class NotAsExpected(Exception):
@@ -97,6 +104,8 @@ class Changes:
         limits: Limits,
         access: Access,
         ask: Ask,
+        ask_text: AskText = nobody,
+        clock: Callable[[], float] = elapsed,
         now: Callable[[], float] = time.time,
         sleep: Callable[[float], None] = time.sleep,
     ):
@@ -110,9 +119,12 @@ class Changes:
         self._access = access
         self._hider = access.hider
         self._ask = ask
+        self._ask_text = ask_text
+        self._clock = clock  # for measuring, because the date can be changed
         self._now = now
         self._sleep = sleep
         self._open: list[Change] = []
+        self._is_all_undone = True  # of what was undone since the last `undo_all`
         # Set when a reply could not be hidden safely. After that, only undoing goes on.
         self.is_unsafe = False
 
@@ -120,14 +132,14 @@ class Changes:
 
     def hold(self, role: Role, paths: list[str]) -> None:
         """Hold back what undoing these settings needs. If it does not fit, do not start."""
-        definitions = [self._definition(role, path) for path in paths]
+        definitions = [definition_of(self._case, role, path) for path in paths]
         needs = [reserve_for(each) for each in definitions]
         self._limits.hold_for_undo(sum(n for n, _ in needs), sum(s for _, s in needs))
 
     def make(self, test_id: int, role: Role, path: str) -> bool:
         """Change one setting to the value of the other setup. True if a check confirmed it."""
         self._refuse_if_unsafe()
-        definition = self._definition(role, path)
+        definition = definition_of(self._case, role, path)
         change = Change(0, test_id, role, path, definition)
         # Also a change that the user makes by hand needs the approval of its test.
         self._sender.check_test(Planned(role, f"check {path}"), test_id)
@@ -143,7 +155,7 @@ class Changes:
             raise
         if is_done and self._confirm(change, "changed", "confirm_applied", "normal"):
             self._save(change, "applied")
-            self._wait(definition.wait_seconds)
+            self._wait(definition.wait_seconds, "normal")
             return True
         if isinstance(definition, ManualChange) and not is_done:
             if self._look(change, "confirm_restored", "reserve") == "original":
@@ -156,7 +168,8 @@ class Changes:
     def send_tested(self, planned: Planned, test_id: int | None, **row: Any) -> HiddenReply | None:
         """Send the tested request once, and remove what it created.
 
-        None means that the item is not confirmed as gone, so the target is now blocked.
+        None means that this reading cannot be used and the test must stop: the item is not
+        confirmed as gone, or the changed settings were undone before the user was asked about it.
         """
         self._refuse_if_unsafe()
         definition = self._case.rules.created_item
@@ -179,22 +192,32 @@ class Changes:
             self._save(change, "applied")
         else:
             self._save(change, "unknown")
+        still_changed = len(self._open)
         if not self._undo(change):
             return None
         self._limits.release_undo(held)
-        return reply
+        return reply if len(self._open) == still_changed else None
 
     def undo_all(self) -> bool:
         """Undo everything that is still changed, the last change first. True if all is restored.
 
         Each change gets one try. If it fails, its target stays blocked.
         """
-        results = []
-        while self._open:
-            results.append(self._undo(self._open.pop()))
-        if all(results):
+        self._undo_all_but(None)
+        is_all_undone, self._is_all_undone = self._is_all_undone, True
+        if is_all_undone:
             self._limits.release_undo()
-        return all(results)
+        return is_all_undone
+
+    def _undo_all_but(self, asking: Change | None) -> None:
+        """Also comes before each question to the user while undoing `asking`.
+
+        A person can take longer than the time held back, so nothing else may wait for the answer.
+        """
+        while others := [change for change in self._open if change is not asking]:
+            self._open.remove(others[-1])
+            if not self._undo(others[-1]):
+                self._is_all_undone = False
 
     # --- Moving from state to state
 
@@ -209,25 +232,34 @@ class Changes:
         else:
             letters = "".join(secrets.choice(string.ascii_lowercase) for _ in range(12))
             marker = f"whodiffit-{letters}"
+        requests, seconds = reserve_for(change.definition)
         change.id = self._database.insert(
             "changes",
             test_id=change.test_id,
             setup_id=self._setup_ids[change.role],
             difference_id=difference,
             kind="created_item" if change.path is None else "setting",
-            target=target_of(self._database.key, plan, change.path),
+            target=target_of(
+                self._database.key,
+                self._case,
+                plan,
+                change.path,
+                self._access.certificates.get(change.role),
+            ),
             marker=None if marker is None else self._hider.hide(marker),
             made_by="user" if isinstance(change.definition, ManualChange) else "engine",
             state="recorded",
             original_value=original,
             undo_steps=undo_steps(plan, change.path, self._access),
+            reserve_requests=requests,
+            reserve_seconds=seconds,
             updated_at=self._now(),
         )
         self._open.append(change)
 
     def _save(self, change: Change, state: str, settled: dict[str, Any] | None = None) -> None:
         if state == "unknown" and settled is None:  # its request was just answered or given up
-            change.ended_at = self._now()
+            change.ended_at = self._clock()
         values: dict[str, Any] = {}
         if settled is not None:
             values["settled_by"] = self._hider.hide_json(settled)
@@ -240,6 +272,8 @@ class Changes:
         if change.state in ("recorded", "restored"):  # nothing was sent, or it is undone already
             self._save(change, "restored")
             return True
+        if change.state == "not_restored":  # its undo was sent already, or must not be sent
+            return False
         if change.state in ("attempted", "undoing"):  # stopped in the middle, such as with Ctrl-C
             was_undoing = change.state == "undoing"
             self._save(change, "unknown")
@@ -272,7 +306,7 @@ class Changes:
             self._save(change, "not_restored")  # it is never simply sent again
             return False
         self._save(change, "restored")
-        self._wait(change.definition.wait_seconds)
+        self._wait(change.definition.wait_seconds, "reserve")
         return True
 
     def _settle(self, change: Change, wanted: Seen) -> bool:
@@ -282,25 +316,38 @@ class Changes:
         if definition.finished_when_seen and seen == wanted:
             self._save(change, "unknown", {"by": "a check", "because": "its effect was seen"})
             return True
-        if definition.longest_effect_seconds is None:
+        if definition.longest_effect_seconds is not None:
+            longest = definition.longest_effect_seconds
+            self._wait(change.ended_at + longest - self._clock(), "reserve")
+            because = f"{longest:g} seconds passed, the longest it can last"
+            settled = {"by": "time", "because": because}
+        else:
+            self._undo_all_but(change)
+            (saved,) = self._database.select("changes", id=change.id)
+            settled = ask_what_became_of_it(
+                saved,
+                definition,
+                change.path,
+                self._database,
+                self._hider,
+                self._ask,
+                self._ask_text,
+            )
+        if settled is None:
             return False
-        self._wait(change.ended_at + definition.longest_effect_seconds - self._now())
-        because = f"{definition.longest_effect_seconds:g} seconds passed, the longest it can last"
-        self._save(change, "unknown", {"by": "time", "because": because})
+        self._save(change, "unknown", settled)
         return True
 
     # --- Requests
-
-    def _definition(self, role: Role, path: str) -> ServerChange | ManualChange:
-        for change in self._case.rules.changes:
-            if change.kind != "request" and (change.setup, change.path) == (role, path):
-                return change
-        raise Refused("This setting has no change with an undo in case.toml.")
 
     def _act(self, change: Change, step: Literal["apply", "undo"]) -> bool:
         """Make or undo the change. False if nobody knows whether it happened."""
         if isinstance(change.definition, ManualChange):
             definition = change.definition
+            if step == "apply":
+                self._limits.check_undo_is_held()  # no request is sent, so nothing else checks it
+            else:
+                self._undo_all_but(change)
             steps = definition.what_to_do if step == "apply" else definition.how_to_undo
             is_done = self._ask(
                 f"Please do this now, in the {change.role} setup:\n\n"
@@ -348,13 +395,15 @@ class Changes:
     def _confirm(self, change: Change, wanted: Seen, purpose: str, limit: LimitUsed) -> bool:
         for number in range(change.definition.most_checks):
             if number:
-                self._wait(change.definition.wait_seconds)
+                self._wait(change.definition.wait_seconds, limit)
             if self._look(change, purpose, limit) == wanted:
                 return True
         return False
 
-    def _wait(self, seconds: float) -> None:
+    def _wait(self, seconds: float, limit: LimitUsed) -> None:
         if seconds > 0:
+            if limit == "normal":  # waiting may not use the time held back for undoing
+                self._limits.check_time(seconds)
             self._sleep(seconds)
 
     def _refuse_if_unsafe(self) -> None:
@@ -398,19 +447,41 @@ def seen_value(
 # --- What is saved with a change
 
 
-def target_of(key: bytes, plan: dict[str, Any], path: str | None) -> str:
-    """The fingerprint of the target, and one of everything that defines this change."""
+def definition_of(case: Case, role: Role, path: str | None) -> Definition:
+    """How to undo and check this change. `path` is None for a created item."""
+    if path is None and case.rules.created_item is not None:
+        return case.rules.created_item
+    for change in case.rules.changes:
+        if change.kind != "request" and (change.setup, change.path) == (role, path):
+            return change
+    raise Refused("This setting has no change with an undo in case.toml.")
+
+
+def target_of(
+    key: bytes, case: Case, plan: dict[str, Any], path: str | None, certificate: str | None
+) -> str:
+    """The fingerprint of the target, and one of the whole recovery plan for this change.
+
+    `whodiffit restore` compares both with the case folder it is given. So the folder cannot bring
+    another address, value, check, waiting time or way to settle than the user approved.
+    """
     names = ["find item", "remove item"] if path is None else [f"check {path}", f"undo {path}"]
-    definition = [
-        plan["address"],
-        plan["customer"],
+    of_all_changes = ("templates", "values", "swaps", "manual")
+    recovery = [
+        {name: part for name, part in plan.items() if name not in of_all_changes},
         {name: plan["templates"].get(name) for name in names},
         plan["values"].get(path),
-        plan["manual"].get(path),
-        plan["item"],
+        definition_of(case, plan["setup"], path).model_dump(),
+        case.rules.request_timeout_seconds,
+        # What is hidden in the replies, without the credentials, which are not read yet.
+        sorted(
+            {known.value for known in case.known_values(dict.fromkeys(ROLES, "")) if known.value}
+        ),
+        case.rules.customer_id_fields,
+        certificate,
     ]
-    keyed = hmac.new(key, json.dumps(definition).encode(), "sha256").hexdigest()
-    return json.dumps(fingerprint(key, plan) | {"definition": keyed})
+    keyed = hmac.new(key, json.dumps(recovery).encode(), "sha256").hexdigest()
+    return json.dumps(fingerprint(key, plan) | {"recovery_plan": keyed})
 
 
 def undo_steps(plan: dict[str, Any], path: str | None, access: Access) -> Hidden:
@@ -446,7 +517,7 @@ def check_restored(
     database: Database,
     environment: Mapping[str, str],
     ask: Ask,
-    ask_text: Callable[[str], str],
+    ask_text: AskText,
     lookup: Lookup = look_up,
     now: Callable[[], float] = time.time,
 ) -> dict[int, bool]:
@@ -454,15 +525,19 @@ def check_restored(
     found = leftovers(database, case_id)
     differences = compare_setups(case)
     plans = {role: plan_of(case, differences, role) for role in ROLES}
+    certificates = {role: each["certificate"] for role, each in access_of(case).items()}
     known = {
-        target_of(database.key, plan, path): (role, path)
+        target_of(
+            database.key, case, plan, path, certificates[role] and certificates[role]["text"]
+        ): (role, path)
         for role, plan in plans.items()
         for path in [*plan["values"], *([None] if plan["item"] else [])]
     }
     if any(change["target"] not in known for change in found):
         raise CaseError(
-            "This folder does not describe the change that has to be undone. Use the folder of "
-            "that case, with the same case.toml, working.json and failing.json as then."
+            "This folder does not have the undo plan that you approved for this change. Use the "
+            "folder of that case, with the same case.toml, working.json, failing.json and "
+            "certificate as then."
         )
     approvals = Approvals(database, case_id, ask)
     access = open_access(case, database, approvals, environment)
@@ -485,16 +560,14 @@ def check_restored(
     )
     results = {}
     for change, role, path, planned in wanted:
-        definition = case.rules.created_item
-        if path is not None:
-            (definition,) = [
-                each
-                for each in case.rules.changes
-                if each.kind != "request" and (each.setup, each.path) == (role, path)
-            ]
+        definition = definition_of(case, role, path)
         results[change["id"]] = False
         if change["state"] == "unknown" and change["settled_by"] is None:
-            settled = settle_later(case, database, change, definition, path, now(), ask, ask_text)
+            settled = has_lasted_long_enough(case, change, definition, now())
+            if settled is None:
+                settled = ask_what_became_of_it(
+                    change, definition, path, database, access.hider, ask, ask_text
+                )
             if settled is None:
                 continue
             database.update("changes", change["id"], settled_by=access.hider.hide_json(settled))
@@ -519,32 +592,48 @@ def check_restored(
     return results
 
 
-def settle_later(
-    case: Case,
-    database: Database,
+def has_lasted_long_enough(
+    case: Case, change: dict[str, Any], definition: Definition, now: float
+) -> dict[str, Any] | None:
+    """Settle an unknown outcome by time, after the case ended."""
+    # shortcut: this trusts the date of the computer, use a saved clock if the date is ever changed
+    if definition.longest_effect_seconds is None:
+        return None
+    timeout = max(definition.timeout_seconds, case.rules.request_timeout_seconds)
+    longest = timeout + definition.longest_effect_seconds
+    if now < change["updated_at"] + longest:
+        return None
+    return {"by": "time", "because": f"{longest:g} seconds passed, the longest it can last"}
+
+
+ONLY_READING = ("read_original", "confirm_applied", "confirm_restored", "confirm_cleanup")
+
+
+def ask_what_became_of_it(
     change: dict[str, Any],
     definition: Definition,
     path: str | None,
-    now: float,
+    database: Database,
+    hider: Hider,
     ask: Ask,
-    ask_text: Callable[[str], str],
+    ask_text: AskText,
 ) -> dict[str, Any] | None:
-    """Settle an unknown outcome after the case ended, by time or by the user."""
-    if definition.longest_effect_seconds is not None:
-        timeout = max(definition.timeout_seconds, case.rules.request_timeout_seconds)
-        longest = timeout + definition.longest_effect_seconds
-        if now >= change["updated_at"] + longest:
-            because = f"{longest:g} seconds passed, the longest it can last"
-            return {"by": "time", "because": because}
+    """Let the user settle an unknown outcome, as in docs/TEST_ENGINE.md section 10."""
     requests = database.select("requests", change_id=change["id"])
-    sent = max((each["sent_at"] or 0 for each in requests), default=0) or change["updated_at"]
-    sent_at = datetime.fromtimestamp(sent, UTC).isoformat(timespec="seconds")
-    name = json.dumps(path or "a created item")
+    sent = [each["sent_at"] for each in requests if each["purpose"] not in ONLY_READING]
+    # The user makes a manual change, so there is no request for it.
+    sent_at = datetime.fromtimestamp(max(sent, default=change["updated_at"]), UTC).isoformat(
+        timespec="seconds"
+    )
+    name = json.dumps(hider.hide(path or "a created item").text)
+    where = "Find this exact operation at the provider or in its audit log."
+    if definition.audit_log is not None:
+        place = json.dumps(hider.hide(definition.audit_log).text, ensure_ascii=False)
+        where += f" case.toml says where to look:\n\n  {place}\n\n"
     source = ask_text(
-        f"Nobody knows whether the last request of change {change['id']} took effect, or still "
-        f"will. It was for {name} and was sent at {sent_at}. A normal value now does not prove "
-        "that it has ended.\n\nFind this exact operation at the provider or in its audit log. "
-        "Where did you find it? Leave this empty if you did not."
+        f"Nobody knows whether the last step of change {change['id']} took effect, or still will. "
+        f"It was for {name}, at {sent_at}. A normal value now does not prove that it has ended."
+        f"\n\n{where} Where did you find it? Leave this empty if you did not."
     ).strip()
     if not source:
         return None

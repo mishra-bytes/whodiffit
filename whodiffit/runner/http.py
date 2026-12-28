@@ -118,6 +118,8 @@ class Sender:
             state = "undoing" if is_undoing else "attempted"
             if change is None or not self._database.select("changes", id=change, state=state):
                 raise Refused("Nothing is changed before the way to undo it is saved.")
+            if not is_undoing:
+                self._limits.check_undo_is_held()
         is_covered = self._approvals.covers(test) and limit != "restore"
         if is_covered or changes_data(plans[role], planned):
             approved = self.check_test(planned, test)

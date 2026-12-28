@@ -6,6 +6,7 @@ from dataclasses import replace
 import httpx2
 import pytest
 from made_up_case import setups
+from practice_shop import creating
 from small_server import SmallServer
 from started_case import REGION, TOKENS, StartedCase
 
@@ -13,7 +14,17 @@ from whodiffit.case import CaseError
 from whodiffit.db import open_database
 from whodiffit.runner import http
 from whodiffit.runner.changes import target_of
-from whodiffit.runner.guard import Declined, Refused, check_network, leaves
+from whodiffit.runner.guard import (
+    Declined,
+    Item,
+    ItemNotCertain,
+    Planned,
+    Refused,
+    check_network,
+    fill,
+    item_in_reply,
+    leaves,
+)
 
 VERSION = "/request/headers/x-api-version"
 
@@ -553,12 +564,12 @@ def test_a_change_needs_the_approval_of_its_exact_test(start, server):
         started.send("failing", **row)
     assert server.connections == 0
     started.send("failing", check, **row)
+    started.limits.hold_for_undo(1, 5)
     started.send("failing", apply, **row)
     assert server.requests[-1].endswith(b'\r\n\r\n{"value":"eu"}')
     with pytest.raises(Refused, match="as many requests"):
         started.send("failing", check, **row)
-    started.limits.hold_for_undo(1, 5)  # undoing is never stopped by that count
-    started.database.update("changes", change, state="undoing")
+    started.database.update("changes", change, state="undoing")  # never stopped by that count
     started.send("failing", undo, limit="reserve", **row)
     assert server.requests[-1].endswith(b'\r\n\r\n{"value":"us"}')
     assert server.connections == 3
@@ -571,10 +582,14 @@ def record_change(started, test, state) -> int:
         setup_id=started.setup_ids["failing"],
         difference_id=started.difference_ids[REGION],
         kind="setting",
-        target=target_of(started.database.key, started.plans["failing"], REGION),
+        target=target_of(
+            started.database.key, started.case, started.plans["failing"], REGION, None
+        ),
         made_by="engine",
         state=state,
         undo_steps=started.access.hider.hide("{}"),
+        reserve_requests=1,
+        reserve_seconds=5,
         updated_at=1.0,
     )
 
@@ -657,3 +672,24 @@ def test_a_secret_is_never_changed_automatically(start, server):
             change=lambda text: text.replace("settings/region", "settings/api_key"),
         )
     assert server.connections == 0
+
+
+@pytest.mark.covers("SE-09")
+@pytest.mark.parametrize("wrong", ["../../cust-1002", "ord-9?all=1", "ord 9", "", None, True, 1.5])
+def test_an_unusual_id_is_refused_when_it_is_found_and_when_it_is_used(start, wrong):
+    """Two checks, so that a mistake in one of them is not enough."""
+    started = start(**creating())
+    plan, marker = started.plans["failing"], "whodiffit-abcdefghijkl"
+    hidden_customer = started.access.hider.hide("cust-1002").text
+    item = {"marker": marker, "type": "order", "customer": hidden_customer}
+
+    def found(item_id):
+        body = {"orders": [item | {"id": item_id}]}
+        return item_in_reply(plan, body, marker, started.access.hider)
+
+    assert (found("ord-9"), found(9)) == ("ord-9", "9")
+    with pytest.raises(ItemNotCertain, match="ID"):
+        found(wrong)
+    if isinstance(wrong, str):
+        with pytest.raises(Refused, match="no approved value"):
+            fill(plan, Planned("failing", "remove item"), "a-token", Item(marker, wrong))

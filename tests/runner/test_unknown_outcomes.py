@@ -12,8 +12,9 @@ from practice_shop import (
     settled_by,
     states,
 )
-from started_case import with_change
+from started_case import REGION, with_change
 
+from whodiffit.limits import LimitReached
 from whodiffit.runner.guard import Blocked
 
 
@@ -116,3 +117,49 @@ def test_a_slow_change_is_waited_for(tmp_path, start):
         assert change_region(started)
         assert started.changes.undo_all()
         assert region_of(api) == "us"
+
+
+@pytest.mark.parametrize("says_so", [True, False])
+def test_the_user_can_settle_a_change_during_the_case(tmp_path, start, says_so):
+    asked, answers = [], ["the audit log of the shop", "op-7"]
+
+    def ask_text(question):
+        asked.append(question)
+        return answers.pop(0) if says_so else ""
+
+    quick = with_change(timeout_seconds=SHORT)
+    with practice_shop(tmp_path, ("lost reply", LATE)) as api:
+        started = start(api.address, change=quick, ask_text=ask_text)
+        assert not change_region(started)
+        assert started.changes.undo_all() == says_so
+        assert region_of(api) == ("us" if says_so else "eu")
+        assert states(started) == ["restored" if says_so else "unknown"]
+    assert "Admin page, Audit log" in asked[0] and REGION in asked[0]
+    assert "does not prove" in asked[0]
+
+
+def test_changing_the_date_does_not_settle_a_change_early(tmp_path, start):
+    settling = with_change(timeout_seconds=SHORT, longest_effect_seconds=LATE)
+    day, waits = [0], []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        time.sleep(seconds)
+
+    with practice_shop(tmp_path, ("late", LATE)) as api:
+        started = start(api.address, change=settling, now=lambda: time.time() + day[0], sleep=sleep)
+        assert not change_region(started)
+        day[0] = 86_400
+        assert started.changes.undo_all()
+        assert waits and waits[0] > LATE / 2
+        time.sleep(LATE)
+        assert region_of(api) == "us"
+
+
+def test_no_change_starts_after_the_computer_slept_too_long(tmp_path, start, computer_sleeps):
+    with practice_shop(tmp_path) as api:
+        started = start(api.address)
+        computer_sleeps(3601)
+        with pytest.raises(LimitReached):
+            change_region(started)
+        assert api.requests() == []
