@@ -12,9 +12,11 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from threading import Timer
 from typing import Any, Literal
 
 ROOT = Path(__file__).parents[1]
+LONGEST = 60  # seconds
 MARK = "the chosen moment was reached"
 
 
@@ -34,6 +36,8 @@ def stop_by_force(
         stdout=subprocess.PIPE,
         text=True,
     )
+    too_long = Timer(LONGEST, process.kill)  # so that a program that hangs cannot stop all tests
+    too_long.start()
     printed = []
     try:
         for line in process.stdout:
@@ -43,6 +47,7 @@ def stop_by_force(
         else:
             raise AssertionError(f"The program ended before {function} was called {call} times.")
     finally:
+        too_long.cancel()
         process.kill()
         process.communicate()
     assert process.returncode == -signal.SIGKILL

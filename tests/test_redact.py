@@ -19,6 +19,7 @@ from whodiffit.redact import (
     Known,
     SecretFound,
     UnsafeValue,
+    values_in_secret_fields,
 )
 
 TOKEN = 'made-up/tok en"\u00f6-1'
@@ -361,3 +362,18 @@ def test_the_number_of_names_has_a_limit(hider):
 def test_a_known_value_is_not_in_its_own_description(hider):
     assert TOKEN not in repr(KNOWN) and "made-up-token-2" not in repr(KNOWN)
     assert visible(hider, repr(hider)) == []
+
+
+def test_values_in_secret_fields_are_found_for_hiding_elsewhere():
+    document = {
+        "api_key": "made-up-key",
+        "nested": [{"Authorization": "Bearer made-up-token", "note": "kept text"}],
+        "password": {"old": ["made-up-old"], "short": "12345", "number": 1234567},
+        "token": "{customer}",
+        "tokens_left": "many of them",
+    }
+    assert list(values_in_secret_fields(document)) == [
+        "made-up-key",
+        "made-up-token",
+        "made-up-old",
+    ]

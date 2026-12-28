@@ -127,3 +127,15 @@ def test_the_last_known_responses_must_fit_the_checks(tmp_path):
     case = load_case(write_case(tmp_path / "case", CASE, working, failing))
     with pytest.raises(CaseError, match="failing setup should be a target failure"):
         check_last_responses(case, Hider(case.known_values(credentials())))
+
+
+def test_a_word_that_is_also_in_a_secret_field_can_still_be_checked(tmp_path):
+    """The word gets a name everywhere, also in the checks, so the result stays the same."""
+    working, failing = setups()
+    failing["settings"]["access_token"] = "permission_missing"
+    case = load_case(write_case(tmp_path / "case", CASE, working, failing))
+    hider = Hider(case.known_values({"working": "made-up-token-1", "failing": "made-up-token-2"}))
+    assert (
+        "permission_missing" not in hide_reply(case.setups["failing"].response, hider).content.text
+    )
+    check_last_responses(case, hider)
