@@ -60,7 +60,7 @@ class Answer(Strict):
     gives: Literal[
         "right",  # what the rules say
         "works",
-        "fails",  # the error of the first rule
+        "fails",  # the error of the first rule that has one
         "unclear",  # another error
         "rate limit",
         "redirect",

@@ -121,12 +121,13 @@ def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_fil
                 raise refuse(302, "moved", "Moved.", location="http://127.0.0.1:1/elsewhere")
             case "too large":
                 raise refuse(500, "internal_error", "x" * 6_000_000)
+            case "fails":
+                error = next(rule for rule in fault.rules if rule.code)
+                raise refuse(error.status, error.code, error.message)
             case "slow":
                 await asyncio.sleep(answer.seconds)
         for rule in fault.rules:
-            if answer.gives == "fails" or all(
-                same(value(name), wanted) for name, wanted in rule.when.items()
-            ):
+            if all(same(value(name), wanted) for name, wanted in rule.when.items()):
                 if rule.code:
                     raise refuse(rule.status, rule.code, rule.message)
                 return
