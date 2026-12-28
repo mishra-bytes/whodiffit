@@ -171,6 +171,14 @@ my-case/
 
 **Credentials** are never written in these files. The files hold only the name of an environment variable, such as `CUSTOMER_A_TOKEN`. If a change needs a fresh token, the user enters one for that same setup at a hidden prompt. It is kept in memory only.
 
+Some APIs write a setting into a credential when they make it, such as a permission in a token. The server or manual change of such a setting says `new_credential = true` in `case.toml`:
+
+- The change needs the user, so it counts as manual. The engine still makes and undoes a server change itself.
+- After the change, the user makes a new credential for that same setup and types it at the hidden prompt. The approval question says so before anything is changed.
+- It is used only for the tested request of that one test. Every check and every undo uses the first credential, so the user must not end that one.
+- A credential that was already used in this case, in either setup, is refused. If the user gives none, or one that is refused, the test is not valid and the change is undone.
+- It is hidden like every other credential and never saved.
+
 ### 6.1 Allowed changes
 
 Each change is defined separately for each setup, because the two setups may need different steps. There are three kinds.
