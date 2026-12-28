@@ -194,6 +194,7 @@ def fill(
         if planned.template != "tested" or not planned.swapped <= plan["swaps"].keys():
             raise Refused("The request changes something that is not in the approved plan.")
         template = with_other_values(plan, template, planned.swapped)
+        refuse_if_unnamed(plan, template)
     request = Request.model_validate(template)
 
     value: Found = MISSING
@@ -298,6 +299,22 @@ def sign_in_text(sign_in: dict[str, Any], credential: str) -> str:
         both = f"{sign_in['user_name']}:{credential}"
         return "Basic " + base64.b64encode(both.encode()).decode()
     return sign_in["format"].replace("{credential}", credential)
+
+
+def refuse_if_unnamed(plan: dict[str, Any], template: dict[str, Any]) -> None:
+    """A change of the request must not remove the names by which it is found again."""
+    text = json.dumps(template)
+    has_marker = plan["item"] is not None or (plan["disposable"] or {}).get("unique_name")
+    for name, is_needed in (
+        ("{marker}", has_marker),
+        ("{operation}", "status item" in plan["templates"]),
+    ):
+        if is_needed and name not in text:
+            raise Refused(
+                f"A change in case.toml would remove {name} from the tested request, so what the "
+                "request leaves behind could not be found again. Put the name in the same place in "
+                "both setups, or do not allow this change."
+            )
 
 
 def with_other_values(

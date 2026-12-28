@@ -75,6 +75,7 @@ class Change:
     definition: Definition
     state: str = "recorded"
     is_accepted: bool = False  # the API, or the user, said that the change was made
+    undo_was_sent: bool = False  # or the user was asked for it. It is never simply sent again.
     ended_at: float = 0.0  # when the last request was answered or given up
 
 
@@ -92,6 +93,8 @@ def reserve_for(definition: Definition) -> tuple[int, float]:
         )
     if definition.longest_effect_seconds is not None:  # of the change, and of undoing it
         seconds += 2 * definition.longest_effect_seconds
+    elif definition.status_check is None:  # after the user says that each of them has ended
+        seconds += 2 * definition.wait_seconds
     return requests, seconds
 
 
@@ -169,8 +172,17 @@ class Changes:
             self._save(change, "applied")
             self._wait(definition.wait_seconds, "normal")
             return True
+        if self.is_unsafe:  # the change stays `attempted`, so undoing it looks again
+            return False
         if isinstance(definition, ManualChange) and not is_done:
-            if self._look(change, "confirm_restored", "reserve") == "original":
+            # No can also mean that the page of the provider gave no answer.
+            was_not_started = self._ask(
+                "Are you sure that nothing was changed, and that nothing you did can still take "
+                "effect later? If you are not sure, say no."
+            )
+            if was_not_started and (
+                self._look(change, "confirm_restored", "reserve") == "original"
+            ):
                 because = "it was not made, and a check shows the original value"
                 self._save(change, "restored", {"by": "the user", "because": because})
                 return False
@@ -287,6 +299,7 @@ class Changes:
             reserve_requests=requests,
             reserve_seconds=seconds,
             updated_at=self._now(),
+            updated_clock=self._clock(),
         )
         self._open.append(change)
 
@@ -300,8 +313,10 @@ class Changes:
             values["settled_by"] = None
         if state in ("attempted", "undoing") and change.definition.status_check is not None:
             values["operation"] = self._hider.hide(new_marker())  # new for each request
-        self._database.update("changes", change.id, state=state, updated_at=self._now(), **values)
+        values |= {"updated_at": self._now(), "updated_clock": self._clock()}
+        self._database.update("changes", change.id, state=state, **values)
         change.state = state
+        change.undo_was_sent |= state == "undoing"
 
     def _undo(self, change: Change) -> bool:
         if change.state in ("recorded", "restored"):  # nothing was sent, or it is undone already
@@ -309,13 +324,18 @@ class Changes:
             return True
         if change.state == "not_restored":  # its undo was sent already, or must not be sent
             return False
-        if change.state in ("attempted", "undoing"):  # stopped in the middle, such as with Ctrl-C
-            was_undoing = change.state == "undoing"
+        if change.state == "undoing":  # stopped in the middle, such as with Ctrl-C
             self._save(change, "unknown")
-            if was_undoing:  # it is never simply sent again
-                return False
+        if change.undo_was_sent:
+            return False
         try:
-            return self._try_to_undo(change)
+            seen = None
+            if change.state == "attempted":
+                # It was answered, but not checked yet, such as when a limit was reached.
+                if change.is_accepted:
+                    seen = self._look(change, "confirm_restored", "reserve")
+                self._save(change, "applied" if seen == "changed" else "unknown")
+            return self._try_to_undo(change, seen)
         except LimitReached, Refused:
             # Nothing more was sent. An unknown outcome stays unknown, and both block the target.
             is_made_by_user = isinstance(change.definition, ManualChange) and change.is_accepted
@@ -323,9 +343,9 @@ class Changes:
                 self._save(change, "not_restored")
             return False
 
-    def _try_to_undo(self, change: Change) -> bool:
+    def _try_to_undo(self, change: Change, seen: Seen | None) -> bool:
         if change.state == "unknown":
-            if not self._settle(change, "changed"):
+            if not self._settle(change, "changed", seen):
                 return False
             seen = self._look(change, "confirm_restored", "reserve")
             if seen != "changed":
@@ -346,13 +366,10 @@ class Changes:
         self._wait(change.definition.wait_seconds, "reserve")
         return True
 
-    def _settle(self, change: Change, wanted: Seen) -> bool:
+    def _settle(self, change: Change, wanted: Seen, seen: Seen | None = None) -> bool:
         """Whether the last request can have no more effect. A normal value alone proves nothing."""
-        seen = self._look(change, "confirm_restored", "reserve")
+        seen = seen or self._look(change, "confirm_restored", "reserve")
         definition = change.definition
-        if wanted == "changed" == seen and change.is_accepted:  # only its check came too late
-            self._save(change, "applied")
-            return True
         if definition.finished_when_seen and seen == wanted:
             self._save(change, "unknown", {"by": "a check", "because": "its effect was seen"})
             return True
@@ -606,6 +623,7 @@ def check_restored(
     lookup: Lookup = look_up,
     now: Callable[[], float] = time.time,
     sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = elapsed,
 ) -> dict[int, bool]:
     """Check each leftover once. It never changes anything itself. Returns which are restored."""
     found = leftovers(database, case_id)
@@ -668,7 +686,7 @@ def check_restored(
                 if says_ended(definition.status_check, reply, access.hider):
                     settled = SAID_BY_THE_API
             if settled is None:
-                settled = has_lasted_long_enough(case, change, definition, now())
+                settled = has_lasted_long_enough(case, change, definition, clock())
             if settled is None:
                 settled = ask_what_became_of_it(
                     change, definition, path, database, access.hider, ask, ask_text
@@ -700,13 +718,17 @@ def is_unsettled(change: dict[str, Any]) -> bool:
 def has_lasted_long_enough(
     case: Case, change: dict[str, Any], definition: Definition, now: float
 ) -> dict[str, Any] | None:
-    """Settle an unknown outcome by time, after the case ended."""
-    # shortcut: this trusts the date of the computer, use a saved clock if the date is ever changed
+    """Settle an unknown outcome by time, after the case ended. The date can be changed.
+
+    The clock counts from when the computer started. If it started again since then, it shows less
+    time than really passed, so this never settles too early.
+    """
     if definition.longest_effect_seconds is None:
         return None
     timeout = max(definition.timeout_seconds, case.rules.request_timeout_seconds)
     longest = timeout + definition.longest_effect_seconds
-    if now < change["updated_at"] + longest:
+    since = change["updated_clock"]
+    if (now - since if now >= since else now) < longest:
         return None
     return {"by": "time", "because": f"{longest:g} seconds passed, the longest it can last"}
 

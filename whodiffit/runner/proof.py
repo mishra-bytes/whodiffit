@@ -57,6 +57,14 @@ def work_out(database: Database, cause_id: int) -> tuple[Label, str]:
     # Once round 2 has begun, it can only confirm. It never makes a cause Ruled out.
     if any(number > 1 for _, number in tests):
         wrong = [key for key, result in results.items() if result != HOPED[key[0]]]
+        in_order = [
+            tests[kind, number]["id"] for kind, number in results if (kind, number) in tests
+        ]
+        if in_order != sorted(in_order):
+            return (
+                "Unconfirmed",
+                "The saved tests are not in the order repair, break, repair, break.",
+            )
         if not wrong:
             return "Verified", (
                 "This change repaired the failing setup and broke the working one in both rounds, "

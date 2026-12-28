@@ -117,6 +117,7 @@ CREATE TABLE changes (
     reserve_requests INTEGER NOT NULL,
     reserve_seconds REAL NOT NULL,
     updated_at REAL NOT NULL,
+    updated_clock REAL NOT NULL, -- at the same moment, but changing the date does not move it
     CHECK ((kind = 'setting') = (difference_id IS NOT NULL))
 ) STRICT;
 

@@ -15,7 +15,7 @@ from table_api import TableApi, with_headers
 from whodiffit.case import CaseError, load_case
 from whodiffit.db import open_database
 from whodiffit.runner.changes import check_restored, reserve_for
-from whodiffit.runner.guard import Blocked
+from whodiffit.runner.guard import Blocked, Refused
 from whodiffit.runner.proof import work_out
 from whodiffit.runner.runner import CaseStopped
 
@@ -241,7 +241,7 @@ def test_a_crash_after_a_request_was_counted_but_never_sent(tmp_path):
                     TOKENS,
                     lambda question: asked.append(question) or True,
                     lambda _: "",
-                    now=lambda: database.select("changes")[1]["updated_at"] + 60,
+                    clock=lambda: database.select("changes")[1]["updated_clock"] + 60,
                 )
 
             file = folder / "case.toml"
@@ -510,3 +510,172 @@ def test_drift_at_the_very_end_keeps_only_the_labels_that_were_complete(start):
     with pytest.raises(CaseStopped):
         api.started.runner.prove(api.cause("b"))
     assert len(api.sent) == sent
+
+
+# --- What a mistake here would leave behind
+
+
+def test_a_change_that_removes_the_marker_is_refused(start):
+    """Without the marker, an item whose reply is lost could never be found again."""
+    options = creating_case()
+    options["failing"]["request"]["body"] = {"name": "{marker}"}
+    options["working"]["request"]["body"] = {"marker": "{marker}"}
+    change = options["change"]
+    options["change"] = lambda text: (
+        change(text) + ('\n[[changes]]\nkind = "request"\npath = "/request/body/name"\n')
+    )
+    with SmallServer() as api:
+        with pytest.raises(Refused, match="would remove {marker} from the tested request"):
+            start(api.address, **options)
+        assert api.requests == []
+
+
+def test_a_cleanup_is_not_repeated_after_the_user_stops_the_program(start):
+    options = creating_case()
+    change = options["change"]
+    options["change"] = lambda text: change(text).replace(
+        "finished_when_seen = true\nlongest_effect_seconds = 8", ""
+    )
+
+    asked = []
+
+    def stop(question):
+        asked.append(question)
+        if len(asked) == 1:
+            raise KeyboardInterrupt
+        return "the audit log"  # if it asks again, the answer must not start another cleanup
+
+    with ItemsApi(lambda is_new: (answer(201, {"id": "J-1"}), True)) as api:
+
+        def lost(number):
+            raise OSError  # no reply, and the item is still there
+
+        api.can_remove = lost
+        started = start(api.address, ask_text=stop, sleep=lambda _: None, **options)
+        with pytest.raises(KeyboardInterrupt):
+            started.runner.check_start()
+        assert api.sent.count("DELETE") == 1
+        with pytest.raises(Blocked):
+            started.send("working")
+    assert states(started) == ["unknown"]
+
+
+def test_a_success_reply_and_a_seen_effect_do_not_end_an_operation(start):
+    """The API may still be working on it, and its own status check says so."""
+    times = {"a": (0, 2, AUDIT + STATUS)}
+    with SettingsApi("a") as api:
+        looks = iter([0, 0, 1, 1, 1, 1])  # original, not yet changed, and then it is
+
+        def respond():
+            head = api.requests[-1].split(b"\r\n")[0].decode()
+            api.sent.append(head.split(" ")[0])
+            if "/operations/" in head:
+                yield answer(200, {"state": "running"})
+            elif head.startswith("PUT"):
+                yield answer(202, {})
+            elif "/settings/" in head:
+                yield answer(200, {"value": next(looks)})
+            else:
+                yield FAILED
+
+        api.replies = [respond]
+        started = start(api.address, sleep=lambda _: None, **settings_case("a", times=times))
+        with pytest.raises(CaseStopped):
+            started.runner.prove(only_cause(started))
+        assert api.sent.count("PUT") == 1
+    assert states(started) == ["unknown"]
+
+
+@pytest.mark.parametrize("was_nothing_done", [True, False])
+def test_a_manual_change_that_may_still_happen_is_not_called_undone(start, was_nothing_done):
+    """The user may say no because the page of the provider gave no answer."""
+    times = {"m": (0, 2, AUDIT)}
+    with SettingsApi("m") as api:
+        started = start(
+            api.address,
+            sleep=lambda _: None,
+            **settings_case("m", times=times, kind="manual"),
+        )
+
+        def user(question):
+            if "Please do this now" in question:
+                return False
+            return was_nothing_done if "sure that nothing" in question else True
+
+        started.changes._ask = user
+        if was_nothing_done:
+            assert started.runner.prove(only_cause(started)) == "Unconfirmed"
+        else:
+            with pytest.raises(CaseStopped):
+                started.runner.prove(only_cause(started))
+    assert set(states(started)) == {"restored" if was_nothing_done else "unknown"}
+
+
+@pytest.mark.parametrize("uptime", [5, 200])
+@pytest.mark.parametrize("has_restarted", [False, True])
+def test_restore_does_not_trust_the_date(tmp_path, database, uptime, has_restarted):
+    """Only the time since the change, or since the computer started, is sure to have passed."""
+    options = settings_case("a", times={"a": (0, 1, "longest_effect_seconds = 100\n")})
+    with SettingsApi("a") as api:
+
+        def lost(values, name, value):
+            raise OSError
+
+        api.write = lost
+        began = 9000.0
+        started = StartedCase(
+            tmp_path / "case",
+            database,
+            api.address,
+            clock=lambda: began,
+            sleep=lambda _: None,
+            **options,
+        )
+        test = started.approve_test("check /settings/a", "apply /settings/a", "undo /settings/a")
+        started.changes.hold("failing", ["/settings/a"])
+        assert not started.changes.make(test, "failing", "/settings/a")
+        found = check_restored(
+            started.case,
+            1,
+            database,
+            TOKENS,
+            lambda _: True,
+            lambda _: "",
+            now=lambda: 9e9,  # the date is far in the future
+            clock=lambda: uptime if has_restarted else began + uptime,
+        )
+    assert list(found.values()) == [uptime == 200]
+
+
+def test_the_reserve_has_time_for_both_waits_after_the_user_settled_something(start):
+    """The change and its undo both get no reply, and the audit log says that each has ended."""
+    moment, wait = 0.0, 10
+
+    def sleep(seconds):
+        nonlocal moment
+        moment += seconds
+
+    with SettingsApi("a") as api:
+
+        def lost(values, name, value):
+            nonlocal moment
+            values[name] = value
+            moment += 1
+            raise OSError
+
+        api.write = lost
+        started = start(
+            api.address,
+            clock=lambda: moment,
+            sleep=sleep,
+            ask_text=lambda _: "the audit log",
+            **settings_case("a", times={"a": (wait, 1, AUDIT)}),
+        )
+        test = started.approve_test("check /settings/a", "apply /settings/a", "undo /settings/a")
+        (definition,) = [c for c in started.case.rules.changes if c.setup == "failing"]
+        # Just enough: what is held for undoing, one look before the change, and the change
+        moment = 3600 - reserve_for(definition)[1] - 1
+        started.changes.hold("failing", ["/settings/a"])
+        assert not started.changes.make(test, "failing", "/settings/a")
+        assert started.changes.undo_all()
+    assert states(started) == ["restored"] and moment <= 3600

@@ -109,6 +109,15 @@ def test_a_reset_that_puts_the_change_back_is_noticed(tmp_path, start):
     assert states(started) == ["restored"]
 
 
+def test_a_change_may_not_remove_the_new_name_of_each_request(start):
+    options = disposable(UNIQUE)
+    options["failing"]["request"]["body"] = {"item": "mug", "name": "{marker}"}
+    change = options["change"]
+    added = '\n[[changes]]\nkind = "request"\npath = "/request/body/name"\n'
+    with pytest.raises(Refused, match="would remove {marker}"):
+        start(NOWHERE, **options | {"change": lambda text: change(text) + added})
+
+
 def test_a_failed_look_after_the_readings_is_not_blamed_on_the_reset(tmp_path, start):
     with failing_region(tmp_path) as api:
         started = start(api.address, **disposable(reset_with()))

@@ -11,7 +11,7 @@ from started_case import REGION, TOKENS, with_change
 
 from whodiffit.case import CaseError, load_case
 from whodiffit.runner.changes import check_restored, reserve_for
-from whodiffit.runner.guard import Blocked, Planned
+from whodiffit.runner.guard import Blocked, Planned, Refused
 from whodiffit.runner.runner import CaseStopped
 
 NOWHERE = "http://127.0.0.1:9"
@@ -248,6 +248,16 @@ def test_a_status_check_of_an_item_needs_the_name_in_both_requests(start):
     options["working"]["request"]["headers"].pop("idempotency-key")
     with pytest.raises(CaseError, match="must contain {operation}"):
         start(NOWHERE, **options)
+
+
+def test_a_change_may_not_remove_the_name_of_the_operation(start):
+    options = creating_with_status(NAMED)
+    headers = options["failing"]["request"]["headers"]
+    headers["x-operation"] = headers.pop("idempotency-key")
+    change = options["change"]
+    added = '\n[[changes]]\nkind = "request"\npath = "/request/headers/x-operation"\n'
+    with pytest.raises(Refused, match="would remove {operation}"):
+        start(NOWHERE, **options | {"change": lambda text: change(text) + added})
 
 
 def test_a_manual_change_has_no_status_check(start):

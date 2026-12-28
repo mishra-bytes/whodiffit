@@ -3,7 +3,6 @@
 import inspect
 import json
 import re
-import time
 
 import httpx2
 import pytest
@@ -23,6 +22,7 @@ from started_case import REGION, TOKENS, StartedCase, with_change
 
 from whodiffit.case import CaseError, load_case
 from whodiffit.db import open_database
+from whodiffit.limits import elapsed
 from whodiffit.runner.changes import Change, check_restored, definition_of, leftovers
 from whodiffit.runner.guard import Blocked, Declined, Planned, Refused, fingerprint, is_same_target
 
@@ -225,7 +225,7 @@ def test_restore_accepts_the_documented_longest_time(tmp_path, start):
         assert not change_region(started)
         api.change_setting("cust-1002", "region", "us")
         assert restore(started)[0] == [False]  # too early, and the user has nothing to show
-        assert restore(started, now=lambda: time.time() + 120)[0] == [True]
+        assert restore(started, clock=lambda: elapsed() + 120)[0] == [True]
 
 
 def test_restore_needs_the_same_case_folder(tmp_path, start):

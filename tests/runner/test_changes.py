@@ -166,12 +166,12 @@ def test_the_reserve_must_cover_every_open_change(tmp_path, start, monkeypatch):
 def test_waiting_for_a_change_does_not_use_the_time_held_for_undoing(tmp_path, start):
     def short(text):
         text = with_change(wait_seconds=20, timeout_seconds=1)(text)
-        return text.replace("[targets.working]", "[limits]\nminutes = 1\n\n[targets.working]", 1)
+        return text.replace("[targets.working]", "[limits]\nminutes = 1.6\n\n[targets.working]", 1)
 
     waits = []
     with practice_shop(tmp_path) as api:
         started = start(api.address, change=short, sleep=waits.append)
-        with pytest.raises(LimitReached, match="time limit"):  # 47 of 60 seconds are held back
+        with pytest.raises(LimitReached, match="time limit"):  # 87 of 96 seconds are held back
             change_region(started)
         assert waits == [] and region_of(api) == "eu"
         assert started.changes.undo_all()
@@ -231,12 +231,12 @@ def test_the_user_makes_and_undoes_a_manual_change(tmp_path, start, does_it):
             started.shown.append(question)
             if does_it:
                 api.change_setting("cust-1002", "orders_write", next(answers))
-            return does_it
+            return does_it or "sure that nothing was changed" in question
 
         started.changes._ask = user
         started.changes.hold("failing", [path])
         assert started.changes.make(test, "failing", path) == does_it
-        assert "Give the permission write" in started.shown[-1]
+        assert "Give the permission write" in started.shown[-1 if does_it else -2]
         assert started.changes.undo_all()
         assert ("Remove the permission" in started.shown[-1]) == does_it
     (change,) = started.database.select("changes")

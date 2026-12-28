@@ -119,6 +119,7 @@ def test_a_result_that_its_saved_requests_do_not_support_proves_nothing(saved, s
             reserve_requests=1,
             reserve_seconds=1,
             updated_at=1.0,
+            updated_clock=1.0,
         )
     else:
         purpose = "test" if spoiled == "too few" else spoiled
@@ -190,3 +191,10 @@ def test_the_reason_has_no_case_data(saved):
     save_tests(saved, saved.cause, repair_1=P, break_1=T, repair_2=P, break_2=T)
     _, reason = work_out(saved.database, saved.cause)
     assert not any(word in reason for word in ("x-a", "good", "bad", "cust"))
+
+
+def test_rounds_in_the_wrong_order_are_not_verified(saved):
+    """The two tests of one kind must be apart in time."""
+    save_tests(saved, saved.cause, repair_1=P, repair_2=P, break_1=T, break_2=T)
+    label, reason = work_out(saved.database, saved.cause)
+    assert label == "Unconfirmed" and "order" in reason

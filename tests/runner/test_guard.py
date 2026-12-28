@@ -591,6 +591,7 @@ def record_change(started, test, state) -> int:
         reserve_requests=1,
         reserve_seconds=5,
         updated_at=1.0,
+        updated_clock=1.0,
     )
 
 
