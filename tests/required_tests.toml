@@ -43,7 +43,7 @@ tests = [
 
 [[part]]
 name = "Proving one cause"
-done = false
+done = true
 tests = [
     "TE-06", "TE-07", "TE-08", "TE-09", "TE-10", "TE-11", "TE-12", "TE-13", "TE-18", "TE-20",
     "Rule 6", "Rule 12",
