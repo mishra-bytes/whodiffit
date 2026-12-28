@@ -18,7 +18,7 @@ with open_database() as database:
     limits = Limits(database, case, LimitValues())
     limits.hold_for_undo(2, 10)
     limits.reserve_request(5, purpose="test")
-    limits.reserve_request(5, purpose="undo", for_undo=True)
+    limits.reserve_request(5, purpose="undo", limit="reserve")
     limits.reserve_ai_call(300_000, 180)
     print("reserved", flush=True)
     sys.stdin.read()
@@ -53,7 +53,7 @@ def make(database, clock):
 
 
 def send(limits, **options):
-    purpose = "undo" if options.get("for_undo") else "test"
+    purpose = "undo" if options.get("limit") else "test"
     return limits.reserve_request(options.pop("timeout", 1), purpose=purpose, **options)
 
 
@@ -88,9 +88,9 @@ def test_ordinary_requests_cannot_use_what_is_held_for_undoing(database, make):
     with pytest.raises(LimitReached):
         send(limits)
     for _ in range(2):
-        send(limits, for_undo=True)
+        send(limits, limit="reserve")
     with pytest.raises(LimitReached, match="used up"):
-        send(limits, for_undo=True)
+        send(limits, limit="reserve")
     used = [row["limit_used"] for row in database.select("requests")]
     assert used == ["normal"] * 3 + ["reserve"] * 2
 
@@ -104,7 +104,7 @@ def test_ordinary_work_cannot_use_the_time_held_for_undoing(make, clock):
     clock.now += 75
     with pytest.raises(LimitReached):
         send(limits, timeout=1)
-    send(limits, timeout=25, for_undo=True)
+    send(limits, timeout=25, limit="reserve")
 
 
 def test_undoing_also_stops_at_the_total_time(make, clock):
@@ -112,7 +112,7 @@ def test_undoing_also_stops_at_the_total_time(make, clock):
     limits.hold_for_undo(requests=1, seconds=30)
     clock.now += 95
     with pytest.raises(LimitReached):
-        send(limits, timeout=6, for_undo=True)
+        send(limits, timeout=6, limit="reserve")
 
 
 def test_a_reserve_that_does_not_fit_is_refused_and_holds_nothing(make):

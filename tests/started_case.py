@@ -1,33 +1,27 @@
-"""Takes a made-up case through the real approvals, up to the moment a request can be sent."""
+"""Takes a made-up case through the real start, up to the moment a request can be sent."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from made_up_case import CASE, setups, write_case
 
-from whodiffit.case import ROLES, load_case
-from whodiffit.compare import compare_setups
+from whodiffit.case import load_case
 from whodiffit.db import Database
-from whodiffit.limits import Limits, LimitValues
-from whodiffit.runner.guard import (
-    Approvals,
-    Planned,
-    approve_targets,
-    approve_test,
-    open_access,
-    plan_of,
-)
-from whodiffit.runner.http import Sender, Sent, look_up
+from whodiffit.investigation import start_case
+from whodiffit.runner.guard import Planned, approve_test
+from whodiffit.runner.http import Sent
 
 TOKENS = {
     "CUSTOMER_A_TOKEN": "made-up-token-for-1001",
     "CUSTOMER_B_TOKEN": "made-up-token-for-1002",
 }
+REGION = "/settings/region"
 
 
 class StartedCase:
-    """`shown` holds every question exactly as the user would see it."""
+    """Has everything that `start_case` returns, and `shown`: each question as the user sees it."""
 
     def __init__(
         self,
@@ -41,64 +35,49 @@ class StartedCase:
         answers: tuple[bool, ...] = (),  # yes to every question after these
         environment: Any = TOKENS,
         timeout: float = 5,
-        lookup: Callable[[str, int], list[str]] = look_up,
+        **options: Any,
     ):
-        text = change(CASE.replace("http://127.0.0.1:8000", address))
+        text = CASE.replace("http://127.0.0.1:8000", address)
+        text = text.replace("request_timeout_seconds = 5", f"request_timeout_seconds = {timeout}")
         defaults = setups()
-        write_case(folder, text, working or defaults[0], failing or defaults[1])
+        write_case(folder, change(text), working or defaults[0], failing or defaults[1])
         self.shown: list[str] = []
         self._answers = list(answers)
         self.database = database
-        self.case = load_case(folder)
-        self.case_id = database.insert("cases", state="running", started_at=1.0)
-        self.approvals = Approvals(database, self.case_id, self.answer)
-        self.access = open_access(self.case, database, self.approvals, environment)
-        self.differences = compare_setups(self.case)
-        self.plans = {role: self.current_plan(role) for role in ROLES}
-        approve_targets(self.plans, self.access, self.approvals)
-        self.limits = Limits(database, self.case_id, LimitValues())
-        self.sender = Sender(
-            self.approvals,
-            self.current_plan,
-            self.access,
-            database,
-            self.limits,
-            timeout,
-            lookup=lookup,
-        )
+        case = load_case(folder)
+        self.started = start_case(case, database, environment, self.answer, **options)
 
-    def current_plan(self, role):
-        return plan_of(self.case, self.differences, role)
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.__dict__["started"], name)
 
     def answer(self, question: str) -> bool:
         self.shown.append(question)
         return self._answers.pop(0) if self._answers else True
 
-    def send(self, role="working", template="tested", **options) -> Sent:
-        chosen = {name: options.pop(name) for name in ("swapped", "value_of") if name in options}
-        return self.sender.send(Planned(role, template, **chosen), purpose="test", **options)
+    def send(self, role="working", template="tested", swapped=frozenset(), **options) -> Sent:
+        return self.sender.send(Planned(role, template, swapped), purpose="test", **options)
 
-    def approve_test(self, *requests: Planned, most_requests: int = 10) -> int:
-        """A test that changes data in the failing setup. Returns its row."""
-        setup = self.database.insert(
-            "setups",
+    def new_test(self) -> int:
+        return self.database.insert(
+            "tests",
             case_id=self.case_id,
-            role="failing",
-            target=self.access.hider.hide("made-up target"),
-            content_json=self.access.hider.hide("{}"),
+            setup_id=self.setup_ids["failing"],
+            kind="search",
+            state="running",
         )
-        test = self.database.insert(
-            "tests", case_id=self.case_id, setup_id=setup, kind="search", state="running"
-        )
-        approve_test(
-            self.plans["failing"],
-            self.access,
-            self.approvals,
-            test,
-            list(requests),
-            most_requests,
-        )
+
+    def approve_test(self, *templates: str, most_requests: int = 30) -> int:
+        """A test that changes data in the failing setup. Returns its row."""
+        test = self.new_test()
+        requests = [Planned("failing", template) for template in templates]
+        plan = self.plans["failing"]
+        approve_test(plan, self.access, self.approvals, test, requests, most_requests)
         return test
+
+    def approve_region(self, **options) -> int:
+        """The test that most tests here need: change the region, and undo it."""
+        names = [f"check {REGION}", f"apply {REGION}", f"undo {REGION}", "tested"]
+        return self.approve_test(*names, **options)
 
     def rows(self) -> list[dict]:
         return self.database.select("requests", case_id=self.case_id)
@@ -106,3 +85,19 @@ class StartedCase:
     def everything_saved(self) -> str:
         """The whole database as text, to search for a secret."""
         return "\n".join(self.database._connection.iterdump())
+
+
+def with_change(**values: Any) -> Callable[[str], str]:
+    """Edits the change of the region in case.toml, such as `most_checks=3`."""
+
+    def change(text: str) -> str:
+        start = text.index('kind = "server"')
+        end = text.index("[[changes]]", start)
+        part = text[start:end]
+        for name, value in values.items():
+            written = str(value).lower() if isinstance(value, bool) else value
+            part = re.sub(rf"^{name} = .*\n", "", part, flags=re.MULTILINE).rstrip("\n")
+            part += f"\n{name} = {written}\n"
+        return text[:start] + part + "\n" + text[end:]
+
+    return change

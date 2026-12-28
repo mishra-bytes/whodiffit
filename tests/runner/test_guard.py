@@ -7,14 +7,14 @@ import httpx2
 import pytest
 from made_up_case import setups
 from small_server import SmallServer
-from started_case import TOKENS, Planned, StartedCase
+from started_case import REGION, TOKENS, StartedCase
 
 from whodiffit.case import CaseError
 from whodiffit.db import open_database
 from whodiffit.runner import http
+from whodiffit.runner.changes import target_of
 from whodiffit.runner.guard import Declined, Refused, check_network, leaves
 
-REGION = "/settings/region"
 VERSION = "/request/headers/x-api-version"
 
 
@@ -434,10 +434,10 @@ def test_a_swapped_value_can_be_missing_or_in_an_unordered_list(start, server):
 
 
 def test_a_value_that_cannot_be_sent_is_refused_before_the_question(start, database):
-    pair = setups()
-    pair[0]["request"]["headers"]["X-Api-Version"] = "two\nlines"
+    _, failing = setups()
+    failing["request"]["headers"]["x-api-version"] = "two\nlines"
     with pytest.raises(Refused):
-        start(failing=pair[0])
+        start(failing=failing)
     assert [row["kind"] for row in database.select("approvals")] == ["access"]
 
 
@@ -540,30 +540,69 @@ def test_a_plan_that_changed_needs_a_new_approval(start, server):
 @pytest.mark.covers("SE-21")
 def test_a_change_needs_the_approval_of_its_exact_test(start, server):
     started = start()
-    check = Planned("failing", f"check {REGION}")
-    apply = Planned("failing", f"apply {REGION}", value_of="working")
-    undo = Planned("failing", f"undo {REGION}", value_of="failing")
-    with pytest.raises(Refused):
-        started.send("failing", apply.template, value_of="working")
+    check, apply, undo = (f"{step} {REGION}" for step in ("check", "apply", "undo"))
     test = started.approve_test(check, apply, undo, most_requests=2)
     question = started.shown[-1]
     for text in (server.address, "CUSTOMER_B_ID", REGION, '"us"', '"eu"', "undo", "at most 2"):
         assert text in question
+    change = record_change(started, test, "attempted")
+    row = {"test_id": test, "change_id": change}
     with pytest.raises(Refused):
-        started.send("failing", apply.template, value_of="working")  # without its test
-    with pytest.raises(Refused):
-        started.send("failing", apply.template, value_of="failing", test_id=test)
-    with pytest.raises(Refused):
-        started.send("failing", test_id=test)
+        started.send("failing", apply, change_id=change)  # without its test
+    with pytest.raises(Refused, match="not in the approved test"):
+        started.send("failing", **row)
     assert server.connections == 0
-    started.send("failing", check.template, test_id=test)
-    started.send("failing", apply.template, value_of="working", test_id=test)
+    started.send("failing", check, **row)
+    started.send("failing", apply, **row)
     assert server.requests[-1].endswith(b'\r\n\r\n{"value":"eu"}')
     with pytest.raises(Refused, match="as many requests"):
-        started.send("failing", check.template, test_id=test)
+        started.send("failing", check, **row)
     started.limits.hold_for_undo(1, 5)  # undoing is never stopped by that count
-    started.send("failing", undo.template, value_of="failing", test_id=test, for_undo=True)
+    started.database.update("changes", change, state="undoing")
+    started.send("failing", undo, limit="reserve", **row)
+    assert server.requests[-1].endswith(b'\r\n\r\n{"value":"us"}')
     assert server.connections == 3
+
+
+def record_change(started, test, state) -> int:
+    return started.database.insert(
+        "changes",
+        test_id=test,
+        setup_id=started.setup_ids["failing"],
+        difference_id=started.difference_ids[REGION],
+        kind="setting",
+        target=target_of(started.database.key, started.plans["failing"], REGION),
+        made_by="engine",
+        state=state,
+        undo_steps=started.access.hider.hide("{}"),
+        updated_at=1.0,
+    )
+
+
+@pytest.mark.covers("Rule 3")
+def test_nothing_is_changed_before_the_way_to_undo_it_is_saved(start, server):
+    started = start()
+    test = started.approve_region()
+    apply, undo = f"apply {REGION}", f"undo {REGION}"
+    with pytest.raises(Refused, match="before the way to undo it is saved"):
+        started.send("failing", apply, test_id=test)
+    change = record_change(started, test, "applied")
+    for template in (apply, undo):
+        with pytest.raises(Refused, match="before the way to undo it is saved"):
+            started.send("failing", template, test_id=test, change_id=change)
+    assert server.connections == 0
+
+
+@pytest.mark.covers("Rule 12")
+def test_only_undoing_and_its_checks_may_use_the_reserve(start, server):
+    started = start()
+    test = started.approve_region()
+    started.limits.hold_for_undo(5, 50)
+    for template in ("tested", f"apply {REGION}"):
+        for limit in ("reserve", "restore"):
+            with pytest.raises(Refused, match="may use this limit"):
+                started.send("failing", template, test_id=test, limit=limit)
+    assert server.connections == 0
 
 
 def test_a_declined_target_leaves_only_the_answers(start, server, database):
@@ -593,12 +632,28 @@ def test_a_secret_setting_is_hidden_in_every_question(start):
     pair[0]["settings"]["api_key"] = "made-up-key-one"
     pair[1]["settings"]["api_key"] = "made-up-key-two"
 
-    def change(text):
-        return text.replace("settings/region", "settings/api_key")
+    def change(text):  # a secret cannot be put back automatically, so the user does it
+        start, end = text.index("apply = {"), text.index("wait_seconds")
+        steps = 'what_to_do = "Use the key of the other customer."\nhow_to_undo = "Put it back."\n'
+        text = text[:start] + steps + text[end:]
+        return text.replace("settings/region", "settings/api_key").replace('"server"', '"manual"')
 
     started = start(working=pair[0], failing=pair[1], change=change)
     path = "/settings/api_key"
-    started.approve_test(Planned("failing", f"apply {path}", value_of="working"))
-    assert "apply /settings/api_key" in started.shown[-1]
+    started.approve_test("tested", f"check {path}")
+    assert "check /settings/api_key" in started.shown[-1]
     for text in (*started.shown, started.everything_saved()):
         assert "made-up-key" not in text
+
+
+def test_a_secret_is_never_changed_automatically(start, server):
+    pair = setups()
+    pair[0]["settings"]["api_key"] = "made-up-key-one"
+    pair[1]["settings"]["api_key"] = "made-up-key-two"
+    with pytest.raises(CaseError, match="could not be put back after a crash"):
+        start(
+            working=pair[0],
+            failing=pair[1],
+            change=lambda text: text.replace("settings/region", "settings/api_key"),
+        )
+    assert server.connections == 0

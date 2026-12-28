@@ -18,21 +18,24 @@ from pydantic import JsonValue
 
 from whodiffit.case import MEGABYTE, Role
 from whodiffit.db import Database, Value
-from whodiffit.limits import Limits
-from whodiffit.redact import Hider, UnsafeValue
+from whodiffit.limits import Limits, LimitUsed
+from whodiffit.redact import Hider, SecretFound, UnsafeValue
 from whodiffit.runner.checks import HiddenReply
 from whodiffit.runner.guard import (
     Access,
     Approvals,
     FinishedRequest,
+    Item,
     OtherCustomer,
     Planned,
     Refused,
     check_finished,
     check_network,
     fill,
+    item_in_reply,
     named,
     other_customer,
+    refuse_blocked,
     shown_request,
 )
 
@@ -90,35 +93,47 @@ class Sender:
         self._timeout = timeout
         self._lookup = lookup
         self._sent_in_test: Counter[Value] = Counter()
+        self._item_ids: dict[Value, str] = {}  # by change. Only `find item` adds one.
 
     def send(
         self,
         planned: Planned,
         *,
         timeout: float | None = None,
-        for_undo: bool = False,
+        limit: LimitUsed = "normal",
         **row: Value,
     ) -> Sent:
         """Reserve, check and send one attempt. `row` is saved with it in `requests`."""
         role = planned.role
         timeout = self._timeout if timeout is None else timeout
         self._approvals.check("target", role, self._current_plan(role))
-        test = row.get("test_id")
-        if self._approvals.covers(test) or planned.template.startswith(("apply ", "undo ")):
+        plans = {each: self._approvals.approved("target", each) for each in self._credentials}
+        test, change = row.get("test_id"), row.get("change_id")
+        if limit == "normal":
+            refuse_blocked(self._database, plans.values(), test, change)
+        elif not planned.template.startswith(MAY_USE_THE_RESERVE):
+            raise Refused("Only undoing a change and checking it may use this limit.")
+        if changes_data(plans[role], planned):
+            is_undoing = planned.template.startswith(("undo ", "remove item"))
+            state = "undoing" if is_undoing else "attempted"
+            if change is None or not self._database.select("changes", id=change, state=state):
+                raise Refused("Nothing is changed before the way to undo it is saved.")
+        is_covered = self._approvals.covers(test) and limit != "restore"
+        if is_covered or changes_data(plans[role], planned):
             approved = self._approvals.approved("test", test)
             if named(planned) not in approved["requests"]:
                 raise Refused("The request is not in the approved test.")
-            if self._sent_in_test[test] >= approved["most_requests"] and not for_undo:
+            if self._sent_in_test[test] >= approved["most_requests"] and limit == "normal":
                 raise Refused("The test already sent as many requests as were approved.")
-        plans = {each: self._approvals.approved("target", each) for each in self._credentials}
-        expected = fill(plans[role], planned, self._credentials[role])
+        item = self._item(change)
+        expected = fill(plans[role], planned, self._credentials[role], item)
         foreign = other_customer(plans, self._credentials, role)
         check_finished(build(expected), expected, foreign)  # refused requests are not counted
 
         self._sent_in_test[test] += 1
         request_id = self._limits.reserve_request(
             timeout,
-            for_undo=for_undo,
+            limit=limit,
             request_json=shown_request(expected, self._hider),
             sent_at=time.time(),
             **row,
@@ -136,13 +151,43 @@ class Sender:
         except Refused as refused:
             self._database.update("requests", request_id, error=self._hider.hide(str(refused)))
             raise
-        self._database.update(
-            "requests",
-            request_id,
-            response_json=reply.content,
-            error=None if problem is None else self._hider.hide(problem),
-        )
+        try:
+            self._database.update(
+                "requests",
+                request_id,
+                response_json=reply.content,
+                error=None if problem is None else self._hider.hide(problem),
+            )
+        except SecretFound as found:  # the reply is thrown away, and only this fact is saved
+            self._database.update("requests", request_id, error=self._hider.hide(str(found)))
+            raise
+        if planned.template == "find item" and reply.is_success():
+            body = json.loads(reply.content.text)["body"]
+            found_id = item_in_reply(plans[role], body, item.marker, self._hider)
+            self._item_ids.pop(change, None)
+            if found_id:
+                self._item_ids[change] = found_id
         return Sent(request_id, reply)
+
+    def found_item(self, change_id: int) -> bool:
+        """Whether the last search found our item."""
+        return change_id in self._item_ids
+
+    def _item(self, change_id: Value) -> Item | None:
+        """The marker was saved before the first request, and is read from there."""
+        for change in self._database.select("changes", id=change_id, kind="created_item"):
+            return Item(change["marker"].text, self._item_ids.get(change_id))
+        return None
+
+
+# These cannot make a change that has to be undone later.
+MAY_USE_THE_RESERVE = ("undo ", "check ", "find item", "remove item")
+
+
+def changes_data(plan: dict[str, Any], planned: Planned) -> bool:
+    if planned.template == "tested":
+        return plan["item"] is not None
+    return planned.template.startswith(("apply ", "undo ", "remove item"))
 
 
 def build(expected: FinishedRequest) -> httpx2.Request:

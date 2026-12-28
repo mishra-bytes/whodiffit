@@ -7,8 +7,12 @@ was used is always counted from saved rows, so a crash does not give anything ba
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 
 from whodiffit.db import Database, Value
+
+# `reserve` is only for undoing, and `restore` only for the checks of `whodiffit restore`.
+type LimitUsed = Literal["normal", "reserve", "restore"]
 
 
 @dataclass(frozen=True)
@@ -43,6 +47,7 @@ class Limits:
         # Kept back for undoing. Nothing else may use it.
         self._held_requests = 0
         self._held_seconds = 0.0
+        self._restore_requests = 0
 
     def seconds_left(self) -> float:
         """Time for ordinary work, without the part that is held back for undoing."""
@@ -67,15 +72,25 @@ class Limits:
         self._held_requests += requests
         self._held_seconds += seconds
 
-    def release_undo(self) -> None:
-        """Give back what is still held. Only for when every change is confirmed as undone."""
-        self._held_requests = 0
-        self._held_seconds = 0.0
+    def held_for_undo(self) -> tuple[int, float]:
+        return self._held_requests, self._held_seconds
 
-    def reserve_request(self, timeout: float, *, for_undo: bool = False, **row: Value) -> int:
+    def release_undo(self, still_needed: tuple[int, float] = (0, 0.0)) -> None:
+        """Give back what is still held, once what it was for is confirmed as undone."""
+        self._held_requests = min(self._held_requests, still_needed[0])
+        self._held_seconds = min(self._held_seconds, still_needed[1])
+
+    def allow_restore(self, requests: int) -> None:
+        """The small limit of `whodiffit restore`, which the user approves each time."""
+        self._restore_requests = requests
+
+    def reserve_request(self, timeout: float, *, limit: LimitUsed = "normal", **row: Value) -> int:
         """Count one attempt before it is sent. Returns its row in `requests`."""
         with self._database.transaction():
-            if for_undo:
+            if limit == "restore":
+                if self._restore_requests < 1:
+                    raise LimitReached("The approved checks are used up.")
+            elif limit == "reserve":
                 if self._held_requests < 1:
                     raise LimitReached("The requests held back for undoing are used up.")
                 if timeout > self._end - self._clock():
@@ -88,10 +103,12 @@ class Limits:
                 "requests",
                 case_id=self._case_id,
                 sequence=self._database.next_number("requests", "sequence", self._case_id),
-                limit_used="reserve" if for_undo else "normal",
+                limit_used=limit,
                 **row,
             )
-        if for_undo:
+        if limit == "restore":
+            self._restore_requests -= 1
+        if limit == "reserve":
             self._held_requests -= 1
             self._held_seconds = max(0.0, self._held_seconds - timeout)
         return request_id

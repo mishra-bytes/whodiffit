@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -165,8 +166,9 @@ Seconds = Annotated[float, Field(ge=0, le=3600)]
 class Request(Strict):
     """A request template. It may contain the slots in docs/SECURITY.md section 2.1.
 
-    They are written `{customer}`, `{resource:name}` and, in a change, `{value}`. The credential is
-    not written here at all: the target says where it goes.
+    They are written `{customer}`, `{resource:name}` and, in a change, `{value}`. If the tested
+    request creates an item, `{marker}` is a unique name for it and `{id}` is the ID that the API
+    gave it. The credential is not written here at all: the target says where it goes.
     """
 
     method: Literal["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]
@@ -315,16 +317,58 @@ class RequestChange(Strict):
         return path
 
 
-class ChangeWithUndo(Strict):
+def is_only_reading(check: Request) -> Request:
+    if check.method != "GET":
+        raise ValueError("a check must use GET, because it must not change anything")
+    return check
+
+
+class CanBeUndone(Strict):
+    """How to confirm a change, and when an unclear one can have no more effect."""
+
+    wait_seconds: Seconds  # how long a change needs to take effect
+    timeout_seconds: Annotated[float, Field(gt=0, le=300)]
+    most_checks: Annotated[int, Field(ge=1, le=20)]
+    # Both must come from the documentation of the API (docs/ARCHITECTURE.md section 7). Without
+    # them, only the user can settle a change whose outcome is unknown.
+    longest_effect_seconds: Seconds | None = None  # after this, a request can have no more effect
+    finished_when_seen: bool = False  # once its effect is seen, a request can have no more effect
+
+
+class CreatedItem(CanBeUndone):
+    """How to find and remove an item that the tested request creates."""
+
+    find: Request  # finds it by its marker
+    items_at: str  # the list in that reply
+    marker_at: str  # these are places in one item
+    type_at: str
+    type: str
+    id_at: str
+    customer_at: str | None = None  # left out if the API does not show the customer
+    cleanup: Request
+
+    @field_validator("items_at", "marker_at", "type_at", "id_at", "customer_at")
+    @classmethod
+    def place_is_valid(cls, path: str | None) -> str | None:
+        return None if path is None else is_reply_pointer(path)
+
+    @model_validator(mode="after")
+    def requests_name_the_item(self) -> CreatedItem:
+        is_only_reading(self.find)
+        if "{marker}" not in self.find.model_dump_json():
+            raise ValueError("`find` must contain {marker}")
+        if "{id}" not in self.cleanup.path or self.cleanup.method == "GET":
+            raise ValueError("`cleanup` must have {id} in its path, and must not use GET")
+        return self
+
+
+class ChangeWithUndo(CanBeUndone):
     path: str
     setup: Role
     # Reads the value: before the change, after it, and after the undo.
-    check: Request
+    check: Annotated[Request, AfterValidator(is_only_reading)]
     value_at: str
     missing_status: int | None = None  # the status of `check` when the setting does not exist
-    wait_seconds: Seconds
-    timeout_seconds: Annotated[float, Field(gt=0, le=300)]
-    most_checks: Annotated[int, Field(ge=1, le=20)]
 
     @field_validator("path")
     @classmethod
@@ -377,8 +421,9 @@ class Rules(Strict):
     name: Annotated[str, Field(min_length=1, max_length=200)]
     api: Annotated[str, Field(min_length=1, max_length=200)]
     endpoint: Annotated[str, Field(min_length=1, max_length=200)]
-    # The first release refuses a tested request that changes data in any other way.
-    tested_request_changes: Literal["nothing"]
+    # A tested request that changes data in any other way is refused.
+    tested_request_changes: Literal["nothing", "creates an item"]
+    created_item: CreatedItem | None = None
     request_timeout_seconds: Annotated[float, Field(gt=0, le=300)]
     targets: dict[Role, Target]
     pass_check: ReplyCheck = Field(alias="pass")
@@ -395,6 +440,10 @@ class Rules(Strict):
     def parts_fit_together(self) -> Rules:
         if self.targets.keys() != set(ROLES):
             raise ValueError("`targets` needs both `working` and `failing`")
+        if (self.created_item is not None) != (self.tested_request_changes == "creates an item"):
+            raise ValueError(
+                "`created_item` is needed if the tested request creates an item, and only then"
+            )
         for path in [*self.unordered, *self.changes_every_run, *sum(self.groups, [])]:
             is_pointer(path)
         seen = set()

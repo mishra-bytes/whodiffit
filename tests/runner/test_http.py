@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from made_up_case import setups
 from small_server import SmallServer, make_certificate, reply
-from started_case import TOKENS, Planned, StartedCase
+from started_case import REGION, TOKENS, StartedCase
 
 from practice_api.launcher import PracticeApi
 from whodiffit.case import CaseError
@@ -63,24 +63,18 @@ def test_only_http_py_can_open_a_connection():
 
 @pytest.mark.covers("Rule 2", "Rule 8")
 def test_every_received_request_has_a_row_and_its_own_customer(tmp_path, start):
-    region = "/settings/region"
     with PracticeApi(FAULT, tmp_path / "log") as api:
         started = start(api.address)
-        requests = [
-            Planned("failing", f"check {region}"),
-            Planned("failing", f"apply {region}", value_of="working"),
-            Planned("failing", f"undo {region}", value_of="failing"),
-        ]
-        test = started.approve_test(*requests)
+        test = started.approve_region()
         for _ in range(3):
             assert started.send("working").reply.status == 200
             assert started.send("failing").reply.status == 403
-        for each in requests:
-            sent = started.send("failing", each.template, value_of=each.value_of, test_id=test)
-            assert sent.reply.status == 200
+        started.changes.hold("failing", [REGION])
+        assert started.changes.make(test, "failing", REGION)
+        assert started.changes.undo_all()
         received = api.requests()
     rows = started.rows()
-    assert len(received) == len(rows) == 9
+    assert len(received) == len(rows) == 11
     for request, row in zip(received, rows, strict=True):
         assert row["sent_at"] <= request["at"]
         expected = started.access.hider.hide_path(request["path"]).text

@@ -23,6 +23,8 @@ SCHEMA_NUMBER = 1
 FIXED_WORDS = {
     "mode", "state", "role", "change_type_in_working", "change_type_in_failing", "group_kind",
     "suggested_by", "label", "kind", "result", "made_by", "purpose", "limit_used", "decision",
+    "stop_reason", "invalid_reason",
+    "target",  # only keyed fingerprints, see docs/SECURITY.md section 5.2
 }  # fmt: skip
 
 type Value = int | float | str | Hidden | None
@@ -39,9 +41,12 @@ class RecordLost(CannotStart):
 class Database:
     """An open database. `hider` is set once the credentials of the case are known."""
 
-    def __init__(self, connection: sqlite3.Connection, hider: Hider | None = None):
+    def __init__(
+        self, connection: sqlite3.Connection, hider: Hider | None = None, key: bytes = b""
+    ):
         self._connection = connection
         self.hider = hider
+        self.key = key  # makes the fingerprints of targets
         connection.row_factory = sqlite3.Row
         for setting in ("foreign_keys = ON", "journal_mode = WAL", "synchronous = FULL"):
             connection.execute(f"PRAGMA {setting}")
@@ -174,13 +179,35 @@ def open_database(confirm_new_start: Callable[[str], bool] = no_confirmation) ->
                     "confirm this."
                 )
             start_a_new_record(own)
-        database = Database(connect(own.database))
+        database = Database(connect(own.database), key=own.key.read_bytes())
         try:
+            mark_crashed_cases(database)
             yield database
         finally:
             database.close()
     finally:
         os.close(lock)  # also releases the lock, as a crash does
+
+
+def mark_crashed_cases(database: Database) -> None:
+    """Whoever opens the database holds the lock, so a case that still runs has crashed."""
+    with database.transaction():
+        for case in database.select("cases", state="running"):
+            database.update(
+                "cases", case["id"], state="stopped", stop_reason="The program crashed."
+            )
+            for test in database.select("tests", case_id=case["id"], state="running"):
+                database.update(
+                    "tests",
+                    test["id"],
+                    state="unfinished",
+                    valid=0,
+                    invalid_reason="The program crashed.",
+                )
+        # Nobody knows whether the last request took effect, also if a reply was saved.
+        for state in ("attempted", "undoing"):
+            for change in database.select("changes", state=state):
+                database.update("changes", change["id"], state="unknown")
 
 
 def take_lock(own: LocalFiles) -> int:

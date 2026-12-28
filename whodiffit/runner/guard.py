@@ -6,12 +6,13 @@ judges an unknown field. Whatever is not in the template is refused.
 
 import base64
 import hashlib
+import hmac
 import ipaddress
 import json
 import re
 import ssl
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 from urllib.parse import quote, unquote, urlsplit
@@ -37,9 +38,10 @@ from whodiffit.compare import (
     item_name,
     names_in,
     pointer,
+    same,
 )
 from whodiffit.db import Database
-from whodiffit.redact import Hidden, Hider, Known, ways_to_write
+from whodiffit.redact import Hidden, Hider, Known, has_hidden_value, ways_to_write
 
 SHORT = 6  # the length from which a value can be searched for inside other text
 
@@ -56,11 +58,10 @@ class Planned:
     """Names one request of the approved plan. It holds no address and no value of its own."""
 
     role: Role
-    template: str = "tested"  # or `check`, `apply` or `undo`, followed by the path of the change
+    # Or `find item`, `remove item`, or `check`, `apply` or `undo` and the path of the change.
+    template: str = "tested"
     # Differences in the tested request that take the value of the other setup.
     swapped: frozenset[str] = frozenset()
-    # Whose value goes in `{value}`: the one of the working or of the failing setup.
-    value_of: Role | None = None
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,11 @@ def plan_of(case: Case, differences: list[Difference], role: Role) -> dict[str, 
     templates = {"tested": case.setups[role].request.model_dump(exclude_unset=True)}
     values = {}
     swaps = {}
+    manual = {}
+    item = case.rules.created_item
+    if item is not None:
+        templates["find item"] = item.find.model_dump(exclude_unset=True)
+        templates["remove item"] = item.cleanup.model_dump(exclude_unset=True)
     by_path = {difference.path: difference for difference in differences}
     for change in case.rules.changes:
         difference = by_path.get(change.path)
@@ -96,17 +102,22 @@ def plan_of(case: Case, differences: list[Difference], role: Role) -> dict[str, 
             if isinstance(change, ServerChange):
                 templates[f"apply {change.path}"] = change.apply.model_dump(exclude_unset=True)
                 templates[f"undo {change.path}"] = change.undo.model_dump(exclude_unset=True)
+            else:
+                manual[change.path] = {"do": change.what_to_do, "undo": change.how_to_undo}
     return {
         "setup": role,
         "address": target.address,
         "network": target.network,
         "customer": target.customer,
+        "ignores_capitals": bool(target.ignores_capitals),
         "resources": target.resources,
         "sign_in": target.credential.model_dump(),  # `credential` would be hidden as a secret
         "certificate": target.certificate,
         "templates": templates,
         "values": values,
         "swaps": swaps,
+        "manual": manual,
+        "item": None if item is None else item.model_dump(exclude={"find", "cleanup"}),
         "unordered": case.rules.unordered,
     }
 
@@ -126,7 +137,9 @@ def from_plan(saved: dict[str, Any]) -> Found:
 # --- Filling a template
 
 
-SLOT = re.compile(r"\{(customer|value|resource:[^{}]+)\}")
+SLOT = re.compile(r"\{(customer|value|marker|id|resource:[^{}]+)\}")
+MARKER = re.compile(r"whodiffit-[a-z]{12}")
+ITEM_ID = re.compile(r"[A-Za-z0-9_-]+")
 # A path as it is sent. A percent sign must start an encoded character.
 PLAIN_PATH = re.compile(r"(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})+")
 HEADER_NAME = re.compile(r"[a-z0-9!#$%&'*+.^_`|~-]+")
@@ -138,7 +151,20 @@ NOT_IN_A_TEMPLATE = {
 }  # fmt: skip
 
 
-def fill(plan: dict[str, Any], planned: Planned, credential: str) -> FinishedRequest:
+@dataclass(frozen=True)
+class Item:
+    """The item that the tested request creates. `id` is known only after it was found."""
+
+    marker: str
+    id: str | None = None
+
+
+EXAMPLE = Item("whodiffit-abcdefghijkl", "ID-FROM-THE-API")  # shown when the user is asked
+
+
+def fill(
+    plan: dict[str, Any], planned: Planned, credential: str, item: Item | None = None
+) -> FinishedRequest:
     """The exact request that an approved plan allows for these choices."""
     if planned.role != plan["setup"]:
         raise Refused("The request belongs to the other setup.")
@@ -152,11 +178,10 @@ def fill(plan: dict[str, Any], planned: Planned, credential: str) -> FinishedReq
     request = Request.model_validate(template)
 
     value: Found = MISSING
-    if planned.value_of is not None:
-        path = planned.template.partition(" ")[2]
-        if path not in plan["values"]:
-            raise Refused("The request changes something that is not in the approved plan.")
-        value = from_plan(plan["values"][path][planned.value_of])
+    kind, _, path = planned.template.partition(" ")
+    if kind in ("apply", "undo"):  # there is no other choice: the value of the other setup, or ours
+        setup = other_role(plan["setup"]) if kind == "apply" else plan["setup"]
+        value = from_plan(plan["values"][path][setup])
 
     def slot(match: re.Match[str]) -> str:
         name = match[1]
@@ -166,6 +191,10 @@ def fill(plan: dict[str, Any], planned: Planned, credential: str) -> FinishedReq
             return plan["resources"][name[9:]]
         if name == "value" and isinstance(value, str):
             return value
+        if name == "marker" and item and MARKER.fullmatch(item.marker):
+            return item.marker
+        if name == "id" and item and item.id and ITEM_ID.fullmatch(item.id):
+            return item.id
         raise Refused(f"The slot {{{name.partition(':')[0]}}} in a request has no approved value.")
 
     def in_text(text: str) -> str:
@@ -274,6 +303,115 @@ def with_other_values(
         else:
             raise Refused("A change does not fit the tested request.")
     return document["request"]
+
+
+class ItemNotCertain(Refused):
+    """The reply to a search does not show for certain which item is ours."""
+
+
+def item_in_reply(plan: dict[str, Any], body: Any, marker: str, hider: Hider) -> str | bool:
+    """The ID of our item in the reply to `find item`. False if there is none.
+
+    The search must return our item and nothing else. Anything that is not certain is refused, so
+    that the item of someone else is never removed (docs/SECURITY.md section 2.1).
+    """
+    places = plan["item"]
+
+    def hidden(value: str, path: str) -> Any:
+        return json.loads(hider.hide_json(value, names_in(path)).text)
+
+    items = find(body, places["items_at"])
+    if items == []:
+        return False
+    if not isinstance(items, list) or len(items) != 1:
+        raise ItemNotCertain("The search for the created item did not give exactly one item.")
+    wanted = {"marker": marker, "type": places["type"]}
+    if places["customer_at"] is not None:
+        wanted["customer"] = plan["customer"]
+    for name, value in wanted.items():
+        path = places[f"{name}_at"]
+        if value is None or not same(find(items[0], path), hidden(value, path)):
+            raise ItemNotCertain(f"The item that was found does not have our {name}.")
+    found = find(items[0], places["id_at"])
+    if isinstance(found, int) and not isinstance(found, bool):
+        found = str(found)
+    if not isinstance(found, str) or not ITEM_ID.fullmatch(found):
+        raise ItemNotCertain("The ID of the created item cannot be used.")
+    return found
+
+
+# --- Recognising a target again (docs/SECURITY.md section 5.2)
+
+
+def fingerprint(key: bytes, plan: dict[str, Any]) -> dict[str, Any]:
+    """Three keyed hashes. They are the same in every case, and do not show the customer."""
+
+    def keyed(*parts: str) -> str:
+        return hmac.new(key, json.dumps(parts).encode(), "sha256").hexdigest()
+
+    host = plain(urlsplit(plan["address"]).hostname or "").lower()
+    if not host:
+        raise Refused("The target cannot be recognised again, so it is not used.")
+    if ":" in host:
+        host = ipaddress.ip_address(host).compressed
+    customer = plan["customer"] and plain(plan["customer"])
+    return {
+        "host": keyed(host),
+        "as_written": customer and keyed(host, "as written", customer),
+        "small": customer and keyed(host, "small", customer.lower()),
+        "ignores_capitals": plan["ignores_capitals"],
+    }
+
+
+def plain(text: str) -> str:
+    """The text without any encoding for a web address, also if it was encoded twice."""
+    while (decoded := unquote(text)) != text:
+        text = decoded
+    return text
+
+
+def is_same_target(first: dict[str, Any], second: dict[str, Any]) -> bool:
+    if first["host"] != second["host"]:
+        return False
+    if first["as_written"] is None or second["as_written"] is None:
+        return True  # the credential alone does not say which customer it is
+    if first["as_written"] == second["as_written"]:
+        return True
+    ignores = first["ignores_capitals"] or second["ignores_capitals"]
+    return first["small"] == second["small"] and ignores
+
+
+class Blocked(Refused):
+    """An unfinished change is still in place, or might be."""
+
+
+def unfinished_changes(database: Database, plans: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every change of any case that blocks one of these targets."""
+    ours = [fingerprint(database.key, plan) for plan in plans]
+    return [
+        change
+        for change in database.select("changes")
+        if change["state"] != "restored"
+        and any(is_same_target(json.loads(change["target"]), each) for each in ours)
+    ]
+
+
+def refuse_blocked(
+    database: Database,
+    plans: Iterable[dict[str, Any]],
+    test_id: Any = None,
+    change_id: Any = None,
+) -> None:
+    """Only the running test may go on while something is changed, and only as it planned."""
+    for change in unfinished_changes(database, plans):
+        is_ours = test_id is not None and change["test_id"] == test_id
+        is_being_made = change["id"] == change_id and change["state"] == "attempted"
+        if not (is_ours and (change["state"] == "applied" or is_being_made)):
+            (test,) = database.select("tests", id=change["test_id"])
+            raise Blocked(
+                "This target is blocked, because an earlier change was not confirmed as undone. "
+                f"Run `whodiffit restore {test['case_id']}` to see what to put back."
+            )
 
 
 # --- Checking the finished request
@@ -435,7 +573,7 @@ def check_network(addresses: list[str], network: str | list[str]) -> None:
 
 
 type Ask = Callable[[str], bool]  # shows a text, and returns True only if the user typed `yes`
-type ApprovalKind = Literal["access", "target", "test"]
+type ApprovalKind = Literal["access", "target", "test", "restore"]
 
 
 class Declined(Exception):
@@ -476,6 +614,8 @@ class Approvals:
         )
         if not yes:
             raise Declined("You did not approve this, so nothing was sent.")
+        if kind == "restore":
+            kind = "target"  # the same check before each request, with a plan that only reads
         for subject, each in exact.items():
             self._approved[kind, subject] = json.dumps(each)  # the order counts too
         return row
@@ -588,6 +728,7 @@ def approve_targets(
     hider = access.hider
     for role, plan in plans.items():
         check_plan(plan, access.credentials[role])
+        refuse_secret_values(plan, hider)
     for role, plan in plans.items():
         shown = json.loads(hider.hide_json(plan).text)
         lines = [
@@ -595,7 +736,8 @@ def approve_targets(
             *where(shown),
             f"  resources: {json.dumps(shown['resources'])}",
         ]
-        for planned in all_requests(plan):
+        for template in plan["templates"]:
+            planned = Planned(role, template)
             lines += described(plan, planned, access)
         for path, values in plan["swaps"].items():
             lines += [
@@ -603,8 +745,27 @@ def approve_targets(
                 f"  The tested request may also use, at {json.dumps(hider.hide(path).text)}:",
                 f"    {value_text(path, values[other_role(role)], hider)}",
             ]
+        for path, steps in plan["manual"].items():
+            lines += manual_steps(path, steps, hider)
+        if plan["item"]:
+            lines += ["", EXAMPLE_NOTE]
         lines += ["", "Is this a test target, and may whodiffit send these requests to it?"]
         approvals.request("target", {role: plan}, "\n".join(lines), hider.hide_json(plan))
+
+
+EXAMPLE_NOTE = (
+    f"  Instead of {EXAMPLE.marker}, each request gets its own 12 random letters. Instead of "
+    f"{EXAMPLE.id}, it gets the ID of the item that was found with them."
+)
+
+
+def manual_steps(path: str, steps: dict[str, str], hider: Hider) -> list[str]:
+    return [
+        "",
+        f"  You will be asked to change {json.dumps(hider.hide(path).text)} yourself:",
+        f"    to make it: {json.dumps(hider.hide(steps['do']).text)}",
+        f"    to undo it: {json.dumps(hider.hide(steps['undo']).text)}",
+    ]
 
 
 def approve_test(
@@ -620,7 +781,7 @@ def approve_test(
     shown = json.loads(hider.hide_json(plan).text)
     role: Role = plan["setup"]
     lines = [f"A test in the {role} setup that changes data.", *where(shown)]
-    paths = [each.template.partition(" ")[2] for each in requests]
+    paths = [each.template.partition(" ")[2] for each in requests if " /" in each.template]
     paths += [path for each in requests for path in sorted(each.swapped)]
     for path in filter(None, dict.fromkeys(paths)):
         values = (plan["values"] | plan["swaps"])[path]
@@ -630,13 +791,41 @@ def approve_test(
             f"    from:    {value_text(path, values[role], hider)}",
             f"    to:      {value_text(path, values[other_role(role)], hider)}",
         ]
+        if path in plan["manual"]:
+            lines += manual_steps(path, plan["manual"][path], hider)
     lines += ["", "These are its requests. A request named `undo` puts the old value back."]
     for planned in requests:
         lines += described(plan, planned, access)
+    if any(each.template == "remove item" for each in requests):
+        lines += ["", EXAMPLE_NOTE]
     lines += ["", f"It sends at most {most_requests} requests. May whodiffit run this test?"]
     exact = {"requests": [named(each) for each in requests], "most_requests": most_requests}
     text = "\n".join(lines)
     approvals.request("test", {test_id: exact}, text, hider.hide_json(exact), test_id)
+
+
+def approve_restore(
+    plans: dict[Role, dict[str, Any]],
+    access: Access,
+    approvals: Approvals,
+    requests: list[Planned],
+) -> dict[Role, dict[str, Any]]:
+    """Asked each time `whodiffit restore` checks. The returned plans can only read."""
+    lines = ["To check what is still changed, these requests are sent once. They change nothing."]
+    only_reading = {}
+    for role, plan in plans.items():
+        names = {each.template for each in requests if each.role == role}
+        templates = {name: plan["templates"][name] for name in plan["templates"] if name in names}
+        only_reading[role] = plan | {"templates": templates, "swaps": {}}
+        if templates:
+            shown = json.loads(access.hider.hide_json(plan).text)
+            lines += ["", f"The {role} setup", *where(shown)]
+    for planned in requests:
+        lines += described(only_reading[planned.role], planned, access)
+    lines += ["", "May whodiffit send them?"]
+    scope = access.hider.hide_json({"requests": [named(each) for each in requests]})
+    approvals.request("restore", dict(only_reading), "\n".join(lines), scope)
+    return only_reading
 
 
 def named(planned: Planned) -> dict[str, Any]:
@@ -645,7 +834,6 @@ def named(planned: Planned) -> dict[str, Any]:
         "setup": planned.role,
         "template": planned.template,
         "swapped": sorted(planned.swapped),
-        "value_of": planned.value_of,
     }
 
 
@@ -666,10 +854,8 @@ def value_text(path: str, value: dict[str, Any], hider: Hider) -> str:
 
 def described(plan: dict[str, Any], planned: Planned, access: Access) -> list[str]:
     """One request as it will really be sent, with its secrets hidden."""
-    finished = fill(plan, planned, access.credentials[plan["setup"]])
-    note = f" (value of the {planned.value_of} setup)" if planned.value_of else ""
-    if planned.swapped:
-        note = " (changed)"
+    finished = fill(plan, planned, access.credentials[plan["setup"]], EXAMPLE)
+    note = " (changed)" if planned.swapped else ""
     request = json.loads(shown_request(finished, access.hider).text)
     return [
         "",
@@ -678,33 +864,35 @@ def described(plan: dict[str, Any], planned: Planned, access: Access) -> list[st
     ]
 
 
-def all_requests(plan: dict[str, Any]) -> list[Planned]:
-    """Every template, once for each value that may go in it."""
-    found = []
-    for name in plan["templates"]:
-        kind, _, path = name.partition(" ")
-        values = [
-            role
-            for role in ROLES
-            if kind in ("apply", "undo") and from_plan(plan["values"][path][role]) is not MISSING
-        ]
-        # A change to "missing" uses its own request, which needs no value.
-        found += [Planned(plan["setup"], name, value_of=role) for role in values or [None]]
-    return found
+def refuse_secret_values(plan: dict[str, Any], hider: Hider) -> None:
+    """After a crash, only saved data is left, and a secret is never saved."""
+    for path, values in plan["values"].items():
+        shown = hider.hide_json(values[plan["setup"]].get("value"), names_in(path)).text
+        if f"undo {path}" in plan["templates"] and has_hidden_value(shown):
+            raise CaseError(
+                "A change on the server would replace a value that is hidden as a secret, so it "
+                "could not be put back after a crash. Make it a manual change in case.toml."
+            )
 
 
 def check_plan(plan: dict[str, Any], credential: str) -> None:
     """Try every request of a plan before the user is asked, without sending anything."""
     swaps = [frozenset({path}) for path in plan["swaps"]] + [frozenset(plan["swaps"])]
-    changed = [Planned(plan["setup"], swapped=each) for each in swaps]
-    for planned in all_requests(plan) + changed:
-        finished = fill(plan, planned, credential)
+    all_requests = [Planned(plan["setup"], template) for template in plan["templates"]]
+    all_requests += [Planned(plan["setup"], swapped=each) for each in swaps]
+    for planned in all_requests:
+        finished = fill(plan, planned, credential, EXAMPLE)
         path = finished.path_and_query.decode("latin-1").partition("?")[0]
         check_no_tricks(b"", path, list(finished.headers))
 
 
 def shown_request(finished: FinishedRequest, hider: Hider) -> Hidden:
     """A request as it is shown and saved: complete, with its secrets hidden."""
+    return hider.hide_json(request_parts(finished, hider))
+
+
+def request_parts(finished: FinishedRequest, hider: Hider) -> dict[str, Any]:
+    """Not hidden yet, except for the path, which needs its own rule for short IDs."""
     path, _, query = finished.path_and_query.decode("ascii").partition("?")
     values: dict[str, list[str]] = {}
     for part in query.split("&") if query else []:
@@ -719,4 +907,4 @@ def shown_request(finished: FinishedRequest, hider: Hider) -> Hidden:
     }
     if finished.body:
         parts["body"] = json.loads(finished.body)
-    return hider.hide_json(parts)
+    return parts

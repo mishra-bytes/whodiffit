@@ -23,6 +23,9 @@ class HiddenReply:
     # Part of the reply was left out, for example because it was too large.
     is_incomplete: bool = False
 
+    def is_success(self) -> bool:
+        return self.status is not None and 200 <= self.status < 300
+
 
 @dataclass(frozen=True)
 class HiddenCheck:
