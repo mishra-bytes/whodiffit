@@ -1,0 +1,130 @@
+"""The terminal: questions, control characters and crashes."""
+
+import os
+import pty
+import select
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from made_up_case import write_case
+
+from whodiffit.cli import Screen, printable
+from whodiffit.redact import Hider, Known, SecretFound
+
+ROOT = Path(__file__).parents[1]
+ASK = "from whodiffit.cli import Screen\nprint('answer:', Screen().ask('May I?'))"
+
+
+def ask_at_a_terminal(typed: bytes) -> str:
+    """A real terminal, with a person who types this."""
+    person, terminal = pty.openpty()
+    process = subprocess.Popen(
+        [sys.executable, "-c", ASK], cwd=ROOT, stdin=terminal, stdout=terminal, stderr=terminal
+    )
+    os.close(terminal)
+    seen = b""
+    typed_yet = False
+    while select.select([person], [], [], 20)[0]:
+        try:
+            part = os.read(person, 4096)
+        except OSError:  # Linux says so when the program has ended
+            break
+        if not part:
+            break
+        seen += part
+        if b"means no." in seen and not typed_yet:
+            os.write(person, typed)
+            typed_yet = True
+    os.close(person)
+    process.wait(20)
+    return seen.decode()
+
+
+@pytest.mark.covers("SE-24")
+@pytest.mark.parametrize(
+    ("typed", "answer"),
+    [(b"yes\n", True), (b"\n", False), (b"\x04", False), (b"y\n", False), (b"YES\n", False)],
+)
+def test_only_yes_counts_as_yes(typed, answer):
+    seen = ask_at_a_terminal(typed)
+    assert "May I?" in seen
+    assert f"answer: {answer}" in seen
+
+
+@pytest.mark.covers("SE-24")
+def test_without_a_terminal_the_answer_is_no():
+    done = subprocess.run(
+        [sys.executable, "-c", ASK], cwd=ROOT, input="yes\n", capture_output=True, text=True
+    )
+    assert "answer: False" in done.stdout
+    assert "no person at the terminal" in done.stdout
+
+
+@pytest.mark.covers("SE-50")
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("\x1b[2J\x1b[1;1Hyes", "\\u{1b}[2J\\u{1b}[1;1Hyes"),
+        ("\x1b]0;title\x07", "\\u{1b}]0;title\\u{7}"),
+        ("a\rb\bc\x7f\x9b", "a\\u{d}b\\u{8}c\\u{7f}\\u{9b}"),
+        ("left\u202eright", "left\\u{202e}right"),
+        (
+            "no\u200bwidth\u2028\u00a0\u3164\ufe0f",
+            "no\\u{200b}width\\u{2028}\\u{a0}\\u{3164}\\u{fe0f}",
+        ),
+        ("\U000e0041", "\\u{e0041}"),
+        ("two\nlines, \u00f6 \u65e5\u672c", "two\nlines, \u00f6 \u65e5\u672c"),
+    ],
+)
+def test_control_characters_are_shown_as_codes(capsys, text, shown):
+    assert printable(text) == shown
+    Screen().show(text)
+    assert capsys.readouterr().out == shown + "\n"
+
+
+def test_the_screen_checks_for_secrets_once_more(capsys):
+    screen = Screen()
+    screen.hider = Hider([Known("made-up-token")])
+    with pytest.raises(SecretFound):
+        screen.show("the token is made-up-token")
+    assert capsys.readouterr().out == ""
+
+
+CRASH = """
+import sys
+from whodiffit import cli
+{patch}
+@cli.app.command()
+def crash():
+    token = "made-up-token-for-1001"
+    raise {error}(f"the token is {{token}}")
+sys.argv = ["whodiffit", "crash"]
+cli.main()
+"""
+
+
+@pytest.mark.covers("SE-39")
+@pytest.mark.parametrize("error", ["ValueError", "KeyError", "RecursionError", "UnicodeError"])
+def test_a_crash_shows_only_where_it_happened(error):
+    done = subprocess.run(
+        [sys.executable, "-c", CRASH.format(patch="", error=error)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        env=os.environ | {"TYPER_STANDARD_TRACEBACK": "1"},
+    )
+    assert done.returncode == 1
+    assert error in done.stderr and "<string>, line" in done.stderr
+    assert "made-up-token" not in done.stdout + done.stderr
+
+
+def test_the_program_starts():
+    command = Path(sys.executable).with_name("whodiffit")
+    done = subprocess.run([command, "--help"], capture_output=True, text=True)
+    assert done.returncode == 0 and "Usage" in done.stdout
+
+
+def test_the_made_up_case_is_complete(tmp_path):
+    assert write_case(tmp_path / "case").is_dir()
