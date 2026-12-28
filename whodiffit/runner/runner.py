@@ -130,6 +130,7 @@ class Runner:
         self._change_sets: dict[frozenset[str], int] = {}  # by the paths of their differences
         self._searched: dict[tuple[Kind, frozenset[str]], Result | None] = {}
         self.ended: str | None = None  # why no test can run any more
+        self.limit_reached = False  # whether that is because of a limit
 
     # --- What the search and the agent call
 
@@ -139,7 +140,7 @@ class Runner:
             if len(unit.differences) > 1:
                 self._change_set([unit])  # so that the report knows every confirmed group
         if {role: self._start(role) for role in ROLES} != UNCHANGED:
-            self._stop("The two setups did not give their expected results at the start.")
+            self.stop("The two setups did not give their expected results at the start.")
 
     def add_cause(
         self,
@@ -204,6 +205,19 @@ class Runner:
         self._database.update("cases", self._case_id, state="finished", finished_at=self._now())
         self.ended = reason
 
+    def stop(self, reason: str, limit_reached: bool = False) -> None:
+        """End the case. The labels that are complete stay as they are."""
+        self.ended, self.limit_reached = reason, limit_reached
+        if reason in [DRIFT.format(role=role) for role in ROLES]:
+            found = self._database.select("tests", case_id=self._case_id, kind="search", valid=1)
+            for test in found:
+                self._database.update("tests", test["id"], valid=0, invalid_reason=THROWN_OUT)
+        self._label_the_rest()
+        self._database.update(
+            "cases", self._case_id, state="stopped", stop_reason=reason, finished_at=self._now()
+        )
+        raise CaseStopped(reason)
+
     def give_up(self, problem: BaseException) -> None:
         """The case ends because of an error, or because the user stopped the program.
 
@@ -213,7 +227,7 @@ class Runner:
         (case,) = self._database.select("cases", id=self._case_id)
         if case["state"] == "running":
             with suppress(CaseStopped):
-                self._stop(self.ended)
+                self.stop(self.ended)
 
     def prove(self, cause_id: int) -> Label:
         """Test a cause in both directions, twice if round 1 works. A label is never repeated."""
@@ -240,7 +254,10 @@ class Runner:
             return None
         self._refuse_if_ended()
         if self._limits.requests_left() < self._proof_cost(units[:2]):
-            self._stop("There are not enough requests left to prove what the search could find.")
+            self.stop(
+                "There are not enough requests left to prove what the search could find.",
+                limit_reached=True,
+            )
         role = SETUP_OF[kind]
         paths = in_order(units, self._plans[role]["manual"])
         test_id = self._new_test("search", role, change_set_id=self._change_set(units))
@@ -320,7 +337,7 @@ class Runner:
         drift = None if after == UNCHANGED[role] else DRIFT.format(role=role)
         self._finish(test_id, result, drift)
         if drift:
-            self._stop(drift)
+            self.stop(drift)
         return result
 
     def _start(self, role: Role) -> Result:
@@ -333,7 +350,7 @@ class Runner:
         result = self._run(test_id, steps)
         if result is None:
             (test,) = self._database.select("tests", id=test_id)
-            self._stop(f"The {role} setup could not be checked. {test['invalid_reason']}")
+            self.stop(f"The {role} setup could not be checked. {test['invalid_reason']}")
         self._finish(test_id, result)
         return result
 
@@ -351,10 +368,11 @@ class Runner:
             )
             if not isinstance(problem, Exception):  # such as Ctrl-C
                 raise
+            is_limit = isinstance(problem, LimitReached)
             if not is_undone:
-                self._stop(BLOCKED.format(case_id=self._case_id))
+                self.stop(BLOCKED.format(case_id=self._case_id), is_limit)
             if isinstance(problem, Blocked | CaseStopped | LimitReached | SecretFound):
-                self._stop(reason_of(problem))
+                self.stop(reason_of(problem), is_limit)
             if isinstance(problem, Declined | NotAsExpected | NotValid | Refused):
                 return None
             raise
@@ -571,19 +589,6 @@ class Runner:
             invalid_reason=invalid_reason,
             finished_at=self._now(),
         )
-
-    def _stop(self, reason: str) -> None:
-        """End the case. The labels that are complete stay as they are."""
-        self.ended = reason
-        if reason in [DRIFT.format(role=role) for role in ROLES]:
-            found = self._database.select("tests", case_id=self._case_id, kind="search", valid=1)
-            for test in found:
-                self._database.update("tests", test["id"], valid=0, invalid_reason=THROWN_OUT)
-        self._label_the_rest()
-        self._database.update(
-            "cases", self._case_id, state="stopped", stop_reason=reason, finished_at=self._now()
-        )
-        raise CaseStopped(reason)
 
     def _label_the_rest(self) -> None:
         """When a case ends, no cause stays without a label."""

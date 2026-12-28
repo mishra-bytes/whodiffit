@@ -621,7 +621,7 @@ def check_network(addresses: list[str], network: str | list[str]) -> None:
 type Ask = Callable[[str], bool]  # shows a text, and returns True only if the user typed `yes`
 # Shows a text, and returns what the user typed without showing it. Empty if the seconds are over.
 type AskSecret = Callable[[str, float | None], str]
-type ApprovalKind = Literal["access", "target", "test", "restore"]
+type ApprovalKind = Literal["access", "target", "ai_data", "test", "restore"]
 
 
 class Declined(Exception):
@@ -648,7 +648,8 @@ class Approvals:
     ) -> int:
         """Ask once about these exact things, and save the decision. Returns its row."""
         yes = self._ask(text)
-        if not yes and kind != "test":  # the case does not start, so nothing about it is kept
+        # If one of these is refused, the case does not start, so nothing about it is kept.
+        if not yes and kind not in ("test", "ai_data"):
             scope = None
             self.forget()
         row = self._database.insert(

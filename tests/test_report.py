@@ -221,6 +221,10 @@ def test_a_start_that_did_not_finish_is_not_called_a_wrong_result(table, stopped
         _, text = reported(api)
     except KeyboardInterrupt:
         _, text = saved_report(api.started.database)
+    (case,) = api.started.database.select("cases")
+    reason = "The user stopped the program." if stopped_by == "the user" else "request limit"
+    assert case["state"] == "stopped" and reason in case["stop_reason"]
+    assert reason in text
     assert "**Result: inconclusive.** The starting check did not finish" in text
     assert "did not both give" not in text and "Correct the" not in text
     assert "Remove what stopped the case, and start a new one." in text

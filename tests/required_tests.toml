@@ -80,7 +80,7 @@ tests = [
 
 [[part]]
 name = "The agent's loop"
-done = false
+done = true
 tests = [
     "IN-06", "IN-09", "IN-10", "IN-11", "IN-12", "IN-16", "IN-17", "IN-18", "IN-19", "IN-20",
     "IN-21", "IN-23", "IN-24", "SE-23", "SE-25", "SE-26", "SE-52", "Rule 1", "Rule 7", "Rule 9",

@@ -26,6 +26,7 @@ from whodiffit.redact import (
     UnsafeValue,
     check_saved,
     has_a_part_left_out,
+    hidden_by_kind,
     values_in_secret_fields,
 )
 
@@ -780,3 +781,46 @@ def test_a_text_of_many_signs_is_read_in_a_short_time(piece):
     begin = time.monotonic()
     hider.hide_lines("token: { " + piece * (2_000_000 // len(piece)))
     assert time.monotonic() - begin < 10
+
+
+# --- What the AI writes (docs/SECURITY.md section 4.3)
+
+
+@pytest.mark.parametrize(
+    ("written", "hidden"),
+    [
+        ("[CUSTOMER_A_TOKEN] is old", "[CUSTOMER_A_TOKEN] is old"),
+        ("Bearer [HIDDEN_7]", "Bearer [HIDDEN_7]"),
+        ("password=[HIDDEN_7] and token: [HIDDEN_8]", "password=[HIDDEN_7] and token: [HIDDEN_8]"),
+        ("[literal:HIDDEN_7]", "[literal:HIDDEN_7]"),
+        ("made-up-token-1 [CUSTOMER_A_TOKEN]", "[CUSTOMER_A_TOKEN] [CUSTOMER_A_TOKEN]"),
+        ("Cookie: [HIDDEN_7]; id=abc", "Cookie: [HIDDEN_1]"),  # a name is only a part of it
+        ("Use Bearer [HIDDEN_7].", "Use Bearer [HIDDEN_7]."),  # the end of a sentence
+        ("Bearer [HIDDEN_7]/x", "Bearer [HIDDEN_1]"),
+        ("password=[HIDDEN_7]x9 token=abcdef", "password=[HIDDEN_7]x9 token=[HIDDEN_1]"),
+    ],
+)
+def test_a_name_that_the_ai_repeats_stays_a_name(written, hidden):
+    hider = Hider([Known("made-up-token-1", "CUSTOMER_A_TOKEN", is_credential=True)])
+    assert hider.hide_ai(written).text == hidden
+    assert json.loads(hider.hide_ai_json({"why": [written]}).text) == {"why": [hidden]}
+
+
+def test_json_from_the_ai_is_hidden_by_value_and_by_field_name():
+    hider = Hider([Known("made-up-token-1", "CUSTOMER_A_TOKEN", is_credential=True)])
+    given = {
+        "token": "[CUSTOMER_A_TOKEN]", "password": "Bearer [HIDDEN_3]", "api_key": "abc",
+        "made-up-token-1": 1, "deep": [{"secret": {"a": 1}}, "x made-up-token-1"],
+    }  # fmt: skip
+    assert json.loads(hider.hide_ai_json(given).text) == {
+        "token": "[CUSTOMER_A_TOKEN]", "password": "Bearer [HIDDEN_3]", "api_key": "[HIDDEN_1]",
+        "[CUSTOMER_A_TOKEN]": 1, "deep": [{"secret": "[HIDDEN_2]"}, "x [CUSTOMER_A_TOKEN]"],
+    }  # fmt: skip
+
+
+def test_hidden_values_are_counted_by_kind():
+    texts = ["[CUSTOMER_A_ID] [CUSTOMER_A_ID:form-2] [HIDDEN_1]", "[HIDDEN_2:left-out] [HIDDEN_1]"]
+    more = ["[CUSTOMER_B_TOKEN] [literal:CUSTOMER_B_ID]"]
+    assert hidden_by_kind([*texts, *more]) == {
+        "customer IDs": 1, "credentials": 1, "other values": 2,
+    }  # fmt: skip

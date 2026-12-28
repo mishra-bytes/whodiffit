@@ -39,7 +39,9 @@ class Quote:
     is_part: bool  # of a line that is too long for one quote
 
 
-def save_sources(database: Database, case_id: int, files: Iterable[tuple[str, str]]) -> None:
+def save_sources(
+    database: Database, case_id: int, files: Iterable[tuple[str | Hidden, str | Hidden]]
+) -> None:
     """Save a searchable copy of the files that the user allowed."""
     hider = database.hider
     with database.transaction():

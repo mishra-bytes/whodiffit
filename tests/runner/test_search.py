@@ -432,6 +432,18 @@ def test_a_declined_manual_set_is_listed_and_not_asked_again(start):
     assert left.pairs == paths("am")  # `a` did nothing alone, so `m` was not tried with it
 
 
+def test_a_no_to_a_test_in_one_direction_does_not_answer_for_the_other(start):
+    with SettingsApi("am") as api:
+        person = Person(api, refuses="m")
+        started, _ = settings_search(start, api, "am", "m", person)
+        (unit,) = (u for u in started.runner.units if "/settings/m" in paths_of([u]))
+        assert started.runner.search_test("repair", [unit]) is None
+        person.refuses = ""
+        assert started.runner.search_test("repair", [unit]) is None  # not asked again
+        assert started.runner.search_test("break", [unit]) == "target failure"
+        assert person.approved == ["m", "m"]
+
+
 def test_at_most_six_sets_with_manual_units_are_tried(start):
     names = "mnopqrs"
     with SettingsApi(names) as api:

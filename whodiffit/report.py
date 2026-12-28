@@ -15,7 +15,7 @@ from typing import Any
 
 from whodiffit.compare import Difference, Unit, make_units, names_in
 from whodiffit.db import Database
-from whodiffit.redact import Hidden, Hider, check_saved
+from whodiffit.redact import Hidden, Hider, check_saved, without_secrets
 from whodiffit.runner.changes import leftovers
 from whodiffit.runner.proof import (
     HOPED,
@@ -202,6 +202,17 @@ def content_of(database: Database, case_id: int) -> dict[str, Any]:
             "smaller_sets": (
                 smaller_sets(database, case_id, row) if row["label"] == "Verified" else None
             ),
+            "reason_by_ai": checked_text(row["reason"]),
+            "fix_by_ai": checked_text(row["suggested_fix"]),
+            "quotes": [
+                {
+                    "file": checked_text(quote["source_file"]),
+                    "first_line": quote["start_line"],
+                    "last_line": quote["end_line"],
+                    "text": checked_text(quote["quote"]),
+                }
+                for quote in database.select("evidence", cause_id=row["id"])
+            ],
         }
         for row in database.select("causes", case_id=case_id)
     ]
@@ -245,6 +256,7 @@ def content_of(database: Database, case_id: int) -> dict[str, Any]:
         "failure": checked(Hidden(json.dumps(rules["failure"]))),
         "requests": {"used": database.used(case_id)[0], "limit": rules["limits"]["requests"]},
         "minutes": rules["limits"]["minutes"],
+        "ai": ai_of(database, case_id, rules["limits"]),
         "changes_left": [change["id"] for change in leftovers(database, case_id)],
         "differences": [
             {
@@ -282,6 +294,33 @@ def checked(saved: Hidden | None, path: Hidden | None = None) -> Hidden | None:
     if saved is None:
         return None
     return Hidden(check_saved(saved, () if path is None else names_in(path.text)))
+
+
+def checked_text(saved: Hidden | None) -> Hidden | None:
+    """The same for free text, which stays as it is written, also if it is JSON."""
+    return None if saved is None else Hidden(without_secrets(saved.text))
+
+
+def ai_of(database: Database, case_id: int, limits: dict[str, Any]) -> dict[str, Any] | None:
+    """What the AI used, and its closing note. None if it did not start."""
+    if not database.select("steps", case_id=case_id, kind="start"):
+        return None
+    _, calls, cost = database.used(case_id)
+    replies = [  # one without content was sent just before a crash
+        json.loads(row["content_json"].text)
+        for row in database.select("steps", case_id=case_id, kind="reply")
+        if row["content_json"] is not None
+    ]
+    note = next((each for each in replies if each.get("is_closing_note") and each["text"]), None)
+    return {
+        "steps": calls,
+        "most_steps": limits["agent_steps"],
+        "dollars": cost / 1_000_000,
+        "most_dollars": limits["ai_dollars"],
+        "problems": [each["problem"] for each in replies if "problem" in each],
+        "note": None if note is None else checked_text(Hidden(note["text"])),
+        "words_left_out": 0 if note is None else note["words_left_out"],
+    }
 
 
 def add_reply(replies: dict, role: str, test_id: int, request: dict[str, Any]) -> None:
@@ -328,11 +367,13 @@ def markdown_of(content: dict[str, Any]) -> str:
         ),
         "## What was tested",
         *what_was_tested(content),
+        *quotes_of(content),
         "## Requests and replies",
         "The first request and reply of each kind. Secrets are hidden.",
         *replies_of(content),
         "## What this result does not cover",
         bullets(not_covered(content)),
+        *written_by_the_ai(content),
     ]
     return "\n\n".join(parts) + "\n"
 
@@ -425,10 +466,18 @@ def result_of(content: dict[str, Any]) -> list[str]:
     parts.append(
         f"Started {started} (UTC). {content['requests']['used']} of at most "
         f"{content['requests']['limit']} requests were used. The time limit was "
-        f"{content['minutes']:g} minutes. "
-        + ("No AI was used." if case["mode"] == "no-ai" else "An AI agent suggested causes.")
+        f"{content['minutes']:g} minutes. " + ai_used(content["ai"])
     )
     return parts
+
+
+def ai_used(ai: dict[str, Any] | None) -> str:
+    if ai is None:
+        return "No AI was used."
+    return (
+        f"An AI agent suggested causes. It used {ai['steps']} of at most {ai['most_steps']} steps, "
+        f"and ${ai['dollars']:.2f} of at most ${ai['most_dollars']:.2f}."
+    )
 
 
 def differences_words(numbers: list[int]) -> str:
@@ -614,6 +663,56 @@ def what_was_tested(content: dict[str, Any]) -> list[str]:
         "target failure. A search test only points to what to prove, and proves nothing itself.",
         table(names, rows) if rows else "No test ran.",
     ]
+    return parts
+
+
+def quotes_of(content: dict[str, Any]) -> list[str]:
+    """Only quotes that code has compared with the saved copy of the file."""
+    if content["ai"] is None:
+        return []
+    parts = ["## Evidence from your files"]
+    for cause in content["causes"]:
+        for quote in cause["quotes"]:
+            first, last = quote["first_line"], quote["last_line"]
+            lines = f"line {first}" if first == last else f"lines {first} to {last}"
+            parts += [
+                f"For cause {cause['id']}, {lines} of this file:",
+                block(quote["file"]),
+                block(quote["text"]),
+            ]
+    if len(parts) == 1:
+        return [*parts, "The AI pointed to nothing in your files."]
+    note = (
+        "The text is really there. This does not show that it supports the cause, because the AI "
+        "chose it."
+    )
+    return [parts[0], note, *parts[1:]]
+
+
+def written_by_the_ai(content: dict[str, Any]) -> list[str]:
+    ai = content["ai"]
+    if ai is None:
+        return []
+    parts = [
+        "## Written by the AI, not checked",
+        "These are the words of the AI. They can be wrong and they prove nothing. What is proven "
+        'stands only under "What was tested".',
+    ]
+    for cause in content["causes"]:
+        for name, words in (
+            ("reason_by_ai", "Why the AI suspected it"),
+            ("fix_by_ai", "The fix that the AI suggested"),
+        ):
+            if cause[name] is not None:
+                parts += [f"Cause {cause['id']}. {words}:", block(cause[name])]
+    if ai["note"] is None:
+        parts.append("The AI wrote no closing note.")
+    else:
+        parts += ["Its closing note:", block(ai["note"])]
+    if ai["words_left_out"]:
+        parts.append(f"The note was too long. Its last {ai['words_left_out']} words are left out.")
+    if ai["problems"]:
+        parts += ["Problems with its replies:", bullets(ai["problems"])]
     return parts
 
 

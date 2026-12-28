@@ -11,7 +11,7 @@ import json
 import re
 import unicodedata
 from bisect import bisect_left, bisect_right
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Literal
@@ -275,25 +275,37 @@ class Hider:
             return raw
         return self._hide_stretches(raw, [])
 
-    def hide_lines(self, raw: str) -> Hidden:
+    def hide_ai(self, raw: str) -> Hidden:
+        """Hide every secret in what the AI wrote. It has only seen names, so a name stays one."""
+        return self._hide_stretches(raw, [], names_stay=True)
+
+    def hide_lines(self, raw: str | Hidden) -> Hidden:
         """Hide every secret in a file, and keep the number of each line.
 
         After the name of a secret with several lines, such as a private key, come as many empty
         lines as it had more. They always follow this name, so this can be undone exactly too.
         """
+        if isinstance(raw, Hidden):
+            return raw
         return self._hide_stretches(raw, [], keep_lines=True)
 
-    def _hide_stretches(self, raw: str, more: list[Place], keep_lines: bool = False) -> Hidden:
+    def _hide_stretches(
+        self, raw: str, more: list[Place], keep_lines: bool = False, names_stay: bool = False
+    ) -> Hidden:
         # First all secrets, then the text between them. The other order could break up a secret
         # that has brackets in it, so that it is missed (SECURITY.md section 4.3).
         parts, position = [], 0
+        names = places_of_names(raw) if names_stay else frozenset()
+        mark = str if names_stay else mark_names
         for start, end, is_part in self._stretches(raw, more):
+            if is_only_a_name(raw, start, end, names):
+                continue  # such as in `Bearer [HIDDEN_1]`, which has the shape of a secret
             kind = "part" if is_part else "text"
-            parts += [mark_names(raw[position:start]), self._name(kind, raw[start:end])]
+            parts += [mark(raw[position:start]), self._name(kind, raw[start:end])]
             if keep_lines:
                 parts.append("\n" * raw.count("\n", start, end))
             position = end
-        return Hidden("".join([*parts, mark_names(raw[position:])]))
+        return Hidden("".join([*parts, mark(raw[position:])]))
 
     def hide_path(self, raw: str) -> Hidden:
         """Hide the path of an address, also IDs that are too short to hide everywhere.
@@ -437,7 +449,11 @@ class Hider:
         """
         return Hidden(json.dumps(self._hide_value(raw, field_of(path))))
 
-    def _hide_value(self, value: JsonValue, field_name: str) -> JsonValue:
+    def hide_ai_json(self, raw: JsonValue | dict[str, JsonValue | Hidden]) -> Hidden:
+        """The same for JSON from the AI. A name stays a name."""
+        return Hidden(json.dumps(self._hide_value(raw, "", names_stay=True)))
+
+    def _hide_value(self, value: JsonValue, field_name: str, names_stay: bool = False) -> JsonValue:
         if isinstance(value, Hidden):
             return value.text
         if value is None or value == "" or isinstance(value, bool):
@@ -447,16 +463,21 @@ class Hider:
         if SECRET_FIELD_NAME.search(field_name):
             if isinstance(value, str):
                 scheme, rest = SCHEME_AND_REST.fullmatch(value).groups()
+                if names_stay and LOOKS_LIKE_A_NAME.fullmatch(rest):
+                    return value
                 return scheme + self._name("text", rest) if rest else self._name("text", value)
             return self._name("json", json.dumps(value))
         if isinstance(value, dict):
-            return {self.hide(key).text: self._hide_value(v, key) for key, v in value.items()}
+            hide = self.hide_ai if names_stay else self.hide
+            return {hide(k).text: self._hide_value(v, k, names_stay) for k, v in value.items()}
         if isinstance(value, list):
-            return [self._hide_value(item, field_name) for item in value]
+            return [self._hide_value(item, field_name, names_stay) for item in value]
         spelling = value if isinstance(value, str) else json.dumps(value)
         kind = "text" if isinstance(value, str) else "json"
         if (field_name, spelling) in self._short:
             return self._name(kind, spelling)
+        if isinstance(value, str) and names_stay:
+            return self.hide_ai(value).text
         if isinstance(value, str):
             is_path = field_name == "path" and value.startswith("/")
             return (self.hide_path(value) if is_path else self.hide(value)).text
@@ -753,18 +774,42 @@ def without_secrets(text: str) -> str:
 
 def _part_without_secrets(text: str) -> str:
     # What was hidden before still has the shape of a secret, such as `Bearer [HIDDEN_1]`.
-    names = {
+    names = places_of_names(text)
+    parts, position = [], 0
+    for start, end, _ in Hider([])._stretches(text, []):
+        if end > position and not is_only_a_name(text, start, end, names):
+            parts += [text[position : max(start, position)], LEFT_OUT]
+            position = end
+    return "".join([*parts, text[position:]])
+
+
+def places_of_names(text: str) -> set[int]:
+    """Every character of a name that stands for a hidden value."""
+    return {
         place
         for match in LOOKS_LIKE_A_NAME.finditer(text)
         if not match[1].startswith("literal:")
         for place in range(*match.span())
     }
-    parts, position = [], 0
-    for start, end, _ in Hider([])._stretches(text, []):
-        if end > position and not names.issuperset(range(start, end)):
-            parts += [text[position : max(start, position)], LEFT_OUT]
-            position = end
-    return "".join([*parts, text[position:]])
+
+
+def is_only_a_name(text: str, start: int, end: int, names: Collection[int]) -> bool:
+    """Also with the punctuation of a sentence after it, which has the shape of a secret too."""
+    others = [text[place] for place in range(start, end) if place not in names]
+    return len(others) < end - start and all(each in ".,;:!?)" for each in others)
+
+
+def hidden_by_kind(texts: Iterable[str]) -> dict[str, int]:
+    """How many different values are hidden in these texts. Each way of writing one counts once."""
+    names = {
+        match[1].partition(":")[0]
+        for text in texts
+        for match in LOOKS_LIKE_A_NAME.finditer(text)
+        if not match[1].startswith("literal:")
+    }
+    kinds = {"customer IDs": "_ID", "credentials": "_TOKEN"}
+    counts = {kind: sum(name.endswith(end) for name in names) for kind, end in kinds.items()}
+    return counts | {"other values": len(names) - sum(counts.values())}
 
 
 def has_hidden_value(hidden: str) -> bool:

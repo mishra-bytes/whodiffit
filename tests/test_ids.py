@@ -92,7 +92,7 @@ def test_no_test_names_an_id_that_does_not_exist():
 def test_a_finished_part_stays_finished():
     """So that nobody can switch a check off by calling its part open again."""
     done = [part["name"] for part in REQUIRED if part["done"]]
-    assert done[:10] == [
+    assert done[:11] == [
         "Hiding secrets",
         "Database, lock and limits",
         "Loading and comparing setups",
@@ -103,6 +103,7 @@ def test_a_finished_part_stays_finished():
         "Report and command line",
         "Reading logs and documents",
         "The agent's five tools",
+        "The agent's loop",
     ]
 
 

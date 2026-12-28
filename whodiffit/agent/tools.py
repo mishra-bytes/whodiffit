@@ -8,11 +8,11 @@ tools ask the engine for tests. They never set a label and never send a request 
 import json
 import re
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from itertools import chain
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from mcp import types
 from mcp.server.lowlevel import Server
@@ -20,7 +20,6 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from whodiffit.compare import Unit, differences_between, find
 from whodiffit.db import Database
-from whodiffit.investigation import Started
 from whodiffit.reader import Quote, around, save_evidence, search, text_at
 from whodiffit.redact import Hidden
 from whodiffit.report import not_explored
@@ -30,11 +29,15 @@ from whodiffit.runner.proof import tests_of
 from whodiffit.runner.runner import DECLINED, CaseStopped
 from whodiffit.runner.search import Search, in_priority
 
+if TYPE_CHECKING:  # that file starts the agent, so it imports this one
+    from whodiffit.investigation import Started
+
 MOST_CHARACTERS = 8_000  # in one result
 SHORT = 300  # characters of a long text in a list, and of the reason for a label
 PART = 1_000  # characters of each part, if one value needs several pages. In JSON, 1,500.
 MOST_REPLIES = 3
 MOST_UNITS_NAMED = 100
+MOST_FILES_NAMED = 100
 
 
 # --- What the agent may send
@@ -126,11 +129,19 @@ class Answer:
 class Tools:
     """The tools of one case. One call at a time."""
 
-    def __init__(self, started: Started, database: Database, past_cases: bool = False):
+    def __init__(
+        self,
+        started: Started,
+        database: Database,
+        past_cases: bool = False,
+        files: Sequence[Hidden] = (),  # the names of those that the user allowed
+    ):
         self._started = started
         self._runner = started.runner
         self._database = database
         self._case_id = started.case_id
+        self._hider = started.access.hider
+        self._files = [name.text for name in files]
         self._names = [name for name in TOOLS if past_cases or name != "find_past_cases"]
         self._rows = database.select("differences", case_id=self._case_id)
         # The same order as in the report.
@@ -157,6 +168,11 @@ class Tools:
         """Why the investigation has ended. The engine decides, so both always agree."""
         return self._runner.ended
 
+    @property
+    def limit_reached(self) -> bool:
+        """Whether the investigation has ended because of a limit."""
+        return self._runner.limit_reached
+
     def offered(self) -> list[types.Tool]:
         """Nothing once the investigation has ended."""
         return [
@@ -170,6 +186,48 @@ class Tools:
         if self.ended is None:
             self._runner.finish(reason)
 
+    def stop(self, reason: str) -> None:
+        """The same, but the investigation could not go on. The report says why."""
+        if self.ended is None:
+            with suppress(CaseStopped):
+                self._runner.stop(reason)
+
+    def say(self, content: dict[str, Any]) -> str:
+        """Our own words to the agent, with the limits that are left."""
+        return written(self._with_limits(content))
+
+    def first_message(self) -> str:
+        """What the agent knows at the start. It must ask for the differences themselves."""
+        (case,) = self._database.select("cases", id=self._case_id)
+        setups = self._started.case.setups
+        reply = json.loads(hide_reply(setups["failing"].response, self._hider).content.text)
+        body = json_text(reply["body"])
+        roles = {row: role for role, row in self._started.setup_ids.items()}
+        starts = self._database.select("tests", case_id=self._case_id, kind="start")
+        types_of_rows = [
+            {row["change_type_in_working"], row["change_type_in_failing"]} for row in self._rows
+        ]
+        return self.say(
+            {
+                "api": case["api"].text,
+                "endpoint": case["endpoint"].text,
+                "method": {role: setup.request.method for role, setup in setups.items()},
+                "failure": {
+                    "status": reply["status"],
+                    "counts_as_this_failure": json.loads(case["rules_json"].text)["failure"],
+                    "reply_from_the_api": body[:PART],
+                    "is_shortened": len(body) > PART,
+                },
+                "starting_results": {roles[row["setup_id"]]: self._test(row) for row in starts},
+                "differences": len(self._rows),
+                "differences_that_can_be_tested": sum(
+                    types != {"not testable"} for types in types_of_rows
+                ),
+                "files": self._files[:MOST_FILES_NAMED],
+                "files_in_all": len(self._files),
+            }
+        )
+
     def call(self, name: str, arguments: dict[str, Any] | None) -> Answer:
         try:
             if self.ended is not None:
@@ -179,7 +237,7 @@ class Tools:
             inputs = checked_inputs(name, arguments or {})
             content = getattr(self, f"_{name}")(inputs)
         except WrongInput as problem:
-            return Answer(written(self._with_limits({"error": str(problem)})), is_error=True)
+            return Answer(self.say({"error": str(problem)}), is_error=True)
         except BaseException as problem:
             self._runner.give_up(problem)
             raise
@@ -245,7 +303,7 @@ class Tools:
     def _symptoms(self) -> list[dict[str, Any]]:
         """Where the two saved responses differ, after their secrets are hidden."""
         replies = [
-            json.loads(hide_reply(setup.response, self._started.access.hider).content.text)
+            json.loads(hide_reply(setup.response, self._hider).content.text)
             for setup in map(self._started.case.setups.get, ("working", "failing"))
         ]
         return [
@@ -320,7 +378,7 @@ class Tools:
             if text_at(self._database, self._case_id, quote) != quote.text.text:
                 raise WrongInput("A quote does not match the saved copy, so nothing was saved.")
         known = self._runner.causes()
-        hide = self._started.access.hider.hide
+        hide = self._hider.hide_ai
         cause_id = self._runner.add_cause(
             units, "agent", hide(inputs.why), hide(inputs.suggested_fix)
         )

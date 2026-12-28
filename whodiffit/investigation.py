@@ -2,11 +2,13 @@
 
 import json
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from whodiffit.case import ROLES, Case, Role
+from whodiffit.agent.loop import Loop, Model
+from whodiffit.agent.tools import Tools
+from whodiffit.case import ROLES, Case, Role, read_evidence
 from whodiffit.compare import (
     MISSING,
     Difference,
@@ -17,7 +19,8 @@ from whodiffit.compare import (
 )
 from whodiffit.db import Database
 from whodiffit.limits import Limits, elapsed
-from whodiffit.redact import SHORTEST_CREDENTIAL, Hidden, Hider
+from whodiffit.reader import save_sources
+from whodiffit.redact import SHORTEST_CREDENTIAL, Hidden, Hider, hidden_by_kind
 from whodiffit.report import difference_lines, save_report
 from whodiffit.runner.changes import AskText, Changes, nobody
 from whodiffit.runner.checks import check_last_responses
@@ -314,16 +317,30 @@ def save_case(
     return setup_ids, difference_ids
 
 
-def investigate(started: Started, database: Database, show: Show) -> None:
-    """Everything from the first request to the saved report, without AI."""
+def investigate(
+    started: Started,
+    database: Database,
+    show: Show,
+    ask: Ask | None = None,
+    model: Model | None = None,
+) -> None:
+    """Everything from the first request to the saved report. Without `model`, it uses no AI."""
     case_id, runner = started.case_id, started.runner
     show(f"This is case {case_id}. First, both setups must give their expected results.")
     try:
         runner.check_start()
-        show("They do. Now whodiffit searches for the cause. This can take a while.")
-        found = Search(runner, database, in_priority(started.case, runner.units)).run()
-        if found.stopped is None:
-            runner.finish()
+        show("They do.")
+        tools = None
+        if model is not None and ask is not None:
+            tools = tools_with_consent(started, database, show, ask, model)
+        if tools is not None:
+            show("Now the AI agent looks for the cause. This can take a while.")
+            Loop(tools, model, started.limits, database, case_id).run()
+        else:
+            show("Now whodiffit searches for the cause. This can take a while.")
+            found = Search(runner, database, in_priority(started.case, runner.units)).run()
+            if found.stopped is None:
+                runner.finish()
     except CaseStopped:
         pass  # the runner saved why
     except BaseException as problem:  # such as Ctrl-C. Everything was undone, or it is blocked.
@@ -331,3 +348,87 @@ def investigate(started: Started, database: Database, show: Show) -> None:
         save_report(database, case_id)
         raise
     save_report(database, case_id)
+
+
+# --- What the AI provider may see (docs/SECURITY.md section 6)
+
+
+def tools_with_consent(
+    started: Started, database: Database, show: Show, ask: Ask, model: Model
+) -> Tools | None:
+    """The tools of the agent, with only the data that the user allows.
+
+    None if the agent cannot work without what was refused, and the user wants the search without
+    AI instead.
+    """
+    case, hider, case_id = started.case, started.access.hider, started.case_id
+    sources = [
+        (hider.hide(name), hider.hide_lines(text), len(text.encode()))
+        for name, text in read_evidence(case.folder)
+    ]
+    texts = texts_to_send(database, case_id) | {name.text: text.text for name, text, _ in sources}
+    counts = hidden_by_kind(texts.values())
+    show(
+        f"\nThe AI agent uses the model {model.name} of {model.provider}. Nothing was sent to it "
+        f"yet.\nWhat this provider does with data: {model.data_terms}\n\nSecrets are replaced by "
+        "names, such as [CUSTOMER_A_ID], before anything is sent. Hidden in your files: "
+        + ", ".join(f"{count} {kind}" for kind, count in counts.items())
+        + ". No tool can find every secret.\nReplies that the API gives in later tests cannot be "
+        "shown now, because they do not exist yet. Their secrets are hidden in the same way."
+    )
+    if ask("Do you want to read the exact text that could be sent from your files?"):
+        for name, text in texts.items():
+            show(f"\n--- {on_one_line(name)}\n{text}")
+
+    def allows(data: str, files: Sequence[tuple[Hidden, int]] = ()) -> bool:
+        listed = "".join(f"\n  {on_one_line(name.text)} ({size:,} bytes)" for name, size in files)
+        scope = {"provider": model.provider, "model": model.name, "data": data}
+        try:
+            started.approvals.request(
+                "ai_data",
+                {},
+                f"\nMay this be sent to {model.provider}: {data}?{listed}",
+                scope=hider.hide_json(scope | {"files": [name for name, _ in files]}),
+            )
+        except Declined:
+            return False
+        return True
+
+    setup_files = [
+        (Hidden(f"{role}.json"), (case.folder / f"{role}.json").stat().st_size) for role in ROLES
+    ]
+    if not (
+        allows("both setups, their differences, and what counts as the failure", setup_files)
+        and allows("the test results and the new replies of the API in this case")
+    ):
+        if not ask("The AI agent cannot work without this. Search without AI instead?"):
+            started.runner.stop("The AI agent did not get the data that it needs.")
+        database.update("cases", case_id, mode="no-ai")
+        return None
+    allowed = []
+    for folder, data in (("logs", "these log files"), ("docs", "these documents")):
+        found = [each for each in sources if each[0].text.startswith(f"{folder}/")]
+        if found and allows(data, [(name, size) for name, _, size in found]):
+            allowed += found
+    save_sources(database, case_id, [(name, text) for name, text, _ in allowed])
+    return Tools(started, database, files=[name for name, _, _ in allowed])
+
+
+def on_one_line(name: str) -> str:
+    """A file name can contain a line break, and could then look like a line of the program."""
+    return name.replace("\n", r"\u{a}")
+
+
+def texts_to_send(database: Database, case_id: int) -> dict[str, str]:
+    """What the agent can see of the case itself, as it was saved: with its secrets hidden."""
+    (case,) = database.select("cases", id=case_id)
+    names = {name: case[name].text for name in ("api", "endpoint")}
+    checks = {"failure": json.loads(case["rules_json"].text)["failure"]}
+    setups = {
+        f"{setup['role']}.json": json.loads(setup["content_json"].text)
+        for setup in database.select("setups", case_id=case_id)
+    }
+    return {
+        name: json.dumps(content, indent=2, ensure_ascii=False)
+        for name, content in ({"case.toml": names | checks} | setups).items()
+    }

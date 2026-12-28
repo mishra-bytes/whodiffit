@@ -2,6 +2,7 @@
 
 import ast
 import gzip
+import re
 import time
 from pathlib import Path
 
@@ -41,12 +42,19 @@ NETWORK_LIBRARIES = {
     "aiohttp", "asyncio", "ftplib", "http", "httpcore2", "httpx2", "requests", "smtplib", "socket",
     "subprocess", "urllib.request", "urllib3", "websockets", "xmlrpc",
 }  # fmt: skip
+OPENS_A_CONNECTION = re.compile(
+    r"(create|open)_(unix_)?(connection|server|datagram_endpoint)|sock_connect|connect_(tcp|unix)"
+    r"|start_(unix_)?server|subprocess_(exec|shell)"
+)
 
 
 @pytest.mark.covers("Rule 2")
 def test_only_http_py_can_open_a_connection():
     """Later, `agent/provider.py` may too, but it cannot import this part of the program."""
-    allowed = {("runner/guard.py", "httpx2.Request")}  # the type of a finished request
+    allowed = {
+        ("runner/guard.py", "httpx2.Request"),  # the type of a finished request
+        ("agent/loop.py", "asyncio.Runner"),  # runs the tools inside this program
+    }
     found = set()
     for file in (ROOT / "whodiffit").rglob("*.py"):
         path = file.relative_to(ROOT / "whodiffit").as_posix()
@@ -59,6 +67,9 @@ def test_only_http_py_can_open_a_connection():
             for name in names:
                 if any(name == each or name.startswith(f"{each}.") for each in NETWORK_LIBRARIES):
                     found.add((path, name))
+            called = node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", "")
+            if OPENS_A_CONNECTION.fullmatch(called):  # also with a tool that is allowed
+                found.add((path, called))
     assert {path for path, _ in found - allowed} == {"runner/http.py"}
 
 
