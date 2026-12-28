@@ -113,12 +113,9 @@ class Limits:
             elif limit == "reserve":
                 if self._held_requests < 1:
                     raise LimitReached("The requests held back for undoing are used up.")
-                if timeout > self._end - self._clock():
-                    raise LimitReached("The time held back for undoing is used up.")
-            else:
-                self.check_time(timeout)
-                if self.requests_left() < 1:
-                    raise LimitReached("The request limit of this case is reached.")
+            elif self.requests_left() < 1:
+                raise LimitReached("The request limit of this case is reached.")
+            self._check_time_for(timeout, limit)
             request_id = self._database.insert(
                 "requests",
                 case_id=self._case_id,
@@ -131,7 +128,15 @@ class Limits:
         if limit == "reserve":
             self._held_requests -= 1
             self._held_seconds = max(0.0, self._held_seconds - timeout)
+        # Again, because saving it can take long on a slow disk.
+        self._check_time_for(timeout, limit)
         return request_id
+
+    def _check_time_for(self, timeout: float, limit: LimitUsed) -> None:
+        if limit == "normal":
+            self.check_time(timeout)
+        elif limit == "reserve" and timeout > self._end - self._clock():
+            raise LimitReached("The time held back for undoing is used up.")
 
     def reserve_ai_call(self, highest_cost: int, longest_seconds: float) -> int:
         """Count one AI call at its highest cost. Returns its row in `steps`."""

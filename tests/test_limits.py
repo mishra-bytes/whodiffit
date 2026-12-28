@@ -226,3 +226,22 @@ def test_no_part_of_the_program_measures_time_with_a_clock_that_stops():
         for node in ast.walk(ast.parse(file.read_text())):
             named = getattr(node, "attr", None) or getattr(node, "name", None)
             assert named not in stops, f"{file.name} uses {named}. Use limits.elapsed."
+
+
+@pytest.mark.covers("Rule 12")
+@pytest.mark.parametrize("limit", ["normal", "reserve"])
+def test_a_request_is_not_sent_if_saving_it_took_too_long(database, make, clock, limit):
+    """A slow disk must not let an ordinary request run into the time for undoing."""
+    limits = make(requests=10, seconds=100)
+    limits.hold_for_undo(2, 20)
+    clock.now += 78 if limit == "normal" else 98
+    insert = database.insert
+
+    def slow(*args, **values):
+        clock.now += 2
+        return insert(*args, **values)
+
+    database.insert = slow
+    with pytest.raises(LimitReached):
+        limits.reserve_request(1, limit=limit, purpose="test", sent_at=1.0)
+    assert database.used(1)[0] == 1  # it stays counted
