@@ -2,7 +2,7 @@
 
 **Status:** Frozen. Changes need the owner's approval.
 
-This document defines the AI agent: what it decides, how its loop runs, its five tools, its instructions, and its limits. It covers everything in `src/whodiffit/agent/`. [PRD.md](PRD.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [TEST_ENGINE.md](TEST_ENGINE.md) win if anything here disagrees with them.
+This document defines the AI agent: what it decides, how its loop runs, its five tools, its instructions, and its limits. It covers everything in `whodiffit/agent/`. [PRD.md](PRD.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [TEST_ENGINE.md](TEST_ENGINE.md) win if anything here disagrees with them.
 
 ## 1. The agent's job
 
