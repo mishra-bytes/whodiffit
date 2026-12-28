@@ -1,6 +1,8 @@
 """The three versions, their order and limits, and the result of all runs together."""
 
 import json
+import subprocess
+import sys
 from dataclasses import replace
 from functools import partial
 from typing import Any
@@ -8,12 +10,21 @@ from typing import Any
 import pytest
 from practice_runs import NAMES, Clock, Player, answer, case_named, quick, words_that_give_it_away
 from scripted_model import CENTS_5, SEARCH, ScriptedModel, asks, says
+from terminal import at_a_terminal
 
 from evaluation import one_run, schedule
 from evaluation.approval import ScoringFailed
 from evaluation.one_run import Record, own_database, run_once
 from evaluation.practice_cases import ROOT
-from evaluation.schedule import SPARE_SECONDS, Budget, Plan, files_used, records_in, run_all
+from evaluation.schedule import (
+    SPARE_SECONDS,
+    Budget,
+    Plan,
+    confirm_cost,
+    files_used,
+    records_in,
+    run_all,
+)
 from evaluation.summary import LIMITS_OF_THE_SET, markdown_of, summary_of
 from whodiffit.agent.loop import Highest, ProviderFailed, TemporaryError
 from whodiffit.case import load_case
@@ -276,10 +287,12 @@ def test_the_search_needs_no_money_but_time(tmp_path):
 def test_only_a_run_of_which_the_scoring_program_failed_is_repeated(tmp_path, no_check):
     plan = Plan("development", ("case-001", "case-002"), (3,), 1, PLENTY)
     runs = FakeRuns(cost=100, errors={1: OSError("disk full")})
+    assert "not known" in run_all(plan, ScriptedModel(), tmp_path, run=runs)
+    confirm_cost(tmp_path, "1-case-001-version-3-1", 300)
     assert run_all(plan, ScriptedModel(), tmp_path, run=runs) is None
     assert [name for _, name, _ in runs.done] == ["case-001", "case-001", "case-002"]
     records = records_in(tmp_path)
-    assert sum(each.cost for each in records) == RUN + 200  # what the failed one cost is not known
+    assert sum(each.cost for each in records) == 300 + 200
     summary = summary_of(plan, records, None)
     assert summary["is_complete"]
     assert summary["failed"] == [[1, "case-001", 3, "OSError: disk full"]]
@@ -288,6 +301,9 @@ def test_only_a_run_of_which_the_scoring_program_failed_is_repeated(tmp_path, no
 def test_a_run_that_fails_twice_ends_the_scoring(tmp_path, no_check):
     plan = Plan("development", ("case-001",), (3,), 1, PLENTY)
     runs = FakeRuns(errors={1: OSError("a"), 2: OSError("b")})
+    for attempt in (1, 2):
+        assert "not known" in run_all(plan, ScriptedModel(), tmp_path, run=runs)
+        confirm_cost(tmp_path, f"1-case-001-version-3-{attempt}", 0)
     ended = run_all(plan, ScriptedModel(), tmp_path, run=runs)
     assert "failed 2 times" in ended and len(runs.done) == 2
 
@@ -299,8 +315,117 @@ def test_a_stop_in_the_middle_counts_everything_that_the_run_could_take(tmp_path
     (record,) = records_in(tmp_path)
     assert (record.state, record.cost, record.seconds) == ("started", RUN, HOUR)
     runs = FakeRuns()
+    assert "not known" in run_all(plan, ScriptedModel(), tmp_path, run=runs)
+    confirm_cost(tmp_path, "1-case-001-version-3-1", RUN)
     assert "money" in run_all(plan, ScriptedModel(), tmp_path, run=runs)
     assert runs.done == []
+
+
+def test_a_case_can_be_corrected_until_the_first_run_starts(tmp_path, monkeypatch):
+    plan, answers = Plan("development", ("case-001",), (1,), 1, PLENTY), ["is wrong", None]
+
+    def check(*_):
+        if problem := answers.pop(0):
+            raise ScoringFailed(problem)
+
+    monkeypatch.setattr(schedule, "check_before_scoring", check)
+    with pytest.raises(ScoringFailed, match="is wrong"):
+        run_all(plan, ScriptedModel(), tmp_path, run=FakeRuns())
+    monkeypatch.setattr(schedule, "fingerprint", lambda files: "the corrected case")
+    assert run_all(plan, ScriptedModel(), tmp_path, run=FakeRuns()) is None
+
+
+def test_a_stop_before_a_run_is_saved_does_not_stop_the_next_ones(tmp_path, no_check, monkeypatch):
+    plan, save = Plan("development", ("case-001",), (3,), 1, PLENTY), schedule.save
+
+    def stopped(*_):
+        monkeypatch.setattr(schedule, "save", save)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(schedule, "save", stopped)
+    runs = FakeRuns()
+    with pytest.raises(KeyboardInterrupt):
+        run_all(plan, ScriptedModel(), tmp_path, run=runs)
+    assert run_all(plan, ScriptedModel(), tmp_path, run=runs) is None
+    assert len(runs.done) == len(records_in(tmp_path)) == 1
+
+
+@pytest.mark.parametrize(
+    ("what", "version", "is_known"),
+    [
+        ({"state": "failed"}, 3, False),
+        ({"state": "started"}, 1, False),
+        ({"calls_without_usage": 1}, 3, False),
+        ({}, 3, True),
+        ({"calls_without_usage": 0}, 2, True),
+    ],
+)
+def test_no_run_starts_after_one_whose_cost_is_not_known(
+    tmp_path, no_check, what, version, is_known
+):
+    plan = Plan("development", ("case-001", "case-002"), (version,), 1, PLENTY)
+    runs, done = FakeRuns(cost=100), f"1-case-001-version-{version}-1"
+
+    def run(*given):
+        return replace(runs(*given), **(what if len(runs.done) == 1 else {}))
+
+    ended = run_all(plan, ScriptedModel(), tmp_path, run=run)
+    assert (ended is None) == is_known
+    if is_known:
+        with pytest.raises(ScoringFailed, match="No run with the name"):
+            confirm_cost(tmp_path, done, 100)
+        return
+    assert done in ended and len(runs.done) == 1
+    assert run_all(plan, ScriptedModel(), tmp_path, run=run) == ended and len(runs.done) == 1
+    confirm_cost(tmp_path, done, 70)
+    assert run_all(plan, ScriptedModel(), tmp_path, run=run) is None
+    assert records_in(tmp_path)[0].cost == 70
+
+
+def test_a_failed_run_without_ai_has_a_known_cost(tmp_path):
+    plan = Plan("development", ("case-001",), (2,), 1, PLENTY)
+    runs = FakeRuns(errors={1: OSError("a")})
+    assert run_all(plan, None, tmp_path, run=runs) is None and len(runs.done) == 2
+
+
+def test_a_call_that_cost_too_much_is_found_also_if_its_run_then_fails(
+    tmp_path, no_check, monkeypatch
+):
+    plan = Plan("development", ("case-001",), (1, 3), 1, PLENTY)
+    model = ScriptedModel(says(answer([], []), cost=400_001), context=200_000)
+
+    def breaks(*_):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(one_run, "score_answer", breaks)
+    run = partial(run_once, **quick())
+    assert "not known" in run_all(plan, model, tmp_path, run=run)
+    confirm_cost(tmp_path, "1-case-001-version-1-1", 400_001)
+    assert "rule for this model is wrong" in run_all(plan, model, tmp_path, run=run)
+    assert len(model.requests) == 1
+
+
+def test_a_confirmed_cost_above_the_highest_one_stops_the_scoring(tmp_path, no_check):
+    plan = Plan("development", ("case-001",), (3,), 1, PLENTY)
+    run_all(plan, ScriptedModel(), tmp_path, run=FakeRuns(errors={1: OSError("a")}))
+    confirm_cost(tmp_path, "1-case-001-version-3-1", RUN + 1)
+    ended = run_all(plan, ScriptedModel(), tmp_path, run=FakeRuns())
+    assert "rule for this model is wrong" in ended
+
+
+@pytest.mark.parametrize("dollars", ["0.35", "-1", "much", "nan"])
+def test_only_a_person_at_a_terminal_can_confirm_a_cost(tmp_path, no_check, dollars):
+    plan, name = Plan("development", ("case-001",), (3,), 1, PLENTY), "1-case-001-version-3-1"
+    run_all(plan, ScriptedModel(), tmp_path, run=FakeRuns(errors={1: OSError("a")}))
+    command = [sys.executable, "-m", "evaluation", "confirm-cost", "--", tmp_path, name, dollars]
+    nobody = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    assert nobody.returncode == 1 and not records_in(tmp_path)[0].cost_is_known
+    seen = at_a_terminal(command, [("means no.", "yes\n")])
+    (record,) = records_in(tmp_path)
+    if dollars == "0.35":
+        assert "This is saved." in seen and (record.cost, record.cost_is_known) == (350_000, True)
+    else:
+        assert "must be a number" in seen and record.cost == RUN
 
 
 def test_a_wrong_cost_rule_stops_the_scoring(tmp_path, no_check):
@@ -424,7 +549,7 @@ def test_a_failed_run_is_only_in_the_totals_and_the_report_says_so():
     text = markdown_of(TWO, after, "PC-7", "today")
     assert "cost at most $2.00 and took at most" in text
     assert "at most" not in markdown_of(TWO, before, "PC-7", "today")
-    assert "its highest cost and its full time are in the totals" in text
+    assert "Its full time is in the total above, and its highest cost too" in text
     assert "The reason: disk full" in text
 
 

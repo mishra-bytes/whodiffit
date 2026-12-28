@@ -119,6 +119,13 @@ class Record:
     used_the_search: bool | None = None
     score: dict[str, Any] | None = None
     cost_rule_was_wrong: bool = False
+    cost_is_confirmed: bool = False  # by the owner, see `confirm_cost`
+
+    @property
+    def cost_is_known(self) -> bool:
+        """Version 2 makes no AI calls. For the others, the provider must have counted each call."""
+        is_counted = self.state == "finished" and not self.calls_without_usage
+        return self.version == 2 or is_counted or self.cost_is_confirmed
 
 
 def run_once(
@@ -190,7 +197,7 @@ def run_once(
             labels=labels,
             used_the_search=used_the_search(database) if version == 3 else None,
             score=score.as_json(),
-            cost_rule_was_wrong=any(each.get("problem") == COST_TOO_HIGH for each in replies),
+            cost_rule_was_wrong=a_call_cost_too_much(database),
         )
     record.seconds = clock() - begin
     return record
@@ -223,6 +230,14 @@ def used_the_search(database: Database) -> bool:
     ]
     answers = [answer for each in results for answer in each.get("answers", [])]
     return any("search" in answer["result"] for answer in answers)
+
+
+def a_call_cost_too_much(database: Database) -> bool:
+    return any(
+        json.loads(row["content_json"].text).get("problem") == COST_TOO_HIGH
+        for row in database.select("steps", kind="reply")
+        if row["content_json"] is not None
+    )
 
 
 def as_list(paths: frozenset[str] | None) -> list[str] | None:

@@ -87,6 +87,7 @@ def summary_of(plan: Plan, records: Sequence[Record], ended: str | None) -> dict
         ],
         "cost": sum(each.cost for each in records) / 1_000_000,
         "seconds": sum(each.seconds for each in records),
+        "costs_are_known": all(each.cost_is_known for each in records),
         "calls_without_usage": {
             version: sum(each.calls_without_usage for each in finished if each.version == version)
             for version in plan.versions
@@ -197,7 +198,7 @@ def markdown_of(plan: Plan, summary: dict[str, Any], model_name: str | None, dat
     versions = plan.versions
     names = [f"{version}. {VERSION_NAMES[version]}" for version in versions]
     most_time = "at most " if summary["failed"] else ""
-    most_cost = "at most " if most_time or any(summary["calls_without_usage"].values()) else ""
+    most_cost = "" if summary["costs_are_known"] else "at most "
     parts = [
         f"# Result of the {plan.case_set} cases",
         f"{date}. AI model: {model_name or 'none'}. {len(plan.cases)} cases, {plan.repeats} "
@@ -313,14 +314,15 @@ def about_the_runs(summary: dict[str, Any]) -> list[str]:
     for repeat, case, version, failure in summary["failed"]:
         lines.append(
             f"The scoring program failed at version {version} of {case}, repeat {repeat}, so this "
-            "run is in no average. What it really used is not known, so its highest cost and its "
-            f"full time are in the totals above. The reason: {failure}"
+            "run is in no average. Its full time is in the total above, and its highest cost too, "
+            f"unless its real cost was confirmed by hand. The reason: {failure}"
         )
     for version, count in summary["calls_without_usage"].items():
         if count:
             lines.append(
-                f"{count} AI calls of version {version} came back without a token count. All costs "
-                "here have their highest cost instead, and their tokens are missing."
+                f"{count} AI calls of version {version} came back without a token count, so their "
+                "tokens are missing. All costs here have their highest cost instead, or the real "
+                "cost that was confirmed by hand."
             )
     for version, tokens in summary["tokens"].items():
         counts = ", ".join(f"{count:,} {name}" for name, count in sorted(tokens.items()))
