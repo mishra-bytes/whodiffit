@@ -26,7 +26,7 @@ from pydantic import (
 )
 
 from whodiffit.limits import LimitValues
-from whodiffit.redact import Known
+from whodiffit.redact import Known, values_in_secret_fields
 
 MEGABYTE = 1024 * 1024
 SETUP_FILE_LIMIT = 1 * MEGABYTE
@@ -272,6 +272,8 @@ class Target(Strict):
         if isinstance(network, list):
             for address in network:
                 try:
+                    if "%" in address:  # what follows it could be any text
+                        raise ValueError
                     ipaddress.ip_address(address)
                 except ValueError:
                     raise ValueError(
@@ -420,7 +422,7 @@ class Case:
 
     def known_values(self, credentials: dict[Role, str]) -> list[Known]:
         """Everything that must be hidden, once the credentials may be read."""
-        fields = frozenset(self.rules.customer_id_fields)
+        fields = frozenset({"customer", *self.rules.customer_id_fields})
         known = []
         for role, letter in zip(ROLES, "AB", strict=True):
             target = self.rules.targets[role]
@@ -434,7 +436,10 @@ class Case:
             )
             if target.customer:
                 known.append(Known(target.customer, f"CUSTOMER_{letter}_ID", fields=fields))
-        return known + [Known(value, fields=fields) for value in self.rules.hidden_values]
+        known += [Known(value, fields=fields) for value in self.rules.hidden_values]
+        for setup in self.setups.values():
+            known += map(Known, values_in_secret_fields(setup.model_dump()))
+        return known
 
 
 # --- Loading

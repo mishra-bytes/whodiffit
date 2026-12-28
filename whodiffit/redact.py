@@ -8,7 +8,7 @@ it leaves the program.
 import base64
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
@@ -173,6 +173,13 @@ class Hider:
             position = end
         return Hidden("".join([*parts, mark_names(raw[position:])]))
 
+    def hide_path(self, raw: str) -> Hidden:
+        """Hide the path of an address, also IDs that are too short to hide everywhere."""
+        short = {value for _, value in self._short}
+        parts = raw.split("/")
+        hidden = [self._name("text", p) if p in short else self.hide(p).text for p in parts]
+        return Hidden("/".join(hidden))
+
     def _stretches(self, raw: str) -> list[list[int]]:
         """Where the secrets are. Secrets that overlap become one stretch."""
         found = []
@@ -195,8 +202,12 @@ class Hider:
                 stretches.append([start, end])
         return stretches
 
-    def hide_json(self, raw: JsonValue, path: Sequence[str] = ()) -> Hidden:
+    def hide_json(
+        self, raw: JsonValue | dict[str, JsonValue | Hidden], path: Sequence[str] = ()
+    ) -> Hidden:
         """Hide every secret in a JSON value. The hidden text is JSON too.
+
+        A part that is `Hidden` already stays as it is.
 
         `path` holds the names of the fields that the value is in, outermost first.
         """
@@ -205,6 +216,8 @@ class Hider:
         return Hidden(json.dumps(self._hide_value(raw, names[-1])))
 
     def _hide_value(self, value: JsonValue, field_name: str) -> JsonValue:
+        if isinstance(value, Hidden):
+            return value.text
         if value is None or value == "" or isinstance(value, bool):
             return value
         if SECRET_FIELD_NAME.search(field_name):
@@ -237,6 +250,23 @@ class Hider:
 def has_hidden_value(hidden: str) -> bool:
     """Whether one of our names stands in this text for a hidden value."""
     return any(not match[1].startswith("literal:") for match in LOOKS_LIKE_A_NAME.finditer(hidden))
+
+
+def values_in_secret_fields(document: JsonValue, is_secret: bool = False) -> Iterator[str]:
+    """Texts under a field name such as `api_key`. They can appear elsewhere under another name."""
+    if isinstance(document, dict):
+        for name, value in document.items():
+            yield from values_in_secret_fields(
+                value, is_secret or bool(SECRET_FIELD_NAME.search(name))
+            )
+    elif isinstance(document, list):
+        for item in document:
+            yield from values_in_secret_fields(item, is_secret)
+    elif is_secret and isinstance(document, str):
+        value = SCHEME_AND_REST.fullmatch(document)[2]
+        # A slot such as {customer} is not a value, and a very short text is part of many others.
+        if len(value) >= SHORTEST_CREDENTIAL and "{" not in value:
+            yield value
 
 
 def mark_names(gap: str) -> str:
