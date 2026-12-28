@@ -12,6 +12,7 @@ from urllib.parse import quote
 import pytest
 
 from whodiffit.redact import (
+    LEFT_OUT,
     LOOKS_LIKE_A_NAME,
     MOST_NAMES,
     Hidden,
@@ -19,6 +20,7 @@ from whodiffit.redact import (
     Known,
     SecretFound,
     UnsafeValue,
+    check_saved,
     values_in_secret_fields,
 )
 
@@ -377,3 +379,53 @@ def test_values_in_secret_fields_are_found_for_hiding_elsewhere():
         "made-up-token",
         "made-up-old",
     ]
+
+
+# --- Saved text, shown by a command that does not know the credentials
+
+JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.made-up-signature"
+
+
+@pytest.mark.parametrize(
+    ("saved", "shown"),
+    [
+        ('{"token": "abc"}', {"token": LEFT_OUT}),
+        ('{"a": [{"api_key": 12345}]}', {"a": [{"api_key": LEFT_OUT}]}),
+        ('{"password": {"new": "abc"}}', {"password": LEFT_OUT}),
+        ('{"authorization": "Bearer abc"}', {"authorization": LEFT_OUT}),
+        ('{"token": "[literal:HIDDEN_1]"}', {"token": LEFT_OUT}),
+        ('{"token": "[HIDDEN_1] and abc"}', {"token": LEFT_OUT}),
+        (f'{{"note": "it was {JWT}, twice"}}', {"note": f"it was {LEFT_OUT}, twice"}),
+        ('{"note": "Bearer [HIDDEN_1]x"}', {"note": f"Bearer {LEFT_OUT}"}),
+        ('{"token=abc": 1}', {f"token={LEFT_OUT}": 1}),
+    ],
+)
+def test_saved_text_that_looks_like_a_secret_is_left_out(saved, shown):
+    assert json.loads(check_saved(Hidden(saved))) == shown
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        {"headers": {"authorization": "Bearer [CUSTOMER_B_TOKEN]", "cookie": "[HIDDEN_12]"}},
+        {"authorization": "Basic [CUSTOMER_B_TOKEN:form-9]", "token": None, "secret": ""},
+        {"path": "/v1/customers/[CUSTOMER_B_ID]/settings", "note": "Bearer [HIDDEN_1], [HIDDEN_2]"},
+        {"note": "token: [HIDDEN_1]\nCookie: [HIDDEN_2]", "value": 7, "text": "[literal:HIDDEN_1]"},
+    ],
+)
+def test_the_names_of_hidden_values_stay_in_saved_text(document):
+    assert json.loads(check_saved(Hidden(json.dumps(document)))) == document
+
+
+def test_saved_text_is_checked_with_the_name_of_its_field():
+    assert json.loads(check_saved(Hidden('"abc"'), ("settings", "api_key"))) == LEFT_OUT
+    assert check_saved(Hidden('"abc"'), ("settings", "region")) == '"abc"'
+    assert check_saved(Hidden("password=abc and more")) == f"password={LEFT_OUT} and more"
+
+
+def test_a_harmless_word_in_a_secret_place_is_hidden_too():
+    """Nobody can tell whether `expired` is a status or a password, so there is no exception."""
+    hider = Hider([])
+    for text in ("token: expired", "password=invalid", "Bearer missing"):
+        assert text.split()[-1].split("=")[-1] not in hider.hide(text).text
+    assert "expired" not in hider.hide_json({"token": "expired"}).text

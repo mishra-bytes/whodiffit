@@ -188,12 +188,7 @@ class Hider:
             while start != -1:
                 found.append((start, start + len(form)))
                 start = raw.find(form, start + 1)
-        for shape in SECRET_SHAPES:
-            found += [match.span(match.lastindex) for match in shape.finditer(raw)]
-        for match in DOTTED_TEXT.finditer(raw):  # a signed token (JWT) starts with `eyJ`
-            token = match[0].find("eyJ")
-            if token != -1 and match[0].count(".", token) >= 2:
-                found.append((match.start() + token, match.end()))
+        found += secret_shapes(raw)
         stretches: list[list[int]] = []
         for start, end in sorted(found):
             if stretches and start < stretches[-1][1]:
@@ -245,6 +240,63 @@ class Hider:
         if any(form in text for form in self._forms):
             raise SecretFound("A secret was still visible, so the text was thrown away.")
         return text
+
+
+def secret_shapes(text: str) -> list[tuple[int, int]]:
+    """Where a text looks like a secret, whether or not the value is known."""
+    found = [match.span(match.lastindex) for s in SECRET_SHAPES for match in s.finditer(text)]
+    for match in DOTTED_TEXT.finditer(text):  # a signed token (JWT) starts with `eyJ`
+        token = match[0].find("eyJ")
+        if token != -1 and match[0].count(".", token) >= 2:
+            found.append((match.start() + token, match.end()))
+    return found
+
+
+LEFT_OUT = "(left out, because it looks like a secret)"
+
+
+def check_saved(saved: Hidden, path: Sequence[str] = ()) -> str:
+    """Saved text, checked again by field name and shape just before it is shown.
+
+    This is for commands that hold no credential, so they cannot look for the known values. `path`
+    is as in `hide_json`. Names such as `[CUSTOMER_A_ID]` stay.
+    """
+    try:
+        document = json.loads(saved.text)
+    except ValueError, RecursionError:
+        return without_secrets(saved.text)
+    secret_fields = [name for name in path if SECRET_FIELD_NAME.search(name)]
+    return json.dumps(_checked_value(document, (secret_fields or [""])[-1]))
+
+
+def _checked_value(value: JsonValue, field_name: str) -> JsonValue:
+    if value is None or value == "" or isinstance(value, bool):
+        return value
+    if SECRET_FIELD_NAME.search(field_name):
+        rest = SCHEME_AND_REST.fullmatch(value)[2] if isinstance(value, str) else ""
+        name = LOOKS_LIKE_A_NAME.fullmatch(rest)
+        return value if name and not name[1].startswith("literal:") else LEFT_OUT
+    if isinstance(value, dict):
+        return {without_secrets(key): _checked_value(v, key) for key, v in value.items()}
+    if isinstance(value, list):
+        return [_checked_value(item, field_name) for item in value]
+    return without_secrets(value) if isinstance(value, str) else value
+
+
+def without_secrets(text: str) -> str:
+    # What was hidden before still has the shape of a secret, such as `Bearer [HIDDEN_1]`.
+    names = {
+        place
+        for match in LOOKS_LIKE_A_NAME.finditer(text)
+        if not match[1].startswith("literal:")
+        for place in range(*match.span())
+    }
+    parts, position = [], 0
+    for start, end in sorted(secret_shapes(text)):
+        if end > position and not names.issuperset(range(start, end)):
+            parts += [text[position : max(start, position)], LEFT_OUT]
+            position = end
+    return "".join([*parts, text[position:]])
 
 
 def has_hidden_value(hidden: str) -> bool:
