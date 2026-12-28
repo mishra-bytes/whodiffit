@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, JsonValue
 from starlette.exceptions import HTTPException as AnyHTTPException
 
-from practice_api.fault_file import Fault, Write, same
+from practice_api.fault_file import MISSING, Fault, Write, same
 
 
 class NewOrder(BaseModel):
@@ -27,8 +27,8 @@ class NewValue(BaseModel):
     value: JsonValue
 
 
-def refuse(status: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status, {"code": code, "message": message})
+def refuse(status: int, code: str, message: str, **headers: str) -> HTTPException:
+    return HTTPException(status, {"code": code, "message": message}, headers)
 
 
 def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_file: Path) -> FastAPI:
@@ -40,6 +40,8 @@ def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_fil
     }
     orders_made = 1
     writes = iter(fault.writes)
+    hidden = fault.server_settings("hidden")
+    tested_requests = 0
     log = log_file.open("a", encoding="utf-8", buffering=1)
 
     # The automatic pages would describe the endpoints, and a slash redirect would hide a mistake.
@@ -65,7 +67,9 @@ def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_fil
         known = error.detail
         if not isinstance(known, dict):
             known = {"code": "not_available", "message": "There is no such endpoint."}
-        return JSONResponse({"status": error.status_code, **known}, error.status_code)
+        return JSONResponse(
+            {"status": error.status_code, **known}, error.status_code, error.headers
+        )
 
     @shop.exception_handler(RequestValidationError)
     async def show_invalid(request: Request, error: RequestValidationError):
@@ -82,7 +86,11 @@ def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_fil
 
     Customer = Annotated[str, Depends(signed_in)]
 
-    def apply_fault(customer: str, request: Request, body: dict[str, JsonValue]) -> None:
+    async def apply_fault(customer: str, request: Request, body: dict[str, JsonValue]) -> None:
+        nonlocal tested_requests
+        answer = fault.answer(tested_requests)
+        tested_requests += 1
+
         def value(name: str) -> JsonValue:
             place, _, key = name.partition(".")
             source = {
@@ -90,11 +98,35 @@ def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_fil
                 "query": request.query_params,
                 "body": body,
                 "setting": settings[customer],
+                "hidden": hidden[customer],
             }[place]
-            return source.get(key)
+            if place == "body":
+                *outer, key = key.split(".")
+                for part in outer:
+                    source = source.get(part)
+                    source = source if isinstance(source, dict) else {}
+            return source.get(key, MISSING)
 
+        match answer.gives:
+            case "works":
+                return
+            case "unclear":
+                raise refuse(503, "try_again", "Something went wrong. Try again.")
+            case "rate limit":
+                wait = f"{answer.seconds:g}"
+                raise refuse(
+                    429, "too_many_requests", "Too many requests.", **{"retry-after": wait}
+                )
+            case "redirect":
+                raise refuse(302, "moved", "Moved.", location="http://127.0.0.1:1/elsewhere")
+            case "too large":
+                raise refuse(500, "internal_error", "x" * 6_000_000)
+            case "slow":
+                await asyncio.sleep(answer.seconds)
         for rule in fault.rules:
-            if all(same(value(name), wanted) for name, wanted in rule.when.items()):
+            if answer.gives == "fails" or all(
+                same(value(name), wanted) for name, wanted in rule.when.items()
+            ):
                 if rule.code:
                     raise refuse(rule.status, rule.code, rule.message)
                 return
@@ -120,13 +152,13 @@ def create_shop(fault: Fault, settings: dict[str, dict[str, JsonValue]], log_fil
         found = list(orders[customer].values())
         if marker is not None:  # looking for a created item, which is not the tested request
             return {"orders": [order for order in found if order.get("marker") == marker]}
-        apply_fault(customer, request, {})
+        await apply_fault(customer, request, {})
         return {"orders": found}
 
     @shop.post("/v1/customers/{customer}/orders", status_code=201)
     async def create_order(customer: Customer, request: Request, order: NewOrder):
         nonlocal orders_made
-        apply_fault(customer, request, order.model_dump())
+        await apply_fault(customer, request, order.model_dump(exclude_unset=True))
         orders_made += 1
         made = {
             "id": f"ord-{orders_made}",

@@ -3,12 +3,13 @@
 import itertools
 import json
 import random
+import time
 from pathlib import Path
 
 import httpx2
 import pytest
 
-from practice_api.fault_file import load_fault
+from practice_api.fault_file import MISSING, load_fault
 from practice_api.launcher import PracticeApi
 from practice_api.shop import create_shop
 
@@ -42,21 +43,31 @@ def send(api, customer, method="GET", path="/orders", **parts):
         return client.request(method, address, headers=headers, **parts)
 
 
-def send_with(api, customer, values: dict, method="GET", **parts):
+def send_with(api, customer, values: dict):
     """The tested request, with these values in the request and on the server."""
-    places = {"header": {}, "query": {}}
+    places = {"header": {}, "query": {}, "body": {}}
     for name, value in values.items():
         place, _, key = name.partition(".")
+        *outer, key = key.split(".") if place == "body" else [key]
+        if place == "hidden" or value == MISSING:
+            continue
         if place == "setting":
             changed = send(api, customer, "PUT", f"/settings/{key}", json={"value": value})
             assert changed.json() == {"name": key, "value": value}
         else:
-            places[place][key] = value
-    return send(api, customer, method, headers=places["header"], params=places["query"], **parts)
+            within = places[place]
+            for part in outer:
+                within = within.setdefault(part, {})
+            within[key] = value
+    parts = {"headers": places["header"], "params": places["query"]}
+    if any(name.startswith("body.") for name in values):
+        return send(api, customer, "POST", json={"item": "cup"} | places["body"], **parts)
+    return send(api, customer, **parts)
 
 
 def result(reply) -> tuple[int, str]:
-    return reply.status_code, reply.json().get("code", "")
+    works = reply.status_code in (200, 201)
+    return 200 if works else reply.status_code, reply.json().get("code", "")
 
 
 def test_there_are_faults_to_check():
@@ -84,11 +95,21 @@ def test_f9_every_combination_gives_its_listed_result_every_time(start, file):
     fault = load_fault(file)
     api = start(file)
     others = {n: v for n, v in fault.differences.items() if n not in fault.matters}
-    for customer in (fault.customers.working, fault.customers.failing):
+    sent = 0
+    for position, customer in enumerate((fault.customers.working, fault.customers.failing)):
+        own = {n: v[position] for n, v in fault.differences.items() if n.startswith("hidden.")}
         for row in fault.expected * 4:
+            if {name: row.when.get(name, value) for name, value in own.items()} != own:
+                continue  # only the provider could change this
             unimportant = {name: rng.choice(values) for name, values in others.items()}
             reply = send_with(api, customer, {**unimportant, **row.when})
-            assert result(reply) == (row.status, row.code), (row.when, unimportant)
+            wanted = {
+                "right": (row.status, row.code),
+                "works": (200, ""),
+                "unclear": (503, "try_again"),
+            }[fault.answer(sent).gives]
+            assert result(reply) == wanted, (row.when, unimportant)
+            sent += 1
 
 
 @pytest.mark.parametrize("file", FAULT_FILES, ids=by_name)
@@ -101,7 +122,7 @@ def test_the_two_setups_start_as_working_and_failing(start, file):
             for name, values in fault.differences.items()
             if not name.startswith("setting.")
         }
-        assert (send_with(api, customer, in_request).status_code == 200) == (position == 0)
+        assert (send_with(api, customer, in_request).status_code < 400) == (position == 0)
 
 
 def test_the_same_requests_give_the_same_replies(start):
@@ -121,6 +142,90 @@ def test_the_same_requests_give_the_same_replies(start):
         return [(reply.status_code, reply.headers.raw, reply.content) for reply in sent]
 
     assert replies() == replies()
+
+
+def faulty(tmp_path, *more: str, **changed: str):
+    """The fault of case 1, with something changed or added at the top."""
+    text = CASE_1.read_text()
+    for old, new in changed.values():
+        assert old in text
+        text = text.replace(old, new)
+    file = tmp_path / "fault.toml"
+    file.write_text("\n".join([*more, text]))
+    return file
+
+
+@pytest.mark.parametrize("starts_again", [True, False])
+def test_the_answers_follow_a_fixed_pattern(start, tmp_path, starts_again):
+    """The failing customer gets an error, except where the pattern says something else."""
+    kinds = ["right", "works", "unclear", "fails"]
+    listed = ", ".join(f'{{ gives = "{kind}", times = {n} }}' for n, kind in enumerate(kinds, 1))
+    again = f"answers_start_again = {str(starts_again).lower()}"
+    api = start(faulty(tmp_path, f"answers = [{listed}]", again))
+    customers = load_fault(CASE_1).customers
+    found = [send(api, customers.failing).status_code for _ in range(13)]
+    once = [403, 200, 200, 503, 503, 503, 403, 403, 403, 403]
+    assert found == once + ([403, 200, 200] if starts_again else [403, 403, 403])
+
+
+def test_a_working_setup_can_get_the_failure_too(start, tmp_path):
+    api = start(faulty(tmp_path, 'answers = [{ gives = "fails" }]'))
+    reply = send(api, load_fault(CASE_1).customers.working)
+    assert result(reply) == (403, "permission_missing")
+
+
+def test_replies_can_be_difficult(start, tmp_path):
+    kinds = [("rate limit", 7), ("redirect", 0), ("too large", 0), ("slow", 0.3)]
+    listed = ", ".join(f'{{ gives = "{kind}", seconds = {late} }}' for kind, late in kinds)
+    api = start(faulty(tmp_path, f"answers = [{listed}]"))
+    customer = load_fault(CASE_1).customers.working
+    limited, moved, large = (send(api, customer) for _ in range(3))
+    assert (limited.status_code, limited.headers["retry-after"]) == (429, "7")
+    assert (moved.status_code, moved.headers["location"]) == (302, "http://127.0.0.1:1/elsewhere")
+    assert len(large.content) > 5 * 1024 * 1024  # over the limit in docs/SECURITY.md section 7
+    began = time.monotonic()
+    assert send(api, customer).status_code == 200
+    assert time.monotonic() - began >= 0.3
+
+
+def test_a_part_of_the_body_can_be_missing(start, tmp_path):
+    name = "body.delivery.country"
+    file = faulty(
+        tmp_path,
+        matters=('["setting.orders_read"]', f'["{name}"]'),
+        difference=("[differences]", f'[differences]\n"{name}" = ["DE", {{ missing = true }}]'),
+        good=('"setting.orders_read" = true', f'"{name}" = "DE"'),
+        bad=('"setting.orders_read" = false', f'"{name}" = {{ missing = true }}'),
+    )
+    api = start(file)
+    customer = load_fault(CASE_1).customers.failing
+    for body, status in (
+        ({"delivery": {"country": "DE"}}, 201),
+        ({"delivery": {"country": None}}, 201),  # null is a value
+        ({"delivery": {}}, 403),
+        ({"delivery": "DE"}, 403),
+        ({}, 403),
+    ):
+        reply = send(api, customer, "POST", json={"item": "cup"} | body)
+        assert reply.status_code == status, body
+
+
+def test_what_only_the_provider_knows_cannot_be_seen_or_changed(start, tmp_path):
+    file = faulty(
+        tmp_path,
+        matters=('["setting.orders_read"]', '["hidden.plan"]'),
+        difference=("[differences]", '[differences]\n"hidden.plan" = ["full", "small"]'),
+        good=('"setting.orders_read" = true', '"hidden.plan" = "full"'),
+        bad=('"setting.orders_read" = false', '"hidden.plan" = "small"'),
+    )
+    api = start(file)
+    customers = load_fault(CASE_1).customers
+    assert send(api, customers.working).status_code == 200
+    assert send(api, customers.failing).status_code == 403
+    for name in ("plan", "hidden.plan"):
+        assert send(api, customers.failing, path=f"/settings/{name}").status_code == 404
+        changed = send(api, customers.failing, "PUT", f"/settings/{name}", json={"value": "full"})
+        assert changed.status_code == 404
 
 
 def test_an_order_can_be_made_found_and_removed(start):
@@ -261,6 +366,7 @@ def test_it_stops_when_the_pipe_closes(start):
         ('matters = ["setting.orders_read"]', "matters = []"),
         ('"query.currency"', '"cookie.currency"'),
         ("[[rules]]", "[[rule]]"),
+        ('"setting.region" = ["eu", "us"]', '"setting.region" = ["eu", { missing = true }]'),
     ],
 )
 def test_a_mistake_in_a_fault_file_stops_the_start(start, tmp_path, old, new):

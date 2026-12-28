@@ -1,11 +1,9 @@
 """The fault file: what the practice API reads once, when it starts (docs/TESTING.md section 4).
 
-A setting is named by where it is: `header.x-api-version`, `query.currency`, `body.item`, or
-`setting.region` for one that is kept on the server.
+A setting is named by where it is: `header.x-api-version`, `query.currency`, or
+`body.delivery.country`. `setting.region` is kept on the server, and `hidden.plan` is something that
+only the provider knows. The value `{ missing = true }` means that the request does not have it.
 """
-
-# shortcut: a value cannot be "missing", and only the top level of a body can be named. Add both
-# when a development case needs them.
 
 import json
 import tomllib
@@ -14,7 +12,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
-PLACES = ("header", "query", "body", "setting")
+PLACES = ("header", "query", "body", "setting", "hidden")
+MISSING = {"missing": True}
 
 
 class Strict(BaseModel):
@@ -55,6 +54,23 @@ class Write(Strict):
     seconds: float = Field(default=0, ge=0)  # how late
 
 
+class Answer(Strict):
+    """How a number of tested requests in a row are answered, whichever customer sends them."""
+
+    gives: Literal[
+        "right",  # what the rules say
+        "works",
+        "fails",  # the error of the first rule
+        "unclear",  # another error
+        "rate limit",
+        "redirect",
+        "too large",
+        "slow",  # what the rules say, but late
+    ]
+    times: int = Field(default=1, ge=1)
+    seconds: float = Field(default=0, ge=0)  # what a rate limit asks to wait, or how late it is
+
+
 class Fault(Strict):
     customers: Customers
     # Every setting that differs, as [working value, failing value].
@@ -69,12 +85,18 @@ class Fault(Strict):
     # The first request that changes something behaves like the first one here, and so on. After the
     # last one, all are normal.
     writes: list[Write] = []
+    # The first tested request is answered like the first one here, and so on. After the last one,
+    # the list starts again, or the last one goes on. A long row of wrong answers makes a burst.
+    answers: list[Answer] = []
+    answers_start_again: bool = True
 
     @model_validator(mode="after")
     def names_are_known(self) -> Fault:
         for name in self.differences:
             if name.partition(".")[0] not in PLACES:
                 raise ValueError(f"{name} must start with one of {PLACES}")
+            if name.startswith(("setting.", "hidden.")) and MISSING in self.differences[name]:
+                raise ValueError(f"{name} is on the server, so it cannot be missing")
         used = {name for reply in self.rules + self.expected for name in reply.when}
         if unknown := set(self.matters) - self.differences.keys():
             raise ValueError(f"these are not in [differences]: {sorted(unknown)}")
@@ -82,12 +104,22 @@ class Fault(Strict):
             raise ValueError(f"these are used but not listed in matters: {sorted(unlisted)}")
         return self
 
-    def server_settings(self) -> dict[str, dict[str, JsonValue]]:
+    def answer(self, number: int) -> Answer:
+        """How the tested request with this number is answered. The first one has number 0."""
+        every = [answer for answer in self.answers for _ in range(answer.times)]
+        if not every:
+            return Answer(gives="right")
+        last = len(every) - 1
+        return every[number % len(every) if self.answers_start_again else min(number, last)]
+
+    def server_settings(
+        self, place: Literal["setting", "hidden"] = "setting"
+    ) -> dict[str, dict[str, JsonValue]]:
         """The settings each customer starts with, by customer ID."""
         kept = {
-            name.removeprefix("setting."): values
+            name.partition(".")[2]: values
             for name, values in self.differences.items()
-            if name.startswith("setting.")
+            if name.startswith(f"{place}.")
         }
         return {
             self.customers.working.id: {name: values[0] for name, values in kept.items()},
