@@ -22,4 +22,22 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check
       - run: uv run ruff format --check
-      - run: uv run pytest
+      - name: Keep the files of the tests in memory, because every save waits for the disk
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            diskutil erasevolume APFS tests "$(hdiutil attach -nomount ram://4194304 | xargs)"
+            echo "TMPDIR=/Volumes/tests" >> "$GITHUB_ENV"
+          else
+            echo "TMPDIR=/dev/shm" >> "$GITHUB_ENV"
+          fi
+      - name: All tests, in three parts at the same time
+        run: |
+          others="--ignore=tests/runner --ignore=tests/agent --ignore=tests/evaluation"
+          parts=()
+          for part in "tests/runner" "tests/agent tests/evaluation" "tests $others"; do
+            uv run pytest $part &
+            parts+=($!)
+          done
+          failed=0
+          for part in "${parts[@]}"; do wait "$part" || failed=1; done
+          exit "$failed"
