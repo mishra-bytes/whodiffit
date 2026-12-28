@@ -366,6 +366,24 @@ class CanBeUndone(Strict):
                     "{operation}, such as in an Idempotency-Key header"
                 )
 
+    def refuse_other_names(self, known: str, *requests: Request) -> None:
+        """A name that whodiffit cannot fill in would be noticed only when an undo must be sent."""
+        for name in ("{marker}", "{id}", "{operation}"):
+            if name not in known and any(name in each.model_dump_json() for each in requests):
+                raise ValueError(
+                    f"{name} cannot be used in one of these requests, because whodiffit has "
+                    "nothing to fill in there. Remove it"
+                )
+
+    def refuse_other_names_in_changes(self, known: str, *requests: Request) -> None:
+        """The API gets a name for each request that changes something, if it can be asked later."""
+        if self.status_check is None:
+            return self.refuse_other_names(known, *requests)
+        self.refuse_other_names(known + "{operation}", *requests)
+        self.refuse_other_names(
+            known.replace("{id}", "") + "{operation}", self.status_check.request
+        )  # an item that was never found has no known ID
+
     def refuse_if_nothing_settles_it(self) -> None:
         if (self.longest_effect_seconds, self.audit_log, self.status_check) == (None, None, None):
             raise ValueError(
@@ -403,6 +421,8 @@ class CreatedItem(CanBeUndone):
         if "{id}" not in self.cleanup.path or self.cleanup.method == "GET":
             raise ValueError("`cleanup` must have {id} in its path, and must not use GET")
         self.refuse_if_unnamed(self.cleanup)
+        self.refuse_other_names("{marker}", self.find)
+        self.refuse_other_names_in_changes("{marker}{id}", self.cleanup)
         self.refuse_if_nothing_settles_it()
         return self
 
@@ -473,6 +493,8 @@ class ServerChange(ChangeWithUndo):
     @model_validator(mode="after")
     def can_be_settled(self) -> ServerChange:
         self.refuse_if_unnamed(self.apply, self.undo)
+        self.refuse_other_names("", self.check)
+        self.refuse_other_names_in_changes("", self.apply, self.undo)
         self.refuse_if_nothing_settles_it()
         return self
 
@@ -488,6 +510,7 @@ class ManualChange(ChangeWithUndo):
     def has_no_operation(self) -> ManualChange:
         if self.status_check is not None:
             raise ValueError("a manual change sends no request, so it has no `status_check`")
+        self.refuse_other_names("", self.check)
         return self
 
 

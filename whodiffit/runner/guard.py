@@ -856,6 +856,10 @@ def approve_restore(
             lines += ["", f"The {role} setup", *where(shown)]
     for planned in requests:
         lines += described(only_reading[planned.role], planned, access)
+    shown = [each for each in (EXAMPLE.marker, EXAMPLE.operation) if each in "\n".join(lines)]
+    if shown:
+        note = f"  Instead of {' and '.join(shown)}, each request gets the name that was saved with"
+        lines += ["", f"{note} its change."]
     lines += ["", "May whodiffit send them?"]
     scope = access.hider.hide_json({"requests": [named(each) for each in requests]})
     approvals.request("restore", dict(only_reading), "\n".join(lines), scope)

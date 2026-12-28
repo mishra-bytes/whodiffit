@@ -3,11 +3,8 @@
 It saves what happened. It never decides about a label, which only `proof.py` does.
 """
 
-import json
 import time
 from collections.abc import Callable
-from datetime import UTC
-from email.utils import parsedate_to_datetime
 from typing import Any, Literal
 
 from whodiffit.case import ROLES, Case, Role
@@ -16,7 +13,7 @@ from whodiffit.db import Database
 from whodiffit.limits import LimitReached, Limits
 from whodiffit.redact import Hidden, SecretFound
 from whodiffit.runner.changes import Changes, NotAsExpected, definition_of, reserve_for
-from whodiffit.runner.checks import HiddenReply, Result, classify, hide_check
+from whodiffit.runner.checks import HiddenReply, Result, asked_wait, classify, hide_check
 from whodiffit.runner.guard import (
     Access,
     Approvals,
@@ -110,7 +107,7 @@ class Runner:
     ) -> int:
         """Save a suspected cause. The same set of changes is always the same cause."""
         for cause_id, known in self._units_of.items():
-            if set(known) == set(units):
+            if paths_of(known) == paths_of(units):
                 return cause_id
         is_confirmed_group = len(units) == 1 and len(units[0].differences) > 1
         is_suggested_group = len(units) > 1 and suggested_by == "agent"
@@ -204,6 +201,8 @@ class Runner:
             return steps()
         except BaseException as problem:
             is_undone = self._changes.undo_all()
+            if self._changes.is_unsafe and isinstance(problem, Exception):
+                problem = CaseStopped(UNSAFE)
             self._database.update(
                 "tests", test_id, state="unfinished", valid=0, invalid_reason=reason_of(problem)
             )
@@ -251,8 +250,11 @@ class Runner:
             if path not in swapped and not self._changes.make(test_id, role, path):
                 raise NotValid("A change could not be confirmed.")
         result = self._take(test_id, role, "test", rule, swapped)
-        if self._reset is not None and not self._changes.are_still_made():
+        seen = "changed" if self._reset is None else self._changes.look_again()
+        if seen == "original":
             raise NotValid("The reset also put back a setting that was changed for the test.")
+        if seen == "unclear":
+            raise NotValid("A check could not show that a changed setting was still in place.")
         if not self._changes.undo_all():
             raise CaseStopped(BLOCKED)
         return result
@@ -282,7 +284,10 @@ class Runner:
             if self._changes.is_unsafe:
                 raise CaseStopped(UNSAFE)
             if sent is None:
-                raise NotValid("An item that the tested request created could not be settled.")
+                raise NotValid(
+                    "An item that the tested request may have created could not be settled, or the "
+                    "changes had to be undone before you were asked about it."
+                )
             if self._reset is not None and not sent.reply.is_success():
                 self._wait(self._reset.longest_effect_seconds)  # it may still do something
             reading = classify(sent.reply, *self._checks)
@@ -290,7 +295,8 @@ class Runner:
                 if waits == MOST_WAITS:
                     raise CaseStopped("The API still limited the rate after three waits.")
                 waits += 1
-                self._wait_as_asked(sent.reply)
+                if not self._changes.has_waited:
+                    self._wait_as_asked(sent.reply)
                 continue  # this was not a reading
             self._database.update("requests", sent.request_id, result=reading)
             readings.append(reading)
@@ -363,6 +369,10 @@ class Runner:
             raise CaseStopped(self._stopped)
 
 
+def paths_of(units: list[Unit]) -> set[str]:
+    return {difference.path for unit in units for difference in unit.differences}
+
+
 def in_order(units: list[Unit], role: Role) -> list[str]:
     """Manual changes first, so nothing is changed on the server while a person is busy."""
     ordered = sorted(units, key=lambda u: (u.type_in(role) != "manual", u.differences[0].path))
@@ -380,20 +390,3 @@ def reason_of(problem: BaseException) -> str:
     if isinstance(problem, KeyboardInterrupt):
         return "The user stopped the program."
     return "The program had an error."
-
-
-def asked_wait(reply: HiddenReply, now: float) -> float | None:
-    """The seconds that a rate-limit reply asks for, or None if it does not say it clearly."""
-    headers = {} if reply.content is None else json.loads(reply.content.text)["headers"]
-    text = headers.get("retry-after")
-    if not isinstance(text, str):
-        return None
-    if text.isascii() and text.isdecimal():
-        return float(text)
-    try:
-        until = parsedate_to_datetime(text)
-    except ValueError:
-        return None
-    if until.tzinfo is None:
-        until = until.replace(tzinfo=UTC)
-    return max(0.0, until.timestamp() - now)

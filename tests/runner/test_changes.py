@@ -329,6 +329,112 @@ def test_a_reading_is_not_used_if_the_change_was_undone_during_it(tmp_path, star
     assert states(started) == ["restored", "restored"]
 
 
+@pytest.mark.parametrize("limit", ["requests", "a little time", "no time"])
+def test_a_manual_change_is_asked_back_if_a_limit_is_reached(tmp_path, start, limit):
+    """The user made it, so the user must be asked to undo it, or it is marked as left behind."""
+    path, asked = "/settings/orders_write", []
+    moment = 0.0
+    options = manual_case()
+    if limit == "requests":  # one ordinary check, and what is held for undoing
+        change = options["change"]
+        options["change"] = lambda text: change(text).replace(
+            "[targets.working]", f"[limits]\nrequests = {1 + 6}\n\n[targets.working]", 1
+        )
+
+    def user(question):
+        nonlocal moment
+        asked.append(question)
+        if "Give the permission" in question:
+            api.change_setting("cust-1002", "orders_write", True)
+            moment = {"requests": 0, "a little time": 3592, "no time": 3700}[limit]
+        else:
+            api.change_setting("cust-1002", "orders_write", False)
+        return True
+
+    with manual_shop(tmp_path) as api:
+        started = start(api.address, clock=lambda: moment, **options)
+        test = started.approve_test(f"check {path}")
+        started.changes._ask = user
+        started.changes.hold("failing", [path])
+        with pytest.raises(LimitReached):
+            started.changes.make(test, "failing", path)
+        assert started.changes.undo_all() == (limit != "no time")
+    if limit == "no time":
+        assert states(started) == ["not_restored"]
+    else:
+        assert states(started) == ["restored"] and "Remove the permission" in asked[-1]
+
+
+def test_two_manual_changes_are_undone_in_the_opposite_order(tmp_path, start):
+    """The second can depend on the first. Both need the user, so neither has to go first."""
+    asked, (first, second) = [], ("/settings/orders_write", "/settings/exports")
+    text = FAULT.read_text().replace(
+        '"setting.region" =',
+        '"setting.orders_write" = [true, false]\n"setting.exports" = [true, false]\n'
+        '"setting.region" =',
+    )
+    options = manual_case()
+    for setup, on in (("working", True), ("failing", False)):
+        options[setup]["settings"]["exports"] = on
+    change = options["change"]
+
+    def with_second(text):
+        text = change(text)
+        begin = text.index('kind = "manual"') - len("[[changes]]\n")
+        end = text.find("[[changes]]", begin + 1)
+        part = text[begin:] if end == -1 else text[begin:end]
+        return text + "\n" + part.replace("orders_write", "exports").replace("ermission", "witch")
+
+    def user(question):
+        asked.append((name := second if "witch" in question else first, "Remove" in question))
+        api.change_setting("cust-1002", name.rpartition("/")[2], not asked[-1][1])
+        return True
+
+    with practice_shop(tmp_path, fault=text) as api:
+        started = start(api.address, **options | {"change": with_second})
+        test = started.approve_test(f"check {first}", f"check {second}")
+        started.changes._ask = user
+        started.changes.hold("failing", [first, second])
+        assert all(started.changes.make(test, "failing", path) for path in (first, second))
+        assert started.changes.undo_all()
+    assert asked == [(first, False), (second, False), (second, True), (first, True)]
+
+
+def test_an_item_is_settled_once_if_a_manual_change_is_undone_first(tmp_path, start):
+    """Undoing the manual change asks the user too, and must not start on the item again."""
+    path, asked = "/settings/orders_write", []
+    options, manual = creating(settling="", timeout=SHORT), manual_case()
+    for setup in ("working", "failing"):
+        options[setup]["settings"] = manual[setup]["settings"]
+    change = options["change"]
+    text = FAULT.read_text().replace(
+        '"setting.region" =', '"setting.orders_write" = [true, false]\n"setting.region" ='
+    )
+    text = text.replace('orders_read" = [true, false]', 'orders_read" = [true, true]')
+
+    def user(question):
+        asked.append(question)
+        if "permission write" in question:
+            api.change_setting("cust-1002", "orders_write", "Give" in question)
+        return True
+
+    with practice_shop(tmp_path, ("lost reply", LATE), fault=text) as api:
+        started = start(
+            api.address,
+            timeout=SHORT,
+            ask_text=lambda question: str(user(question)),
+            **options | {"change": lambda text: manual["change"](change(text))},
+        )
+        test = started.approve_test(*CREATING, f"check {path}")
+        started.changes._ask = user
+        started.changes.hold("failing", [path])
+        assert started.changes.make(test, "failing", path)
+        assert started.changes.send_tested(Planned("failing"), test, purpose="test") is None
+        assert started.changes.undo_all()
+    assert states(started) == ["restored", "restored"]
+    assert sum("Nobody knows" in question for question in asked) == 1
+
+
 # --- Items that the tested request creates
 
 

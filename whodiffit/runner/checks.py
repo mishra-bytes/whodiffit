@@ -2,6 +2,8 @@
 
 import json
 from dataclasses import dataclass
+from datetime import UTC
+from email.utils import parsedate_to_datetime
 from typing import Literal
 
 from pydantic import JsonValue
@@ -98,6 +100,23 @@ def is_there(body: Found, path: str) -> bool | None:
         if length < len(names) and isinstance(found, str) and has_hidden_value(found):
             return None
     return True
+
+
+def asked_wait(reply: HiddenReply, now: float) -> float | None:
+    """The seconds that a rate-limit reply asks for, or None if it does not say it clearly."""
+    headers = {} if reply.content is None else json.loads(reply.content.text)["headers"]
+    text = headers.get("retry-after")
+    if not isinstance(text, str):
+        return None
+    if text.isascii() and text.isdecimal():
+        return float(text)
+    try:
+        until = parsedate_to_datetime(text)
+    except ValueError:
+        return None
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=UTC)
+    return max(0.0, until.timestamp() - now)
 
 
 def check_last_responses(case: Case, hider: Hider) -> None:

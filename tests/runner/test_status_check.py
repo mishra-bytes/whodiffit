@@ -9,7 +9,7 @@ from practice_shop import creating, states
 from small_server import SmallServer, reply
 from started_case import REGION, TOKENS, with_change
 
-from whodiffit.case import CaseError
+from whodiffit.case import CaseError, load_case
 from whodiffit.runner.changes import check_restored, reserve_for
 from whodiffit.runner.guard import Blocked, Planned
 from whodiffit.runner.runner import CaseStopped
@@ -177,6 +177,21 @@ def test_restore_asks_for_the_status_once(start, answer, is_back):
     assert states(started) == ["restored" if is_back else "unknown"]
 
 
+@pytest.mark.parametrize(
+    ("old", "new"), [("/v1/operations/", "/v2/operations/"), ('"cancelled"]', '"running"]')]
+)
+def test_restore_refuses_a_folder_with_another_status_check(start, old, new):
+    with SmallServer(value("us"), lost, value("us"), state("running")) as server:
+        started = start(server.address, change=asking)
+        assert not change_region(started) and not started.changes.undo_all()
+        file, before = started.case.folder / "case.toml", len(server.requests)
+        file.write_text(file.read_text().replace(old, new))
+        case = load_case(started.case.folder)
+        with pytest.raises(CaseError, match="the undo plan that you approved"):
+            check_restored(case, 1, started.database, TOKENS, lambda _: True, lambda _: "x")
+        assert len(server.requests) == before
+
+
 def creating_with_status(text_of_item: str) -> dict:
     options = creating(settling="", timeout=SHORT)
     change = options["change"]
@@ -241,3 +256,121 @@ def test_a_manual_change_has_no_status_check(start):
             NOWHERE,
             change=lambda text: text.replace("what_to_do =", f"{STATUS}\nwhat_to_do ="),
         )
+
+
+@pytest.mark.parametrize("settles", ["the API", "the user"])
+def test_an_ended_operation_still_gets_time_to_take_effect(start, settles):
+    """The new value can become visible after the operation ended."""
+    waits, spread = [], []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        spread.append(True)
+
+    def region():
+        yield value("eu" if spread else "us")
+
+    status = [state("done")] if settles == "the API" else []
+    answers = (value("us"), lost, region, *status, region, value("us"), value("us"))
+    change = asking if settles == "the API" else with_change(timeout_seconds=SHORT)
+    with SmallServer(*answers) as server:
+        started = start(
+            server.address,
+            change=lambda text: with_change(wait_seconds=30)(change(text)),
+            sleep=sleep,
+            ask_text=lambda question: "the audit log",
+        )
+        steps = ["check", "apply", "undo", *(["status"] if status else [])]
+        test = started.approve_test(*(f"{step} {REGION}" for step in steps))
+        started.changes.hold("failing", [REGION])
+        assert not started.changes.make(test, "failing", REGION)
+        assert started.changes.undo_all()
+        methods = [method for method, _ in names_sent(server)]
+    assert methods.count("PUT") == 2  # the change, and its undo
+    assert waits[0] == 30
+
+
+def test_restore_waits_for_the_effect_of_an_ended_operation(start):
+    change = lambda text: with_change(wait_seconds=30)(asking(text))  # noqa: E731
+    with SmallServer(value("us"), lost, value("us"), state("running")) as server:
+        started = start(server.address, change=change, sleep=lambda seconds: None)
+        assert not change_region(started) and not started.changes.undo_all()
+
+        def sleep(seconds):
+            assert seconds == 30 and states(started) == ["unknown"]
+            server.replies = [value("eu")]
+
+        server.replies = [state("done"), value("us")]
+        found = check_restored(
+            started.case, 1, started.database, TOKENS, lambda _: True, lambda _: "", sleep=sleep
+        )
+    assert list(found.values()) == [False]
+
+
+def test_restore_says_which_names_are_examples(start):
+    shown = []
+    with SmallServer(value("us"), lost, value("us"), state("running")) as server:
+        started = start(server.address, change=asking)
+        assert not change_region(started) and not started.changes.undo_all()
+        server.replies = [state("done"), value("us")]
+        check_restored(
+            started.case, 1, started.database, TOKENS, lambda q: shown.append(q) or True, str
+        )
+    assert "Instead of whodiffit-operationabc, " in shown[-1]
+    assert "the name that was saved with its change" in shown[-1]
+
+
+@pytest.mark.parametrize("step", ["check", "apply", "undo"])
+@pytest.mark.parametrize("slot", ["{marker}", "{id}", "{operation}"])
+def test_a_name_that_can_never_be_filled_in_is_refused(start, step, slot):
+    """Otherwise the change is made first, and only then its undo turns out to be impossible."""
+
+    def change(text):
+        begin = text.index('kind = "server"')
+        end = text.index("[[changes]]", begin)
+        part = re.sub(
+            rf'^({step} = .*?/settings/region)"',
+            rf'\1/{slot}"',
+            text[begin:end],
+            flags=re.MULTILINE,
+        )
+        assert part != text[begin:end]
+        return text[:begin] + part + text[end:]
+
+    with pytest.raises(CaseError, match=re.escape(f"{slot} cannot be used")):
+        start(NOWHERE, change=change)
+
+
+@pytest.mark.parametrize("slot", ["{marker}", "{id}"])
+def test_a_status_check_uses_only_names_that_are_known(start, slot):
+    def of_item(text):
+        return options["change"](text).replace("/v1/operations/", f"/v1/{slot}/")
+
+    with pytest.raises(CaseError, match=re.escape(f"{slot} cannot be used")):
+        start(NOWHERE, change=lambda text: asking(text).replace("/operations/", f"/{slot}/"))
+    options = creating_with_status(NAMED)
+    if slot == "{id}":  # the item may never be found
+        with pytest.raises(CaseError, match=re.escape(f"{slot} cannot be used")):
+            start(NOWHERE, **options | {"change": of_item})
+    else:
+        start(NOWHERE, **options | {"change": of_item})
+
+
+@pytest.mark.parametrize("slot", ["{id}", "{operation}"])
+def test_an_item_is_not_searched_by_a_name_that_changes(start, slot):
+    """Removing the item is another operation, so a search by that name would find nothing."""
+    options = creating_with_status(NAMED)
+
+    def change(text):
+        return options["change"](text).replace(
+            'marker = "{marker}" } }', f'marker = "{{marker}}", name = "{slot}" }} }}'
+        )
+
+    with pytest.raises(CaseError, match=re.escape(f"{slot} cannot be used")):
+        start(NOWHERE, **options | {"change": change})
+
+
+def test_the_check_of_a_manual_change_has_no_names_to_fill_in(start):
+    old = 'settings/orders_write" }'
+    with pytest.raises(CaseError, match=re.escape("{marker} cannot be used")):
+        start(NOWHERE, change=lambda text: text.replace(old, 'settings/{marker}" }'))

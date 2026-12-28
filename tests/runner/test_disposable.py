@@ -1,6 +1,7 @@
 """Environments where leftovers are safe. Every reading still starts from the same conditions."""
 
 import json
+from dataclasses import replace
 
 import pytest
 from practice_shop import (
@@ -16,6 +17,7 @@ from practice_shop import (
 from started_case import REGION
 
 from whodiffit.case import CaseError
+from whodiffit.runner.checks import HiddenReply
 from whodiffit.runner.guard import Refused
 from whodiffit.runner.runner import CaseStopped
 
@@ -104,6 +106,24 @@ def test_a_reset_that_puts_the_change_back_is_noticed(tmp_path, start):
         assert (test["state"], test["valid"]) == ("unfinished", 0)
         assert "The reset also put back a setting" in test["invalid_reason"]
         assert region_of(api) == "us"
+    assert states(started) == ["restored"]
+
+
+def test_a_failed_look_after_the_readings_is_not_blamed_on_the_reset(tmp_path, start):
+    with failing_region(tmp_path) as api:
+        started = start(api.address, **disposable(reset_with()))
+        send, tested = started.sender.send, []
+
+        def failing(planned, **row):
+            sent = send(planned, **row)
+            tested.extend([planned] if row["purpose"] == "test" else [])
+            is_look = row["purpose"] == "confirm_applied" and tested
+            return replace(sent, reply=HiddenReply(500)) if is_look else sent
+
+        started.sender.send = failing
+        assert started.runner.prove(region_cause(started)) == "Unconfirmed"
+    (test,) = started.database.select("tests")
+    assert "could not show that a changed setting was still in place" in test["invalid_reason"]
     assert states(started) == ["restored"]
 
 

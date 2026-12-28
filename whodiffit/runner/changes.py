@@ -27,7 +27,7 @@ from whodiffit.compare import MISSING, Found, compare_setups, find, names_in, po
 from whodiffit.db import Database
 from whodiffit.limits import LimitReached, Limits, LimitUsed, LimitValues, elapsed
 from whodiffit.redact import Hidden, Hider, SecretFound, has_hidden_value
-from whodiffit.runner.checks import HiddenReply, hidden_path
+from whodiffit.runner.checks import HiddenReply, asked_wait, hidden_path
 from whodiffit.runner.guard import (
     EXAMPLE,
     Access,
@@ -74,7 +74,7 @@ class Change:
     path: str | None  # None for a created item
     definition: Definition
     state: str = "recorded"
-    is_accepted: bool = False  # the API said that it created the item
+    is_accepted: bool = False  # the API, or the user, said that the change was made
     ended_at: float = 0.0  # when the last request was answered or given up
 
 
@@ -132,6 +132,8 @@ class Changes:
         self._is_all_undone = True  # of what was undone since the last `undo_all`
         # Set when a reply could not be hidden safely. After that, only undoing goes on.
         self.is_unsafe = False
+        # Whether the last `send_tested` already waited as long as a rate-limit reply asked for.
+        self.has_waited = False
 
     # --- What the engine calls
 
@@ -150,11 +152,14 @@ class Changes:
         self._sender.check_test(Planned(role, f"check {path}"), test_id)
         # The undo can only write the value from the case file, so that must be what is there now.
         if self._look(change, "read_original", "normal") != "original":
-            raise NotAsExpected("A setting did not have the value from the case file.")
+            raise NotAsExpected(
+                "A setting did not have the value from the case file, or its check gave no clear "
+                "answer, so it was not changed."
+            )
         self._record(change)
         self._save(change, "attempted")
         try:
-            is_done = self._act(change, "apply")
+            is_done = change.is_accepted = self._act(change, "apply")
         except LimitReached, Refused:
             self._save(change, "restored", {"by": "the program", "because": "it was not sent"})
             raise
@@ -177,6 +182,7 @@ class Changes:
         confirmed as gone, or the changed settings were undone before the user was asked about it.
         """
         self._refuse_if_unsafe()
+        self.has_waited = False
         definition = self._case.rules.created_item
         if definition is None:
             return self._sender.send(planned, test_id=test_id, **row)
@@ -198,19 +204,21 @@ class Changes:
             self._save(change, "applied")
         else:
             self._save(change, "unknown")
+        self._wait_as_asked(reply)
         still_changed = len(self._open)
-        if not self._undo(change):
-            self._open.remove(change)  # it had its one try
+        is_removed = self._undo(change)
+        is_unchanged = len(self._open) == still_changed
+        self._open.remove(change)  # it had its one try
+        if not is_removed:
             self._is_all_undone = False
             return None
         self._limits.release_undo(held)
-        return sent if len(self._open) == still_changed else None
+        return sent if is_unchanged else None
 
-    def are_still_made(self) -> bool:
-        """Look once at every changed setting. A reset must not have put it back."""
-        return all(
-            self._look(change, "confirm_applied", "normal") == "changed" for change in self._open
-        )
+    def look_again(self) -> Seen:
+        """Look once at every changed setting. The first that is not `changed` is returned."""
+        looks = (self._look(change, "confirm_applied", "normal") for change in self._open)
+        return next((seen for seen in looks if seen != "changed"), "changed")
 
     def undo_all(self) -> bool:
         """Undo everything that is still changed, the last change first. True if all is restored.
@@ -227,8 +235,18 @@ class Changes:
         """Also comes before each question to the user while undoing `asking`.
 
         A person can take longer than the time held back, so nothing else may wait for the answer.
+        Only manual changes wait for each other, because each of them needs that person anyway.
         """
-        while others := [change for change in self._open if change is not asking]:
+
+        def must_go_first(change: Change) -> bool:
+            if asking is None:
+                return True
+            if change is asking or change.path is None:  # an item here is being removed right now
+                return False
+            is_manual = isinstance(change.definition, ManualChange)
+            return not (is_manual and isinstance(asking.definition, ManualChange))
+
+        while others := [change for change in self._open if must_go_first(change)]:
             self._open.remove(others[-1])
             if not self._undo(others[-1]):
                 self._is_all_undone = False
@@ -298,7 +316,8 @@ class Changes:
             return self._try_to_undo(change)
         except LimitReached, Refused:
             # Nothing more was sent. An unknown outcome stays unknown, and both block the target.
-            if change.state != "unknown":
+            is_made_by_user = isinstance(change.definition, ManualChange) and change.is_accepted
+            if change.state != "unknown" or is_made_by_user:
                 self._save(change, "not_restored")
             return False
 
@@ -309,7 +328,8 @@ class Changes:
             seen = self._look(change, "confirm_restored", "reserve")
             if seen != "changed":
                 # If the API said that the item exists, not finding it proves nothing.
-                is_restored = seen == "original" and not change.is_accepted
+                is_hidden = change.path is None and change.is_accepted
+                is_restored = seen == "original" and not is_hidden
                 self._save(change, "restored" if is_restored else "not_restored")
                 return is_restored
         self._save(change, "undoing")
@@ -328,6 +348,9 @@ class Changes:
         """Whether the last request can have no more effect. A normal value alone proves nothing."""
         seen = self._look(change, "confirm_restored", "reserve")
         definition = change.definition
+        if wanted == "changed" == seen and change.is_accepted:  # only its check came too late
+            self._save(change, "applied")
+            return True
         if definition.finished_when_seen and seen == wanted:
             self._save(change, "unknown", {"by": "a check", "because": "its effect was seen"})
             return True
@@ -352,6 +375,8 @@ class Changes:
             )
         if settled is None:
             return False
+        if settled["by"] != "time":  # it has ended, but its effect may still have to spread
+            self._wait(definition.wait_seconds, "reserve")
         self._save(change, "unknown", settled)
         return True
 
@@ -428,6 +453,8 @@ class Changes:
 
     def _confirm(self, change: Change, wanted: Seen, purpose: str, limit: LimitUsed) -> bool:
         for number in range(change.definition.most_checks):
+            if self.is_unsafe and limit == "normal":
+                return False
             if number:
                 self._wait(change.definition.wait_seconds, limit)
             if self._look(change, purpose, limit) == wanted:
@@ -439,6 +466,13 @@ class Changes:
             if limit == "normal":  # waiting may not use the time held back for undoing
                 self._limits.check_time(seconds)
             self._sleep(seconds)
+
+    def _wait_as_asked(self, reply: HiddenReply) -> None:
+        """If the API limits the rate, a search for the item would be refused too."""
+        seconds = asked_wait(reply, self._now()) if reply.status == 429 else None
+        if seconds is not None and seconds <= self._limits.seconds_left():
+            self._sleep(seconds)
+            self.has_waited = True
 
     def _refuse_if_unsafe(self) -> None:
         if self.is_unsafe:
@@ -513,7 +547,6 @@ def target_of(
     another address, value, check, waiting time or way to settle than the user approved.
     """
     names = ["find item", "remove item"] if path is None else [f"check {path}", f"undo {path}"]
-    names.append(f"status {path or 'item'}")
     of_all_changes = ("templates", "values", "swaps", "manual")
     recovery = [
         {name: part for name, part in plan.items() if name not in of_all_changes},
@@ -568,6 +601,7 @@ def check_restored(
     ask_text: AskText,
     lookup: Lookup = look_up,
     now: Callable[[], float] = time.time,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> dict[int, bool]:
     """Check each leftover once. It never changes anything itself. Returns which are restored."""
     found = leftovers(database, case_id)
@@ -637,6 +671,8 @@ def check_restored(
                 )
             if settled is None:
                 continue
+            if settled["by"] != "time":
+                sleep(definition.wait_seconds)
             database.update("changes", change["id"], settled_by=access.hider.hide_json(settled))
         try:
             reply = sender.send(planned, **options).reply

@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from dataclasses import replace
 from itertools import groupby
 
 import pytest
@@ -17,12 +18,14 @@ from practice_shop import (
     region_of,
     states,
 )
+from small_server import SmallServer, reply
 from started_case import REGION, with_change
 from table_api import TableApi, with_headers
 
 from practice_api.launcher import PracticeApi
 from whodiffit.redact import SecretFound
 from whodiffit.runner.checks import HiddenReply
+from whodiffit.runner.guard import Planned
 from whodiffit.runner.proof import work_out
 from whodiffit.runner.runner import CaseStopped, asked_wait, in_order
 
@@ -457,6 +460,45 @@ def test_items_of_the_tested_request_are_removed_after_every_reading(tmp_path, s
     assert states(started) == ["restored"] * 16
 
 
+@pytest.mark.parametrize("number", [1, 8])  # also if the other seven readings were enough
+def test_an_unsafe_reply_stops_the_case_after_the_item_is_removed(tmp_path, start, number):
+    with allowed_to_create(tmp_path) as api:
+        started = start(api.address, **creating())
+        send, tested = started.sender.send, []
+
+        def unsafe(planned, **row):
+            sent = send(planned, **row)
+            tested.extend([planned] if row["purpose"] == "test" else [])
+            if row["purpose"] == "test" and len(tested) == number:
+                raise SecretFound("made-up-secret")
+            return sent
+
+        started.sender.send = unsafe
+        with pytest.raises(CaseStopped, match="could not be hidden safely"):
+            started.runner.check_start()
+        methods = [request["method"] for request in api.requests()]
+        # settled, seen, removed, gone
+        assert methods[-5:] == ["POST", "GET", "GET", "DELETE", "GET"]
+        assert methods.count("POST") == number
+    assert set(states(started)) == {"restored"}
+    (test,) = started.database.select("tests")
+    assert (test["state"], test["valid"]) == ("unfinished", 0)
+
+
+def test_the_user_is_asked_only_once_about_an_item(tmp_path, start):
+    asked = []
+    with allowed_to_create(tmp_path, ("lost reply", LATE)) as api:
+        started = start(
+            api.address,
+            timeout=SHORT,
+            ask_text=lambda question: asked.append(question) or "",
+            **creating(settling="", timeout=SHORT),
+        )
+        with pytest.raises(CaseStopped):
+            started.runner.check_start()
+    assert len(asked) == 1 and states(started) == ["unknown"]
+
+
 def test_a_start_that_is_not_approved_stops_the_case(tmp_path, start):
     with allowed_to_create(tmp_path) as api:
         started = start(api.address, **creating(), answers=(True, True, True, False))
@@ -573,3 +615,109 @@ def test_the_wait_that_a_reply_asks_for(start, text, seconds):
     headers = {} if text is None else {"retry-after": text}
     reply = HiddenReply(429, hider.hide_json({"status": 429, "headers": headers, "body": {}}))
     assert asked_wait(reply, now=100) == seconds
+
+
+def test_a_rate_limit_is_waited_for_before_the_item_is_searched(start):
+    """A search during the limit would be refused too, and that would block the target."""
+    limited = reply(b'{"code": "slow_down"}', "429 Too Many Requests", "retry-after: 30\r\n")
+    none, waits = reply(b'{"orders": []}'), []
+    with SmallServer() as server:
+        started = start(server.address, **creating(), sleep=waits.append)
+        server.replies = [limited, lambda: iter([none if waits else limited]), none]
+        test = started.approve_test("tested", "find item", "remove item")
+        sent = started.changes.send_tested(Planned("failing"), test, purpose="test")
+        assert sent.reply.status == 429
+    assert [wait for wait in waits if wait] == [30]
+    assert states(started) == ["restored"]
+
+
+@pytest.mark.parametrize(
+    ("asked", "waited"), [(["30"], [30]), (["4000"], []), (["30", "4000"], [30])]
+)
+def test_a_rate_limit_is_waited_for_once_and_only_if_it_fits(tmp_path, start, asked, waited):
+    waits, left = [], list(asked)
+    with allowed_to_create(tmp_path) as api:
+        started = start(api.address, **creating(), sleep=waits.append)
+        send = started.sender.send
+
+        def limited(planned, **row):
+            sent = send(planned, **row)
+            if planned.template != "tested" or not left:
+                return sent
+            headers = {"retry-after": left.pop(0)}
+            content = {"status": 429, "headers": headers, "body": {"code": "slow"}}
+            return replace(sent, reply=HiddenReply(429, started.access.hider.hide_json(content)))
+
+        started.sender.send = limited
+        if "4000" not in asked:
+            started.runner._start("working")
+        else:
+            with pytest.raises(CaseStopped, match="longer than the time that was left"):
+                started.runner._start("working")
+    assert [wait for wait in waits if wait] == waited
+    assert set(states(started)) == {"restored"}
+
+
+def test_the_start_goes_on_after_the_user_settled_a_lost_reply(tmp_path, start):
+    """The items of earlier readings are gone already, so nothing had to be undone early."""
+    with allowed_to_create(tmp_path, *[("normal", 0)] * 2, ("lost reply", LATE)) as api:
+        options = creating(settling="", timeout=SHORT)
+        started = start(
+            api.address, timeout=SHORT, ask_text=lambda question: "the audit log", **options
+        )
+        started.runner._start("working")
+    (test,) = started.database.select("tests")
+    assert (test["state"], test["valid"], test["result"]) == ("finished", 1, P)
+    assert set(states(started)) == {"restored"}
+
+
+FAILED_CHECK = {"limited": 429, "error": 500}
+
+
+@pytest.mark.parametrize("status", FAILED_CHECK.values(), ids=FAILED_CHECK)
+def test_a_check_that_fails_is_not_called_a_wrong_value(tmp_path, start, status):
+    with practice_shop(tmp_path) as api:
+        started = start(api.address)
+        send = started.sender.send
+
+        def failing(planned, **row):
+            sent = send(planned, **row)
+            is_check = planned.template == f"check {REGION}"
+            return replace(sent, reply=HiddenReply(status)) if is_check else sent
+
+        started.sender.send = failing
+        assert started.runner.prove(region_cause(started)) == "Unconfirmed"
+        assert not any(r["method"] == "PUT" for r in api.requests())
+    (row,) = started.database.select("causes")
+    assert "or its check gave no clear answer" in row["label_reason"]
+
+
+@pytest.mark.parametrize("purpose", ["read_original", "confirm_applied"])
+def test_an_unsafe_check_stops_the_case(tmp_path, start, purpose):
+    with practice_shop(tmp_path) as api:
+        started = start(api.address)
+        send, unsafe = started.sender.send, []
+
+        def leaking(planned, **row):
+            sent = send(planned, **row)
+            if row["purpose"] == purpose:
+                unsafe.append(planned)
+                raise SecretFound("made-up-secret")
+            return sent
+
+        started.sender.send = leaking
+        with pytest.raises(CaseStopped, match="could not be hidden safely"):
+            started.runner.prove(region_cause(started))
+        assert len(unsafe) == 1 and region_of(api) == "us"
+    (test,) = started.database.select("tests")
+    assert "could not be hidden safely" in test["invalid_reason"]
+
+
+def test_a_second_cause_can_be_added_if_a_value_is_a_list(start):
+    options = with_headers("a", "b")
+    options["working"]["settings"] = {"regions": ["us", "eu"]}
+    options["failing"]["settings"] = {"regions": ["us"]}
+    runner = start(NOWHERE, **options).runner
+    causes = [runner.add_cause([unit], "search") for unit in runner.units]
+    assert causes == [1, 2, 3]
+    assert [runner.add_cause([unit], "search") for unit in runner.units] == causes
