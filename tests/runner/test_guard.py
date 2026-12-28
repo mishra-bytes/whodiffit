@@ -14,6 +14,7 @@ from started_case import REGION, TOKENS, StartedCase
 
 from whodiffit.case import CaseError
 from whodiffit.db import open_database
+from whodiffit.redact import UnsafeValue
 from whodiffit.runner import http
 from whodiffit.runner.changes import target_of
 from whodiffit.runner.guard import (
@@ -57,6 +58,14 @@ def with_body(body):
     for setup in pair:
         setup["request"] |= {"method": "POST", "body": copy.deepcopy(body)}
     return dict(zip(("working", "failing"), pair, strict=True))
+
+
+def test_a_listed_value_that_is_a_name_in_the_approval_is_refused(start, server):
+    """The questions to the user could not be written, because the name would be hidden."""
+    for name in ("address", "templates"):
+        with pytest.raises(UnsafeValue, match="Use a different test value"):
+            start(change=lambda text, name=name: f'hidden_values = ["{name}"]\n{text.lstrip()}')
+    assert server.requests == []
 
 
 # --- Something changes the request after it was built

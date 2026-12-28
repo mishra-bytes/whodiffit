@@ -102,8 +102,13 @@ def evidence_files(folder: Path, kind: Literal["logs", "docs"]) -> list[str]:
         return []
     if top.is_symlink() or not top.is_dir():
         raise CaseError(f"{kind} must be an ordinary folder.")
+
+    def not_readable(problem: OSError) -> None:
+        name = Path(problem.filename).relative_to(folder).as_posix()
+        raise CaseError(f"{shown(name)} cannot be read.") from None
+
     names = []
-    for current, folders, files in os.walk(top):  # does not go into linked folders
+    for current, folders, files in os.walk(top, onerror=not_readable):  # not into linked folders
         for name in [*folders, *files]:
             path = Path(current, name)
             relative = path.relative_to(folder).as_posix()
@@ -160,7 +165,15 @@ def is_reply_pointer(path: str) -> str:
     return path
 
 
+def with_small_names(headers: dict[str, str]) -> dict[str, str]:
+    small = {name.lower(): value for name, value in headers.items()}
+    if len(small) != len(headers):
+        raise ValueError("a header name appears twice")
+    return small
+
+
 Seconds = Annotated[float, Field(ge=0, le=3600)]
+Headers = Annotated[dict[str, str], AfterValidator(with_small_names)]
 
 
 class Request(Strict):
@@ -175,7 +188,7 @@ class Request(Strict):
     method: Literal["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]
     path: str
     query: dict[str, str | list[str]] = {}
-    headers: dict[str, str] = {}
+    headers: Headers = {}
     body: JsonValue = None  # `has_body` tells a missing body from an explicit null
 
     @property
@@ -189,18 +202,10 @@ class Request(Strict):
             raise ValueError("the path must start with / and have no query. Use `query` for that")
         return path
 
-    @field_validator("headers")
-    @classmethod
-    def header_names_ignore_case(cls, headers: dict[str, str]) -> dict[str, str]:
-        small = {name.lower(): value for name, value in headers.items()}
-        if len(small) != len(headers):
-            raise ValueError("a header name appears twice")
-        return small
-
 
 class Response(Strict):
     status: int = Field(ge=100, le=599)
-    headers: dict[str, str] = {}
+    headers: Headers = {}
     body: JsonValue = None
 
 
@@ -620,7 +625,7 @@ class Case:
         known += [Known(value, fields=fields) for value in self.rules.hidden_values]
         for target in self.rules.targets.values():
             for name, value in target.resources.items():
-                known.append(Known(value, fields=fields | {name}))
+                known.append(Known(value, fields=fields | {name, name.lower()}))
         for setup in self.setups.values():
             known += map(Known, values_in_secret_fields(setup.model_dump()))
         return known

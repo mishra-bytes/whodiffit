@@ -41,10 +41,14 @@ SECRET_FIELD_NAME = re.compile(rf"{SECRET_FIELD}$", re.IGNORECASE)
 SCHEME = r"(?:(?:bearer|basic|digest|token)[ \t]+)?"
 SCHEME_AND_REST = re.compile(rf"({SCHEME})(.*)", re.IGNORECASE | re.DOTALL)
 
+BLOCK_SIGN = r"[|>][-+\d]{0,2}[ \t]*+(?:#[^\r\n]*+)?(?=\r?\n)"
+BLOCK_LINE = r"(?:[ \t]*+\r?\n)*+(?P=indent)[ \t]++\S[^\r\n]*+"  # after any empty lines
+
 # Each of these reads any text in a time that grows only with its length. Group 1 is the secret.
 SECRET_SHAPES = [
     re.compile(
-        r"(-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z))",
+        r"(-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----.*?"
+        r"(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|\Z))",
         re.DOTALL,
     ),
     re.compile(r"\bbearer(?:[ \t]+|%20|\+)([^\s\"',;<>\\\x00]+)", re.IGNORECASE),
@@ -57,7 +61,8 @@ SECRET_SHAPES = [
     # A sign-in header with another scheme, such as `ApiKey ...`. Its value can have many parts, so
     # everything up to the end of the line is hidden.
     re.compile(
-        r"authorization\\*[\"']?[ \t]*[:=][ \t]*+(?!(?:bearer|basic|token)[ \t])"
+        r"authorization\\*[\"']?[ \t]*[:=][ \t]*+"
+        r"(?!(?:bearer|basic|token|null|none|true|false)[ \t])"
         r"([a-z][\w-]*+[ \t]+[^\s\x00][^\r\n]*)",
         re.IGNORECASE,
     ),
@@ -65,7 +70,10 @@ SECRET_SHAPES = [
     re.compile(
         # In JSON, the value can be on the next line.
         SECRET_FIELD + r"(?:\\*\"\s*:\s*+|\\*[\"']?[ \t]*[:=][ \t]*+)"
-        r"(?!(?:null|none|true|false)(?:[\s&,;\"'}\]\\\x00]|\Z))"
+        r"(?!(?:null|none|true|false)[)>|.:]*+(?:[\s&,;\"'}\]\\\x00]|\Z))"
+        rf"(?!{BLOCK_SIGN})"
+        # Python shows bytes as `b'...'`.
+        r"(?:[bru]{1,2}(?=\\*[\"']))?+"
         r"(?:"
         rf"\"{SCHEME}((?:[^\"\\\r\n]|\\.)+)"
         rf"|'{SCHEME}((?:[^'\\\r\n]|\\.)+)"
@@ -74,6 +82,19 @@ SECRET_SHAPES = [
         r"(?=(?<!\\)(?P=slashes)(?P=mark)|(?<!\\)\"|[\r\n]|\Z)"
         rf"|{SCHEME}([^\s&,;\"'}}\]\\\x00]+)"
         r")",
+        re.IGNORECASE,
+    ),
+    # A text over several lines in YAML, such as `password: |`. It ends at a line that starts no
+    # further to the right than its field.
+    re.compile(
+        rf"^(?P<indent>[ \t]*+)(?:- [ \t]*+)?[\"']?[\w.-]*?{SECRET_FIELD}[\"']?[ \t]*:[ \t]*+"
+        rf"{BLOCK_SIGN}\r?\n({BLOCK_LINE}(?:\r?\n{BLOCK_LINE})*+)",
+        re.IGNORECASE | re.MULTILINE,
+    ),
+    # A header as Python shows it, such as `(b'cookie', b'...')`.
+    re.compile(
+        rf"\([bru]{{0,2}}[\"'][\w-]*?{SECRET_FIELD}[\"'],[ \t]*+[bru]{{0,2}}"
+        r"(?:\"((?:[^\"\\\r\n]|\\.)+)\"|'((?:[^'\\\r\n]|\\.)+)')",
         re.IGNORECASE,
     ),
 ]
@@ -106,7 +127,7 @@ CUT_OFF = re.compile(rf"\s*+{CUT_PART}\Z|[ \t]*+{CUT_PART}(?=[\r\n])")
 # marks has lost its own backslash. The same is true if a letter comes right after the mark.
 NEXT_IS_ESCAPED = r"(?:[^\"\\\r\n]|\\++[^\"\\\r\n])*+\\+\""
 IS_NOT_THE_END = re.compile(rf"\"(?:[^\s,;:)}}\]&.<>\\]|{NEXT_IS_ESCAPED})")
-JSON_IS_NOT_THE_END = re.compile(NEXT_IS_ESCAPED)
+MARK_OR_LINE_END = re.compile(r"[\"\r\n]|\Z")
 ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))", re.DOTALL)
 ESCAPED = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
 
@@ -199,13 +220,25 @@ def encoded(value: str, user_name: str | None) -> list[str]:
     return forms + [form.replace("~", "~0").replace("/", "~1") for form in forms[:4]]
 
 
-def in_an_address(value: str) -> re.Pattern:
-    """This value in an address, whichever of its characters are written as codes such as `%2F`."""
+def in_codes(value: str) -> re.Pattern:
+    """This value, whichever of its characters are written as codes such as `%2F` or `\\u002f`.
+
+    Text can be escaped several times, so there can be many backslashes. Their number has a limit,
+    so that a text with nothing else is read in a short time.
+    """
     signs = []
-    for sign in value:
-        code = "".join(f"%{byte:02X}" for byte in sign.encode())
+    for match in re.finditer(r"\\+|[^\\]", value):
+        sign, count = match[0], len(match[0])
+        if sign[0] == "\\":
+            signs.append(rf"(?:(?i:(?:%5C){{{count}}})|(?:\\{{1,15}}u005[cC]){{{count}}}")
+            signs.append(rf"|\\{{{count},{16 * count}}})")
+            continue
+        in_address = "".join(f"%{byte:02X}" for byte in sign.encode())
+        units = sign.encode("utf-16-be").hex(" ", 2).split()
+        in_json = "".join(rf"\\{{1,15}}u(?i:{unit})" for unit in units)
         plus = r"|\+" if sign == " " else ""
-        signs.append(f"(?:{re.escape(sign)}|(?i:{code}){plus})")
+        slashes = r"\\{0,15}" if sign in '"/' and signs else ""
+        signs.append(rf"(?:{slashes}{re.escape(sign)}|(?i:{in_address})|{in_json}{plus})")
     return re.compile("".join(signs))
 
 
@@ -223,7 +256,7 @@ class Hider:
 
     def __init__(self, known_values: list[Known]):
         self._forms: list[str] = []  # every spelling that is hidden wherever it is found
-        self._addresses: list[re.Pattern] = []  # the same values, as an address can write them
+        self._in_codes: list[re.Pattern] = []  # the same values, with characters written as codes
         self._names: dict[tuple[str, str], str] = {}  # ("text" or "json", exact spelling) to name
         self._short: dict[tuple[str, str], Known] = {}  # (field, value) of IDs that are too short
         self._short_in_text: list[tuple[re.Pattern, re.Pattern]] = []  # such a field, and the value
@@ -264,7 +297,7 @@ class Hider:
             )
         else:
             self._forms += forms
-            self._addresses += map(in_an_address, as_unicode(known.value))
+            self._in_codes += map(in_codes, as_unicode(known.value))
         if ("text", known.value) in self._names:
             return  # the same value was listed twice, and keeps its first name
         if known.role is not None and (known.role not in ROLES or known.role in self._roles):
@@ -345,7 +378,7 @@ class Hider:
     def _stretches(self, raw: str, more: list[Place]) -> list[Place]:
         """Where the secrets are. Secrets that overlap become one stretch."""
         found = [*more, *self._secrets(raw)]
-        found += [(*match.span(), False) for match in self._in_addresses(raw)]
+        found += [(*match.span(), False) for match in self._with_codes(raw)]
         for form in self._forms:
             start = raw.find(form)
             while start != -1:
@@ -360,10 +393,13 @@ class Hider:
                 stretches.append((start, end, is_part))
         return stretches
 
-    def _in_addresses(self, text: str) -> Iterator[re.Match]:
-        if "%" in text or "+" in text:
-            for address in self._addresses:
-                yield from address.finditer(text)
+    def _with_codes(self, text: str) -> Iterator[re.Match]:
+        if "%" in text or "+" in text or "\\u" in text:
+            for value in self._in_codes:
+                start = 0
+                while match := value.search(text, start):
+                    yield match
+                    start = match.start() + 1
 
     def _secrets(self, text: str) -> list[Place]:
         """Secrets that are found by their field name or their shape, and short IDs."""
@@ -416,7 +452,9 @@ class Hider:
         """The secrets that `_hide_value` would hide, in JSON that stays as it is written."""
         if not self._short and not HAS_A_SECRET.search(text, start, end):
             return
-        opened: list[tuple[str, str]] = []  # each open bracket, and the field that it is in
+        # Each open bracket, the field that it is in, and where it is. Then, for an object that is a
+        # name with its value: whether the name is a secret field, and what to hide in the value.
+        opened: list[tuple[str, str, int, list[bool], list[Place]]] = []
         name, is_key, position = "", False, start
         secret: tuple[int, int] | None = None  # where a secret list or object starts, and its depth
         while position < end:
@@ -426,13 +464,17 @@ class Hider:
             if sign in ("[", "{"):
                 if secret is None and SECRET_FIELD_NAME.search(name):
                     secret = match.start(3), len(opened)
-                opened.append((sign, name))
+                opened.append((sign, name, match.start(3), [], []))
                 is_key = sign == "{"
             elif sign in ("]", "}"):
-                _, name = opened.pop()
+                _, name, first, is_pair, in_value = opened.pop()
+                if secret is None and is_pair:
+                    yield from in_value
                 if secret is not None and secret[1] == len(opened):
                     yield secret[0], position, False
                     secret = None
+                if opened and opened[-1][0] == "{" and name.lower() == "value":
+                    opened[-1][4].append((first, position, False))
                 is_key = False
             elif sign is not None:
                 is_key = sign == "," and opened[-1][0] == "{"
@@ -446,11 +488,19 @@ class Hider:
                     places = self._stretches(value, [])
                 else:
                     places = self._secrets_in_value(value, name)
+                    if opened[-1][0] == "{" and names_a_secret(name, value):
+                        opened[-1][3].append(True)
+                    if opened[-1][0] == "{" and name.lower() == "value":
+                        hidden = self._secrets_in_value(value, "secret")
+                        opened[-1][4].extend(
+                            (first + at[a], first + at[b], part) for a, b, part in hidden
+                        )
                 yield from ((first + at[a], first + at[b], part) for a, b, part in places)
-            elif other not in ("true", "false", "null") and (
-                SECRET_FIELD_NAME.search(name) or (name, other) in self._short
-            ):
-                yield *match.span(2), False
+            elif other not in ("true", "false", "null"):
+                if opened[-1][0] == "{" and name.lower() == "value":
+                    opened[-1][4].append((*match.span(2), False))
+                if SECRET_FIELD_NAME.search(name) or (name, other) in self._short:
+                    yield *match.span(2), False
 
     def _secrets_in_value(self, value: str, name: str) -> list[Place]:
         if not value:
@@ -494,7 +544,10 @@ class Hider:
             return self._name("json", json.dumps(value, sort_keys=True))
         if isinstance(value, dict):
             hide = self.hide_ai if names_stay else self.hide
-            return {hide(k).text: self._hide_value(v, k, names_stay) for k, v in value.items()}
+            return {
+                hide(k).text: self._hide_value(v, field, names_stay)
+                for k, field, v in fields(value)
+            }
         if isinstance(value, list):
             return [self._hide_value(item, field_name, names_stay) for item in value]
         spelling = value if isinstance(value, str) else json.dumps(value)
@@ -513,7 +566,7 @@ class Hider:
     def second_check(self, text: str | Hidden) -> str:
         """The complete text, checked again just before it is saved, shown or sent."""
         text = text.text if isinstance(text, Hidden) else text
-        if any(form in text for form in self._forms) or any(self._in_addresses(text)):
+        if any(form in text for form in self._forms) or any(self._with_codes(text)):
             raise SecretFound("A secret was still visible, so the text was thrown away.")
         return text
 
@@ -522,6 +575,21 @@ def field_of(path: Sequence[str]) -> str:
     """The name that says what a value is, from the names of the fields that it is in."""
     secret_fields = [name for name in path if SECRET_FIELD_NAME.search(name)]
     return (secret_fields or [name for name in path if not name.isdigit()] or [""])[-1]
+
+
+def names_a_secret(field_name: str, value: JsonValue) -> bool:
+    """Whether this is the name in a pair such as `{"name": "Cookie", "value": "..."}`."""
+    is_name = field_name.lower() in ("name", "key") and isinstance(value, str)
+    return is_name and bool(SECRET_FIELD_NAME.search(value))
+
+
+def fields(document: dict[str, JsonValue]) -> list[tuple[str, str, JsonValue]]:
+    """Each key, the name that says what its value is, and the value."""
+    is_pair = any(names_a_secret(key, value) for key, value in document.items())
+    return [
+        (key, "secret" if is_pair and key.lower() == "value" else key, value)
+        for key, value in document.items()
+    ]
 
 
 def secret_shapes(text: str) -> list[Place]:
@@ -724,11 +792,13 @@ def inner_texts(
                 broken.append((part.start(), done, "broken"))
         if IS_NOT_THE_END.match(text, position):
             broken.append((part.start(), REST_OF_LINE.match(text, position).end(), "broken"))
-    joined = []
+    joined, mark = [], -1
     for start, end, kind in sorted([*places, *escaped]):
         if joined and start < joined[-1][1]:
             continue
-        if kind == "json" and JSON_IS_NOT_THE_END.match(text, end):
+        if mark < end:  # the next quotation mark or line end, looked for only once
+            mark = MARK_OR_LINE_END.search(text, end).start()
+        if kind == "json" and mark > end and text[mark - 1 : mark + 1] == '\\"':
             kind = "escaped"
             broken.append((start, REST_OF_LINE.match(text, end).end(), "broken"))
         joined.append((start, end, kind))
@@ -784,7 +854,7 @@ def _checked_value(value: JsonValue, field_name: str) -> JsonValue:
         name = LOOKS_LIKE_A_NAME.fullmatch(rest)
         return value if name and not name[1].startswith("literal:") else LEFT_OUT
     if isinstance(value, dict):
-        return {without_secrets(key): _checked_value(v, key) for key, v in value.items()}
+        return {without_secrets(k): _checked_value(v, field) for k, field, v in fields(value)}
     if isinstance(value, list):
         return [_checked_value(item, field_name) for item in value]
     return without_secrets(value) if isinstance(value, str) else value
@@ -854,7 +924,7 @@ def is_left_out(name: re.Match) -> bool:
 def values_in_secret_fields(document: JsonValue, is_secret: bool = False) -> Iterator[str]:
     """Texts under a field name such as `api_key`. They can appear elsewhere under another name."""
     if isinstance(document, dict):
-        for name, value in document.items():
+        for _, name, value in fields(document):
             yield from values_in_secret_fields(
                 value, is_secret or bool(SECRET_FIELD_NAME.search(name))
             )

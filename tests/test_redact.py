@@ -288,6 +288,22 @@ def test_hidden_text_is_never_hidden_again(hider):
         ("password=true-horse, n=1", "password=[HIDDEN_1], n=1"),
         ("token: null.abc", "token: [HIDDEN_1]"),
         ("password: true, token=none", "password: true, token=none"),
+        ("Authorization: none for this request", "Authorization: none for this request"),
+        ("sent (token=null). password: none.", "sent (token=null). password: none."),
+        ("<token=null> password: none.x", "<token=null> password: [HIDDEN_1]"),
+        ("form={'password': b'abc-1', 'n': b'2'}", "form={'password': b'[HIDDEN_1]', 'n': b'2'}"),
+        ("{'Authorization': b'ApiKey k-1'}", "{'Authorization': b'[HIDDEN_1]'}"),
+        ('password=u"a b"', 'password=u"[HIDDEN_1]"'),
+        (
+            "[(b'host', b'a'), (b'cookie', b'sid=1; b=2'), ('Authorization', 'ApiKey k')]",
+            "[(b'host', b'a'), (b'cookie', b'[HIDDEN_1]'), ('Authorization', '[HIDDEN_2]')]",
+        ),
+        (
+            "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQOY\n-----END PGP PRIVATE KEY BLOCK-----\nx",
+            "[HIDDEN_1]\nx",
+        ),
+        ("a:\n  password: |\n    abc\n\n    d e\n  n: 1", "a:\n  password: |\n[HIDDEN_1]\n  n: 1"),
+        ("- token: >-\n    abc\nb: 1", "- token: >-\n[HIDDEN_1]\nb: 1"),
         ("Set-Cookie: a=b; Path=/\nnext line", "Set-Cookie: [HIDDEN_1]\nnext line"),
         ('{"cookie": "a=b; c=d", "status": 403}', '{"cookie": "[HIDDEN_1]", "status": 403}'),
         ('{"api_key": "two words", "n": 1}', '{"api_key": "[HIDDEN_1]", "n": 1}'),
@@ -330,6 +346,63 @@ def test_secrets_in_json_are_found_by_field_name():
         },
         "has_token": True,
     }
+
+
+def test_each_place_of_a_known_value_in_an_address_is_hidden():
+    """Also if one place starts inside the one before it. Together they are another value."""
+    hidden = Hider([Known("ab-ab-")]).hide("/x?q=ab%2Dab%2Dab%2D&n=1").text
+    assert hidden == "/x?q=[HIDDEN_2]&n=1"
+
+
+@pytest.mark.parametrize("value", ["Ab3&Cd<5ef>gh", "qwer-1234-tyui", 'a/b"c&d\\e', "ab😀cd&e"])
+@pytest.mark.parametrize("backslashes", [1, 3, 7])
+@pytest.mark.parametrize("near", ["", ' "token_type": "x"'])
+def test_a_known_value_is_found_however_its_letters_are_written_as_codes(value, backslashes, near):
+    """Many programs write `&` and `<` in JSON as a code, and any character can be one."""
+    hider = Hider([Known(value, "CUSTOMER_A_TOKEN", is_credential=True)])
+    units = [
+        int.from_bytes(value.encode("utf-16-be")[place : place + 2])
+        for place in range(0, len(value.encode("utf-16-be")), 2)
+    ]
+    sign = "\\" * backslashes
+    all_codes = "".join(f"{sign}u{unit:04x}" for unit in units)
+    some = "".join(
+        chr(unit) if chr(unit).isalnum() and unit < 128 else f"{sign}u{unit:04X}" for unit in units
+    )
+    for written in (all_codes, some):
+        raw = f"INFO got {written} back{near}"
+        hidden = hider.hide_lines(raw).text
+        assert hidden.startswith("INFO got [HIDDEN_") and "back" in hidden
+        assert written not in hidden and hider.second_check(hidden)
+        with pytest.raises(SecretFound):
+            hider.second_check(raw)
+
+
+@pytest.mark.parametrize("name", ["name", "key", "Name"])
+@pytest.mark.parametrize("in_order", [True, False])
+def test_a_value_beside_the_name_of_a_secret_field_is_hidden(name, in_order):
+    """Such as the headers in a file that a browser saved."""
+
+    def pair(field, value):
+        both = {name: field, "value" if name != "Name" else "Value": value}
+        return both if in_order else dict(reversed(both.items()))
+
+    headers = [
+        pair("Authorization", "ApiKey abc-1"), pair("Set-Cookie", "sid=abc-2"),
+        pair("api_key", {"id": ["abc-3"]}), pair("password", 123456), pair("Accept", "json"),
+        pair("token", None),
+    ]  # fmt: skip
+    hider = Hider([])
+    for hidden in (hider.hide_json(headers).text, hider.hide(json.dumps(headers)).text,
+                   hider.hide(f"got {json.dumps(headers)} back").text):  # fmt: skip
+        assert "abc-" not in hidden and "123456" not in hidden
+        assert '"json"' in hidden and "null" in hidden and '"Set-Cookie"' in hidden
+        assert hidden.count("HIDDEN_") == 4
+    checked = check_saved(Hidden(json.dumps(headers)))
+    assert "abc-" not in checked and "123456" not in checked and '"json"' in checked
+    assert {"ApiKey abc-1", "sid=abc-2", "abc-3"} & set(
+        values_in_secret_fields({"settings": headers})
+    ) == {"ApiKey abc-1", "sid=abc-2"}
 
 
 def test_a_short_id_is_hidden_only_in_its_own_field():
@@ -814,6 +887,15 @@ def test_a_text_of_many_signs_is_read_in_a_short_time(piece):
     begin = time.monotonic()
     hider.hide_lines("token: { " + piece * (2_000_000 // len(piece)))
     assert time.monotonic() - begin < 10
+
+
+@pytest.mark.parametrize("start", ['{"token_type":"x","points":[', "token=abc "])
+@pytest.mark.parametrize("piece", ["[1,2],", "[]", '{"a":1} ', "\\u0061", "\\\\", "(b'cookie', "])
+def test_a_line_of_many_small_parts_is_read_in_a_short_time(start, piece):
+    hider = Hider([Known("a&b/c-d", "CUSTOMER_A_TOKEN", is_credential=True)])
+    begin = time.monotonic()
+    hider.hide_lines(start + piece * (1_000_000 // len(piece)))
+    assert time.monotonic() - begin < 5
 
 
 # --- What the AI writes (docs/SECURITY.md section 4.3)

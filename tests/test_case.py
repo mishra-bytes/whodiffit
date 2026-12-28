@@ -162,6 +162,22 @@ def test_a_listed_resource_is_hidden_and_a_short_one_only_in_its_own_field(tmp_p
     assert hidden == {"shelf": "[HIDDEN_2]", "x-shop": "[HIDDEN_2]", "count": "77"}
 
 
+def test_a_short_id_is_hidden_in_every_header_named_after_it(tmp_path):
+    """Capitals do not matter in the name of a header."""
+    credential = 'credential = { name = "CUSTOMER_A_TOKEN" }'
+    text = CASE.replace(credential, f'{credential}\nresources = {{ X-Shelf = "77" }}')
+    _, failing = setups()
+    failing["response"]["headers"] = {"X-Shelf": "77"}
+    case = load_case(write_case(tmp_path / "case", text, failing=failing))
+    headers = case.setups["failing"].response.headers
+    assert headers == {"x-shelf": "77"}
+    hidden = Hider(case.known_values(CREDENTIALS)).hide_json({"headers": headers})
+    assert "77" not in hidden.text
+    failing["response"]["headers"]["x-shelf"] = "78"
+    with pytest.raises(CaseError, match="a header name appears twice"):
+        load_case(write_case(tmp_path / "case", text, failing=failing))
+
+
 # --- Files
 
 
@@ -299,3 +315,15 @@ def test_a_created_item_that_nothing_can_settle_is_refused(tmp_path):
 def test_a_case_cannot_change_the_repeat_rules(tmp_path, name):
     with pytest.raises(CaseError, match="Extra inputs are not permitted"):
         load_case(write_case(tmp_path / "case", f"{name} = 1\n{CASE}"))
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read every folder")
+def test_a_folder_of_logs_that_cannot_be_read_is_not_skipped(folder):
+    closed = folder / "logs" / "closed"
+    closed.mkdir(parents=True)
+    closed.chmod(0)
+    try:
+        with pytest.raises(CaseError, match="logs/closed cannot be read"):
+            evidence_files(folder, "logs")
+    finally:
+        closed.chmod(0o700)

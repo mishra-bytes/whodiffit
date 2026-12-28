@@ -45,7 +45,15 @@ from whodiffit.compare import (
     same,
 )
 from whodiffit.db import Database
-from whodiffit.redact import Hidden, Hider, Known, as_unicode, has_hidden_value, ways_to_write
+from whodiffit.redact import (
+    Hidden,
+    Hider,
+    Known,
+    UnsafeValue,
+    as_unicode,
+    has_hidden_value,
+    ways_to_write,
+)
 
 SHORT = 6  # the length from which a value can be searched for inside other text
 
@@ -809,6 +817,11 @@ def approve_targets(
     check_plans(plans, access)
     for role, plan in plans.items():
         shown = json.loads(hider.hide_json(plan).text)
+        if shown.keys() != plan.keys():
+            raise UnsafeValue(
+                "An ID or a value in `hidden_values` is also a word that whodiffit itself writes, "
+                "so its records would be unreadable. Use a different test value."
+            )
         lines = [
             f"The {role} setup. These are all the requests that this case may send to it.",
             *where(shown),
