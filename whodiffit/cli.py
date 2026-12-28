@@ -22,7 +22,7 @@ from whodiffit.db import CannotStart, Database, ctrl_c_waits, nothing_saved, ope
 from whodiffit.investigation import check_case, investigate, start_case
 from whodiffit.limits import LimitReached
 from whodiffit.redact import Hidden, Hider, SecretFound, UnsafeValue, check_saved
-from whodiffit.report import save_report
+from whodiffit.report import save_report, shown_report
 from whodiffit.runner.changes import check_restored, leftovers
 from whodiffit.runner.guard import Declined, Refused
 
@@ -219,7 +219,7 @@ def show_report(database: Database, case_id: int) -> None:
     if not database.select("reports", case_id=case_id):  # the program crashed before it was saved
         save_report(database, case_id)
     (saved,) = database.select("reports", case_id=case_id)
-    screen.show(check_saved(saved["markdown"]))
+    screen.show(shown_report(saved["markdown"]))
 
 
 @app.command()

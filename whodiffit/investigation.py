@@ -65,6 +65,12 @@ class Started:
     runner: Runner
 
 
+def check_evidence(case: Case) -> None:
+    """A log or document that cannot be used must be found before anything is sent."""
+    for _ in read_evidence(case.folder):
+        pass
+
+
 def start_case(
     case: Case,
     database: Database,
@@ -80,6 +86,7 @@ def start_case(
     ask_secret: AskSecret = no_secret,
 ) -> Started:
     """Everything before the first request. It stops if a target is blocked or the user says no."""
+    check_evidence(case)
     differences = compare_setups(case)
 
     def current_plan(role: Role) -> dict[str, Any]:
@@ -163,6 +170,7 @@ def check_case(
     ask_secret: AskSecret = no_secret,
 ) -> None:
     """`whodiffit check`. It sends nothing. `database` is one that keeps nothing."""
+    check_evidence(case)
     differences = compare_setups(case)
     plans = {role: plan_of(case, differences, role) for role in ROLES}
     case_id = database.insert("cases", state="refused", started_at=time.time())

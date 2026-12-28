@@ -1091,3 +1091,54 @@ def test_a_program_can_finish_a_case_with_only_these_tools(tmp_path, database):
 def only_this_one_matters(server: SettingsApi, name: str):
     normal = server.tested
     return lambda values: normal({name: values[name]})
+
+
+def test_an_error_without_the_usual_code_is_not_taken_for_another_one(table, database):
+    """The code of a new error can be in another place, or it can be missing."""
+    agent = table("ab", None)
+    agent.api.replies |= {
+        "outage": (500, {"message": "database down"}),
+        "no scope": (500, {"error": "invalid_scope"}),
+    }
+    answers = {"failing": "outage", "working": "no scope"}
+    agent.api.answer = lambda bad: (
+        UNCHANGED_OF[agent.api.role] if len(bad) in (0, 2) else answers[agent.api.role]
+    )
+    result = agent.test(agent.suggest("D1")["cause"])
+    shown = [each["reply_from_the_api"] for each in result["replies"] if each["status"] == 500]
+    assert result["different_replies"] == len(shown) == 2
+    assert "database down" in shown[0] and "invalid_scope" in shown[1]
+
+
+def test_every_test_shows_a_reply_before_one_shows_a_second(table):
+    """Such as errors that each have their own number."""
+    agent = table("ab", None)
+    numbers = iter(range(100))
+
+    def answer(bad):
+        if len(bad) in (0, 2):
+            return UNCHANGED_OF[agent.api.role]
+        name = f"{agent.api.role} {next(numbers)}"
+        agent.api.replies[name] = 500, {"message": name}
+        return name
+
+    agent.api.answer = answer
+    result = agent.test(agent.suggest("D1")["cause"])
+    assert result["different_replies"] > 3
+    first, second, _ = (each["reply_from_the_api"] for each in result["replies"])
+    assert "failing" in first and "working" in second
+
+
+def test_a_difference_in_a_group_that_cannot_be_tested_is_not_counted(table):
+    agent = table("abc", None, groups=("ab",), testable=("a", "c"))
+    assert json.loads(agent.tools.first_message())["differences_that_can_be_tested"] == 1
+
+
+def test_smaller_sets_that_the_user_declined_are_not_counted_as_tested(gate):
+    # yes to the three questions at the start and to the four tests of the proof, and then only no
+    agent = gate(answers=(*[True] * 7, *[False] * 20))
+    result = agent.test(agent.suggest("D1", "D2", "D3")["cause"])
+    assert result["label"] == "Verified"
+    smaller = result["made_smaller"]
+    # Both sets with the setting were declined. The one without it changes only the request.
+    assert (smaller["new_sets_tested"], smaller["new_sets_declined"]) == (1, 2)

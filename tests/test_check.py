@@ -318,3 +318,27 @@ def test_a_typed_credential_that_cannot_be_used_stops_the_start(tmp_path, typed,
             environment={},
             ask_secret=lambda question, seconds=None: typed,
         )
+
+
+@pytest.mark.parametrize("content", [b"\xff\xfe not text", None])
+def test_a_log_that_cannot_be_used_is_refused_before_anything_is_sent(check, tmp_path, content):
+    log = tmp_path / "case" / "logs" / "app.log"
+    log.parent.mkdir(parents=True)
+    if content is None:
+        log.symlink_to("/nowhere")
+    else:
+        log.write_bytes(content)
+    problem = "is a link" if content is None else "not UTF-8"
+    with pytest.raises(CaseError, match=problem):
+        check()
+    with SmallServer() as server, open_database() as database:
+        with pytest.raises(CaseError, match=problem):
+            StartedCase(tmp_path / "case", database, server.address)
+        assert server.connections == 0 and database.select("cases") == []
+
+
+def test_a_bad_log_does_not_stop_a_restore(tmp_path):
+    folder = write_case(tmp_path / "case")
+    (folder / "logs").mkdir()
+    (folder / "logs" / "app.log").write_bytes(b"\xff")
+    assert load_case(folder).rules.api

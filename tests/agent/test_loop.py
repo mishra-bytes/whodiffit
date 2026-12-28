@@ -1,5 +1,6 @@
 """The agent's loop (docs/INVESTIGATOR.md sections 3, 5 and 6), with a scripted model."""
 
+import contextlib
 import json
 import os
 import re
@@ -14,11 +15,13 @@ from settings_api import FAILED, PASSED, SettingsApi, settings_case
 from started_case import TOKENS, StartedCase
 from table_api import TableApi, with_headers
 
+from whodiffit import cli
 from whodiffit.agent import loop
 from whodiffit.agent.loop import Call, Highest, ProviderFailed, Reply, TemporaryError
 from whodiffit.db import open_database
 from whodiffit.investigation import investigate
-from whodiffit.redact import Known, SecretFound
+from whodiffit.redact import Hidden, Known, SecretFound
+from whodiffit.report import shown_report
 from whodiffit.runner.runner import CaseStopped
 
 test_of.__test__ = False  # its name starts like that of a test
@@ -893,9 +896,68 @@ def test_no_tool_starts_after_ctrl_c(case, monkeypatch):
     assert seen == ["a session", "a session"]
 
 
+def test_ctrl_c_in_a_tool_counts_also_if_the_library_catches_it():
+    ctrl_c = loop.CtrlC()
+    with pytest.raises(KeyboardInterrupt), ctrl_c.waits():
+        with contextlib.suppress(KeyboardInterrupt), ctrl_c.stops_this():
+            signal.raise_signal(signal.SIGINT)
+
+
 def test_an_error_in_the_program_reaches_the_user_as_it_is(case, monkeypatch):
     found = case()
     monkeypatch.setattr(loop.Tools, "_compare_setups", lambda *_: 1 / 0)
     with pytest.raises(ZeroDivisionError):
         found.run(ScriptedModel(asks(COMPARE)))
     assert found.case["stop_reason"] == "The program had an error."
+
+
+@pytest.mark.parametrize("limits", ["agent_steps = 2", "ai_dollars = 0.45"])
+def test_closing_words_are_kept_if_the_reminder_cannot_be_paid_for(case, limits):
+    found = case(limits=f"\n[limits]\n{limits}\n")
+    model = ScriptedModel(asks(COMPARE), says("I have nothing left to try."))
+    found.run(model)
+    assert found.used() == (16, 2, 0.1)
+    assert "I have nothing left to try." in found.by_ai
+    assert found.case["state"] == "finished"
+    assert "limit" not in (found.case["stop_reason"] or "")
+
+
+def test_the_words_before_a_reminder_that_was_answered_are_no_closing_note(case):
+    found = case(limits="\n[limits]\nagent_steps = 3\n")
+    found.run(ScriptedModel(says("Early words."), asks(COMPARE), asks(COMPARE)))
+    assert "The AI wrote no closing note." in found.by_ai
+    assert "agent steps" in found.case["stop_reason"]
+
+
+def test_a_part_of_a_long_line_is_not_shown_as_the_whole_line(case):
+    long = "needle " + "x" * 900 + " needle"
+    found = case(files={"logs/jade.log": f"short needle\n{long}"})
+    model = ScriptedModel(
+        asks(look_in("logs")), asks(suggest("D1", quotes=["Q1", "Q2", "Q3"])), says("Stop"),
+        says("Done."),
+    )  # fmt: skip
+    found.run(model)
+    assert "line 1 of this file:" in found.report
+    assert "a part (from character 1) of line 2 of this file:" in found.report
+    assert found.report.count("a part (from character") == 2
+
+
+@pytest.mark.parametrize("end", ['"token":', "password:", "cookie:", "Authorization: ApiKey"])
+def test_the_shown_report_is_the_saved_one(case, capsys, end):
+    """The second look at the text must not take the end of a block for a secret."""
+    found = case()
+    words = f"see ![x](https://made-up.test/{{}}) {end}"
+    model = ScriptedModel(
+        asks(suggest("D1", why=words, suggested_fix=words)), says("Stop"), says(words)
+    )
+    found.run(model)
+    cli.show_report(found.database, 1)
+    assert capsys.readouterr().out.strip() == found.report.strip()
+
+
+def test_a_secret_in_a_saved_report_is_still_left_out_when_it_is_shown(case):
+    found = case()
+    found.run(ScriptedModel(says("Stop"), says("Done.")))
+    text = found.report + "\n```text\npassword=made-up-1\n```\npassword=made-up-2\n"
+    shown = shown_report(Hidden(text))
+    assert "made-up-1" not in shown and "made-up-2" not in shown and shown.count("```") % 2 == 0

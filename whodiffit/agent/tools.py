@@ -18,7 +18,7 @@ from mcp import types
 from mcp.server.lowlevel import Server
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from whodiffit.compare import Unit, differences_between, find
+from whodiffit.compare import MISSING, Unit, differences_between, find
 from whodiffit.db import Database
 from whodiffit.reader import Quote, around, save_evidence, search, text_at
 from whodiffit.redact import Hidden
@@ -27,7 +27,7 @@ from whodiffit.runner.changes import leftovers
 from whodiffit.runner.checks import hide_reply
 from whodiffit.runner.proof import tests_of
 from whodiffit.runner.runner import DECLINED, CaseStopped
-from whodiffit.runner.search import Search, in_priority
+from whodiffit.runner.search import Search, in_priority, types_of
 
 if TYPE_CHECKING:  # that file starts the agent, so it imports this one
     from whodiffit.investigation import Started
@@ -204,9 +204,6 @@ class Tools:
         body = json_text(reply["body"])
         roles = {row: role for role, row in self._started.setup_ids.items()}
         starts = self._database.select("tests", case_id=self._case_id, kind="start")
-        types_of_rows = [
-            {row["change_type_in_working"], row["change_type_in_failing"]} for row in self._rows
-        ]
         return self.say(
             {
                 "api": case["api"].text,
@@ -221,7 +218,9 @@ class Tools:
                 "starting_results": {roles[row["setup_id"]]: self._test(row) for row in starts},
                 "differences": len(self._rows),
                 "differences_that_can_be_tested": sum(
-                    types != {"not testable"} for types in types_of_rows
+                    len(unit.differences)
+                    for unit in self._runner.units
+                    if types_of(unit) != {"not testable"}
                 ),
                 "files": self._files[:MOST_FILES_NAMED],
                 "files_in_all": len(self._files),
@@ -446,15 +445,20 @@ class Tools:
         found = [cause_id]
         with suppress(CaseStopped):  # then the result says why the investigation has ended
             if self._runner.prove(cause_id) == "Verified":
-                before = self._causes_tested()
+                before = {row["id"] for row in self._tests()}
                 units = self._runner.causes()[cause_id]
                 result = Search(self._runner, self._database, []).make_smaller(units)
+                new = [row for row in self._tests() if row["id"] not in before]
+                declined = {row["cause_id"] for row in new if row["invalid_reason"] == DECLINED}
                 smaller = {
                     "made_smaller": {
                         "is_smaller": result.cause_id != cause_id,
                         "smallest_cause": self._cause(result.cause_id),
                         "no_unit_could_be_removed": result.is_minimal,
-                        "new_sets_tested": len(self._causes_tested() - before),
+                        "new_sets_tested": len(
+                            {row["cause_id"] for row in new if self._was_sent(row)} - declined
+                        ),
+                        "new_sets_declined": len(declined),
                     }
                 }
                 found.append(result.cause_id)
@@ -468,10 +472,10 @@ class Tools:
         logs = [row["text"].text for row in saved if row["source_file"].text.startswith("logs/")]
         rest = in_priority(self._started.case, self._runner.units, logs)
         units = [*first, *(unit for unit in rest if unit not in first)]
-        before = {row["id"] for row in self._database.select("tests", case_id=self._case_id)}
+        before = {row["id"] for row in self._tests()}
         result = Search(self._runner, self._database, units).run(cause_id)
         self.end("The search has finished.")
-        tests = self._database.select("tests", case_id=self._case_id)
+        new = [row for row in self._tests() if row["id"] not in before]
         left = not_explored(self._database, self._case_id)
         numbers = {row["path"].text: n for n, row in enumerate(self._rows, start=1)}
         kinds = ("not_testable", "declined", "manual_sets", "single_units", "pairs")
@@ -486,7 +490,7 @@ class Tools:
                 "started_from": None if cause_id is None else self._cause(cause_id),
                 "found": None if result.cause_id is None else self._cause(result.cause_id),
                 "no_unit_could_be_removed": result.is_minimal,
-                "tests_run": sum(test["id"] not in before for test in tests),
+                "tests_run": sum(map(self._was_sent, new)),
                 "not_explored": {name: len(sets) for name, sets in lists.items()}
                 | {"larger_sets": left.larger_sets},
             },
@@ -519,9 +523,12 @@ class Tools:
             ("label_reason",),
         )
 
-    def _causes_tested(self) -> set[int]:
-        tests = self._database.select("tests", case_id=self._case_id)
-        return {test["cause_id"] for test in tests if test["cause_id"] is not None}
+    def _tests(self) -> list[dict[str, Any]]:
+        return self._database.select("tests", case_id=self._case_id)
+
+    def _was_sent(self, test: dict[str, Any]) -> bool:
+        """Not if the user declined it, or if it ended before its change was tested."""
+        return bool(self._database.select("requests", test_id=test["id"], purpose="test"))
 
     def _test(self, test: dict[str, Any]) -> dict[str, Any]:
         rows = self._database.select("requests", test_id=test["id"], purpose="test")
@@ -567,9 +574,13 @@ class Tools:
     def _replies(self, causes: list[int]) -> list[dict[str, Any]]:
         """The different replies in the tests of these causes. Those that fit no check come first,
 
-        because an error that turns into another error is often the best clue.
+        because an error that turns into another error is often the best clue. Each test shows one
+        before any test shows a second one.
         """
         found: dict[tuple, dict[str, Any]] = {}
+        of_test = Counter()
+        order = ("unclear", "target failure", "pass")
+        places = {}
         paths = self._started.case.rules.failure_check.body
         tests = [
             test for cause in dict.fromkeys(causes) for test in tests_of(self._database, cause)
@@ -579,26 +590,30 @@ class Tools:
                 if row["result"] is None:
                     continue
                 reply = json.loads(row["response_json"].text) if row["response_json"] else {}
-                codes = json_text([find(reply.get("body"), path) for path in paths])
+                body = json_text(reply.get("body"))
+                values = [find(reply.get("body"), path) for path in paths]
+                has_all = values and MISSING not in values
+                codes = json_text([None if each is MISSING else each for each in values])
                 error = text_of(row["error"])
-                key = row["result"], reply.get("status"), codes, error
+                key = row["result"], reply.get("status"), codes if has_all else body, error
                 if key in found:
                     found[key]["times"] += 1
                     continue
+                places[key] = order.index(row["result"]), of_test[test["id"]]
+                of_test[test["id"]] += 1
                 found[key] = shortened(
                     {
                         "result": row["result"],
                         "status": reply.get("status"),
                         "error_code": codes,
-                        "reply_from_the_api": json_text(reply.get("body")),
+                        "reply_from_the_api": body,
                         "connection_error": error,
                         "test": f"T{test['id']}",
                         "times": 1,
                     },
                     ("error_code", "reply_from_the_api", "connection_error"),
                 )
-        order = ("unclear", "target failure", "pass")
-        return sorted(found.values(), key=lambda each: order.index(each["result"]))
+        return [found[key] for key in sorted(found, key=places.__getitem__)]
 
     # --- Pages
 

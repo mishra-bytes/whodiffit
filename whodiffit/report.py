@@ -209,6 +209,7 @@ def content_of(database: Database, case_id: int) -> dict[str, Any]:
                     "file": checked_text(quote["source_file"]),
                     "first_line": quote["start_line"],
                     "last_line": quote["end_line"],
+                    "part_from": part_from(database, case_id, quote),
                     "text": checked_text(quote["quote"]),
                 }
                 for quote in database.select("evidence", cause_id=row["id"])
@@ -666,6 +667,25 @@ def what_was_tested(content: dict[str, Any]) -> list[str]:
     return parts
 
 
+def part_from(database: Database, case_id: int, quote: dict[str, Any]) -> int | None:
+    """At which character it starts, if its line is so long that it was saved in parts."""
+    rows = database.select(
+        "source_text",
+        case_id=case_id,
+        source_file=quote["source_file"],
+        start_line=quote["start_line"],
+    )
+    return quote["start_position"] + 1 if len(rows) > 1 else None
+
+
+def shown_report(saved: Hidden) -> str:
+    """The saved report, checked again. The start or end of a block is never part of a secret."""
+    parts = re.split(r"(?m)^(`{3,}(?:text)?)$", saved.text)
+    return "".join(
+        part if number % 2 else without_secrets(part) for number, part in enumerate(parts)
+    )
+
+
 def quotes_of(content: dict[str, Any]) -> list[str]:
     """Only quotes that code has compared with the saved copy of the file."""
     if content["ai"] is None:
@@ -675,6 +695,8 @@ def quotes_of(content: dict[str, Any]) -> list[str]:
         for quote in cause["quotes"]:
             first, last = quote["first_line"], quote["last_line"]
             lines = f"line {first}" if first == last else f"lines {first} to {last}"
+            if quote["part_from"] is not None:
+                lines = f"a part (from character {quote['part_from']}) of {lines}"
             parts += [
                 f"For cause {cause['id']}, {lines} of this file:",
                 block(quote["file"]),

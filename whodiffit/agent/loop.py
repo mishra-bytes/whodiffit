@@ -187,8 +187,17 @@ class Loop:
         listed = self._over_mcp(lambda client: client.list_tools()).tools
         offered = tuple(Tool(each.name, each.description, each.input_schema) for each in listed)
         failed, is_reminded = 0, False
+        last_words = None  # the reply that got a reminder, until the next one comes
         while self._tools.ended is None:
-            received = self._next_reply(offered)
+            try:
+                received = self._next_reply(offered)
+            except LimitReached:
+                if last_words is None:
+                    raise
+                self._save_reply(last_words, is_note=True)
+                self._tools.end("The agent has stopped.")
+                return True
+            last_words = None
             reply = received.hidden
             wants_to_stop = reply.is_complete and not reply.calls
             is_note = wants_to_stop and is_reminded and not received.was_too_expensive
@@ -201,7 +210,7 @@ class Loop:
             if self._limits.seconds_left() <= 0:
                 raise CannotGoOn(TIME_IS_OVER)
             if wants_to_stop:
-                failed, is_reminded = 0, True
+                failed, is_reminded, last_words = 0, True, received
                 self._tell(self._tools.say({"reminder": REMINDER}))
             elif reply.is_complete and self._run_first_tool(received):
                 failed = 0
@@ -365,9 +374,10 @@ class CtrlC:
         self._is_in_a_tool = False
 
     def _on_ctrl_c(self, *_: Any) -> None:
-        if self._is_in_a_tool or self._is_pressed:
-            raise KeyboardInterrupt
+        stops_now = self._is_in_a_tool or self._is_pressed
         self._is_pressed = True
+        if stops_now:
+            raise KeyboardInterrupt
 
     @contextmanager
     def waits(self) -> Iterator[None]:

@@ -288,7 +288,8 @@ def test_a_word_with_accents_or_marks_is_found(database):
 @pytest.mark.parametrize(
     "text",
     ['"msg": "failed\\npermission missing"', '"msg": "a\\tpermission"', "?q=no%20permission%3Aread",
-     "?q=%2Fpermission", "?q=%2fPERMISSION", "\\r\\npermission", "\\npermiss\u00edon"],
+     "?q=%2Fpermission", "?q=%2fPERMISSION", "\\r\\npermission", "\\npermiss\u00edon",
+     "failed\\npermission_missing", "?q=a%2Cpermission_missing"],
 )  # fmt: skip
 def test_a_word_after_an_escaped_sign_is_found(database, text):
     case_id = new_case(database, logs_app=f"{text}\n{'x' * 800}\nnothing")

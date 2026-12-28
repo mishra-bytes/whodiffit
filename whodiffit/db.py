@@ -132,7 +132,7 @@ class Database:
 
         rows = {row["rowid"] for row in found("rowid", [word])}
         after_a_code = re.compile(
-            rf"(?:\\[nrt]|%[0-9a-f]{{2}}){re.escape(plain_letters(word))}(?!\w)"
+            rf"(?:\\[nrt]|%[0-9a-f]{{2}}){re.escape(plain_letters(word))}(?![^\W_])"
         )
         for row in found("rowid, text", [f"{code}{word}" for code in CODES]):
             if after_a_code.search(plain_letters(row["text"])):
