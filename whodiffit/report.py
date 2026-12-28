@@ -447,10 +447,14 @@ def next_steps(content: dict[str, Any]) -> list[str]:
                 f"  change: {value_line(each, 'working')}",
             ]
         fixed = [by_number[number] for number in found[0]["differences"]]
-        is_group = any(set(group) <= set(found[0]["differences"]) for group in content["groups"])
+        in_order = "".join(
+            f" Change differences {and_list(group)} in this order."
+            for group in content["groups"]
+            if set(group) <= set(found[0]["differences"])
+        )
         steps += [
-            f"Suggested fix: make this change in the failing setup{', in this order' * is_group}. "
-            "It repaired that setup in both rounds.",
+            f"Suggested fix: make this change in the failing setup.{in_order} It repaired that "
+            "setup in both rounds.",
             block("\n".join(lines)),
         ]
         if any(each["fix_needs_new_credential"] for each in fixed):
@@ -499,6 +503,11 @@ def next_steps(content: dict[str, Any]) -> list[str]:
             f"Describe in `case.toml` how to change {listed(left['not_testable'])} in both setups, "
             "so that it can be tested."
         )
+    stopped_sets = [
+        test["differences"] for test in content["tests"] if test["state"] == "unfinished"
+    ]
+    if again := [each for each in left["manual_sets"] if each in stopped_sets]:
+        hints.append(f"In a new case, finish the tests that did not finish: {listed(again)}.")
     if left["declined"]:
         hints.append(f"Allow the tests that you declined: {listed(left['declined'])}.")
     hints.append(

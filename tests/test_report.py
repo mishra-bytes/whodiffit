@@ -287,20 +287,26 @@ def test_the_fix_does_not_say_to_copy_a_value_that_changes_on_every_run(tmp_path
     assert "changes on every run, so do not copy it" in text
 
 
-def test_a_group_keeps_its_order_in_the_fix(table):
-    edit = with_headers("a", "b", "c")["change"]
+def with_group(text: str) -> str:
     group = '["/request/headers/x-b", "/request/headers/x-a"]'
+    text = with_headers("a", "b", "c")["change"](text)
+    return text.replace("[targets.working]", f"groups = [{group}]\n\n[targets.working]", 1)
 
-    def change(text):
-        return edit(text).replace(
-            "[targets.working]", f"groups = [{group}]\n\n[targets.working]", 1
-        )
 
-    content, text = reported(table(fails_with("ab"), change=change))
+def test_the_fix_says_nothing_about_a_group_that_is_not_in_it(table):
+    content, text = reported(table(fails_with("c"), change=with_group))
+    assert content["groups"] == [[2, 1]] and "Suggested fix" in text
+    assert "Change differences" not in text
+
+
+def test_a_group_keeps_its_order_in_the_fix(table):
+    content, text = reported(table(fails_with("abc", "abd"), change=with_group))
     assert content["groups"] == [[2, 1]]
     assert "Differences 2 and 1 always change together, in this order." in text
     fix = text[text.index("Suggested fix") : text.index("## The failure")]
-    assert fix.index("x-b") < fix.index("x-a") and "in this order" in fix
+    assert fix.index("x-b") < fix.index("x-a") < fix.index("x-c")
+    # The place of difference 3 was not a part of the group, so nothing is said about it.
+    assert "make this change in the failing setup. Change differences 2 and 1 in this order." in fix
 
 
 def test_a_declined_test_of_an_automatic_change_is_not_called_yours(tmp_path, database):
@@ -313,13 +319,36 @@ def test_a_declined_test_of_an_automatic_change_is_not_called_yours(tmp_path, da
     assert "Allow the tests that you declined: 1." in text and "by hand: 1" not in text
 
 
-def test_nobody_is_told_to_allow_what_was_never_asked(tmp_path, database):
-    """The case stops before the search comes to `m`, which the user would change."""
+@pytest.mark.parametrize("names", ["a", "b"])
+def test_a_test_that_the_user_did_not_finish_is_the_next_step(tmp_path, database, names):
+    """No new credential for `a`, or the change of `b` was not made."""
+    settling = "longest_effect_seconds = 0\n" + "new_credential = true\n" * (names == "a")
+    times = {names: (0, 5, settling)}
+    case = settings_case(names, times=times, manual="b")
+    with SettingsApi(names) as api:
+        started = StartedCase(tmp_path / "case", database, api.address, **case)
+        investigate(started.started, database, lambda _: None)
+    content, text = saved_report(database)
+    assert content["not_explored"]["declined"] == []
+    assert "In a new case, finish the tests that did not finish: 1." in text
+
+
+@pytest.mark.parametrize("is_thrown_out", [False, True])
+def test_nobody_is_told_to_allow_what_was_never_asked(tmp_path, database, is_thrown_out):
+    """The case stops before the search comes to `m`, which the user would change, or its test
+    finished and does not count.
+    """
     times = dict.fromkeys("am", (0, 5, "longest_effect_seconds = 0\n"))
     case = settings_case("am", times=times, manual="m")
     started = StartedCase(tmp_path / "case", database, NOWHERE, **case)
+    if is_thrown_out:
+        save_tests(
+            started, started.runner.add_cause(started.runner.units[1:], "search"), repair_1=P
+        )
+        database.update("tests", 1, valid=0)
     content, text = proven_by_hand(started)
     assert content["not_explored"]["manual_sets"] == [[2]] and "Allow the tests" not in text
+    assert "did not finish" not in text
 
 
 @pytest.mark.parametrize("while_proving", ["repair", "break"])
