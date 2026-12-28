@@ -1,4 +1,4 @@
-"""The command line. Later steps add their commands here."""
+"""The command line. Each command only shows, asks and starts the work."""
 
 import json
 import os

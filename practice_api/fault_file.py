@@ -5,7 +5,7 @@ A setting is named by where it is: `header.x-api-version`, `query.currency`, `bo
 """
 
 # shortcut: a value cannot be "missing", and only the top level of a body can be named. Add both
-# when a development case in step 11 needs them.
+# when a development case needs them.
 
 import json
 import tomllib

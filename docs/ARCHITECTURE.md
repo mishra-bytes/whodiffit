@@ -369,6 +369,15 @@ There is one SQLite file, by default at `~/.whodiffit/whodiffit.db`. Secrets are
 - Past cases are found by exact match on `api`, `endpoint`, `failure_status` and `failure_code`. Only finished cases are returned.
 - Scoring runs use a separate database file, so their results never appear as past cases.
 
+### 12.1 Database upgrades
+
+- The database file stores a schema number. Until whodiffit may be used with a real test account, a change to the schema needs no upgrade step, because only test data exists.
+- From then on, each schema change adds one numbered upgrade step. Old steps are never edited.
+- Only `whodiffit run` and `whodiffit restore` upgrade a database, while they hold the lock. Other commands say that an upgrade is needed and change nothing.
+- Before an upgrade, the program makes a copy with **SQLite's own backup function**. Copying the file is not safe, because recent changes may still be in a second file beside it. The whole upgrade is one transaction, so if it fails, the old database is unchanged and nothing is sent.
+- **Blocked targets must still be blocked after an upgrade.** A test upgrades a database from every earlier schema number that needs an upgrade step, and checks this.
+- A database with a newer number than the program knows is refused.
+
 ## 13. Commands
 
 | Command | What it does |
@@ -430,7 +439,7 @@ The practice API has its own endpoints, described in TESTING.md.
 | Secrets, consent and protecting the local web page | SECURITY.md |
 | Practice API, faults, scoring and hiding the answers from the agent | TESTING.md |
 | Tests for the rules in section 2 | TESTING.md |
-| Build order, install check and database upgrades | Planning the build |
+| Database upgrades | Section 12.1 |
 
 ## 18. Open decisions
 

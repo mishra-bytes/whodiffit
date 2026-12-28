@@ -1,4 +1,4 @@
-"""Every ID that a test names is in the documents, and a finished step has all its tests.
+"""Every required test is in `required_tests.toml`, and it exists once that part is done.
 
 A test names what it covers with a marker: `@pytest.mark.covers("SE-14", "Rule 3")`.
 This check shows only that a test exists. A person still has to judge whether it is a good one.
@@ -6,17 +6,18 @@ This check shows only that a test exists. A person still has to judge whether it
 
 import ast
 import re
+import tomllib
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
+REQUIRED = tomllib.loads((ROOT / "tests/required_tests.toml").read_text("utf-8"))["part"]
 TABLES = {
     "TE": ("TEST_ENGINE.md", "## 11."),
     "IN": ("INVESTIGATOR.md", "## 10."),
     "SE": ("SECURITY.md", "## 11."),
 }
-NOT_IN_A_TABLE_YET = {"CF-05", "CF-06", "CF-07"}
 
 
 def section(text: str, heading: str) -> str:
@@ -34,7 +35,7 @@ def count_situations(text: str) -> int:
 
 
 def required_ids(docs: Path) -> set[str]:
-    ids = set(NOT_IN_A_TABLE_YET)
+    ids = set()
     for prefix, (file, heading) in TABLES.items():
         rows = count_situations(section((docs / file).read_text(), heading))
         ids.update(f"{prefix}-{number:02d}" for number in range(1, rows + 1))
@@ -42,30 +43,6 @@ def required_ids(docs: Path) -> set[str]:
     rules = section((docs / "ARCHITECTURE.md").read_text(), "## 2.")
     ids.update(f"Rule {number}" for number in re.findall(r"^(\d+)\. ", rules, re.MULTILINE))
     return ids
-
-
-def ids_in_line(line: str) -> list[str]:
-    """`TE-01` to `TE-03` means all three. "Rules 2 and 8" means two rules."""
-    found = []
-    for prefix, first, last in re.findall(r"`([A-Z]{2})-(\d\d)`(?: to `[A-Z]{2}-(\d\d)`)?", line):
-        numbers = range(int(first), int(last or first) + 1)
-        found.extend(f"{prefix}-{number:02d}" for number in numbers)
-    for rules in re.findall(r"Rules? (\d+(?:(?:, | and )\d+)*)", line):
-        found.extend(f"Rule {number}" for number in re.findall(r"\d+", rules))
-    return found
-
-
-def ids_by_step(plan: str) -> dict[str, list[str]]:
-    steps = {}
-    for block in re.split(r"^### Step ", plan, flags=re.MULTILINE)[1:]:
-        block = block.split("\n## ")[0]
-        line = re.search(r"^\*\*Tests:\*\*(.*)$", block, re.MULTILINE)
-        steps[block.split(".")[0]] = ids_in_line(line[1]) if line else []
-    return steps
-
-
-def done_steps(plan: str) -> set[str]:
-    return set(re.findall(r"^\| (\w+) \|.*\| Done[^|]*\|$", plan, re.MULTILINE))
 
 
 def covered_ids(tests: Path) -> set[str]:
@@ -84,14 +61,19 @@ def covered_ids(tests: Path) -> set[str]:
     return ids
 
 
-def missing_tests(plan: str, covered: set[str]) -> dict[str, list[str]]:
-    done = done_steps(plan)
+def missing_tests(parts: list[dict], covered: set[str]) -> dict[str, list[str]]:
     missing = {
-        step: [i for i in ids if i not in covered]
-        for step, ids in ids_by_step(plan).items()
-        if step in done
+        part["name"]: [i for i in part["tests"] if i not in covered]
+        for part in parts
+        if part["done"]
     }
-    return {step: ids for step, ids in missing.items() if ids}
+    return {name: ids for name, ids in missing.items() if ids}
+
+
+def test_every_required_id_belongs_to_exactly_one_part():
+    planned = Counter(i for part in REQUIRED for i in part["tests"])
+    assert set(planned) == required_ids(DOCS)
+    assert [i for i, times in planned.items() if times > 1] == []
 
 
 def test_the_documents_ask_for_the_number_of_tests_that_was_reviewed():
@@ -99,34 +81,39 @@ def test_the_documents_ask_for_the_number_of_tests_that_was_reviewed():
     assert kinds == {"TE": 21, "IN": 29, "SE": 57, "CF": 7, "Rule": 12}
 
 
+def test_every_id_of_a_finished_part_has_a_test():
+    assert missing_tests(REQUIRED, covered_ids(ROOT / "tests")) == {}
+
+
 def test_no_test_names_an_id_that_does_not_exist():
     assert covered_ids(ROOT / "tests") - required_ids(DOCS) == set()
 
 
-PLAN = """
-| 1 | Setup | | Done |
-| 2 | Sending | | Done |
-| 3 | Later | | Open |
-
-### Step 1. Setup
-### Step 2. Sending
-
-**Tests:** Rules 2 and 8, `SE-01` to `SE-03`, `TE-17`
-
-### Step 3. Later
-
-**Tests:** `SE-04`
-"""
+def test_a_finished_part_stays_finished():
+    """So that nobody can switch a check off by calling its part open again."""
+    done = [part["name"] for part in REQUIRED if part["done"]]
+    assert done[:5] == [
+        "Hiding secrets",
+        "Database, lock and limits",
+        "Loading and comparing setups",
+        "Sending requests safely",
+        "Changing, undoing and blocking",
+    ]
 
 
-def test_a_missing_test_of_a_finished_step_is_found():
-    covered = {"Rule 2", "SE-01", "SE-03", "TE-17"}
-    assert missing_tests(PLAN, covered) == {"2": ["SE-02", "Rule 8"]}
+PARTS = [
+    {"name": "Setup", "done": True, "tests": []},
+    {"name": "Sending", "done": True, "tests": ["Rule 2", "Rule 8", "SE-01", "SE-02", "TE-17"]},
+    {"name": "Later", "done": False, "tests": ["SE-04"]},
+]
 
 
-def test_an_unfinished_step_needs_no_tests_yet():
-    covered = {"Rule 2", "Rule 8", "SE-01", "SE-02", "SE-03", "TE-17"}
-    assert missing_tests(PLAN, covered) == {}
+def test_a_missing_test_of_a_finished_part_is_found():
+    assert missing_tests(PARTS, {"Rule 2", "SE-01", "TE-17"}) == {"Sending": ["Rule 8", "SE-02"]}
+
+
+def test_an_unfinished_part_needs_no_tests_yet():
+    assert missing_tests(PARTS, {"Rule 2", "Rule 8", "SE-01", "SE-02", "TE-17"}) == {}
 
 
 def test_only_the_marker_on_a_test_counts(tmp_path):

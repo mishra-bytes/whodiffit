@@ -382,7 +382,7 @@ The practice API also listens on `127.0.0.1` only.
 - Logs, documents and AI replies are never run as code.
 - Real credentials never appear in tests, examples, issues or commits.
 
-**Reporting a security problem.** Use GitHub's private reporting, so that a problem can be fixed before it is public. The README must link to it. It has to be switched on before the repository is made public.
+**Reporting a security problem.** Use GitHub's private reporting, so that a problem can be fixed before it is public. The README must link to it. GitHub offers it only for public repositories, so a private contact must be ready before the repository is made public, and GitHub's reporting is switched on and tested right after.
 
 ## 10. Known limits
 
@@ -470,14 +470,14 @@ The owner approved these. Coding agents must not change them.
 
 - The size limits in section 7
 - No proxy support in the first release
-- GitHub's private reporting. It must be switched on before the repository is made public.
+- A private contact before the repository is made public, and GitHub's private reporting right after.
 - Automatic approval in scoring runs, only as described in section 3.1
 
 **Changed after freezing, with the owner's approval:** customer IDs keep their capital letters, and cases that disagree about capitals cannot get around a block (section 5.2).
 
 There are no open decisions in this document.
 
-Requirements for later documents:
+Requirements for other parts:
 
 - TESTING.md: the practice API must be able to send back redirects, very large and very slow replies, control codes and planted secrets. Its faults must not be readable or changeable through the tested address.
 - Build order: build the guard, the connection check, the hiding of secrets and the undo record before anything sends a real request.

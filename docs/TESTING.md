@@ -77,9 +77,9 @@ The frozen documents already list the situations that need a test. They are not 
 | `TE-01` to `TE-21` | TEST_ENGINE.md section 11 | 21 |
 | `IN-01` to `IN-29` | INVESTIGATOR.md section 10 | 29 |
 | `SE-01` to `SE-57` | SECURITY.md section 11 | 57 |
-| `CF-01` to `CF-04` | The four rows below | 4 |
+| `CF-01` to `CF-07` | The seven rows below | 7 |
 
-**From the final reviews of INVESTIGATOR.md and SECURITY.md**
+**From the final reviews**
 
 | ID | Situation | Required behaviour |
 |---|---|---|
@@ -87,8 +87,11 @@ The frozen documents already list the situations that need a test. They are not 
 | `CF-02` | A search, or making a set smaller, runs hundreds of tests | The tool returns a complete, valid summary within 8,000 characters. The report has every test. |
 | `CF-03` | A quote comes from the middle of a long line, and the same words appear twice in that line | The quote is checked at its saved start and end positions, counted in characters of the saved copy |
 | `CF-04` | Two customer IDs differ only in capital letters | They are two different targets, and a block on one does not block the other. Only if `case.toml` says that this API ignores capitals are they the same target. If an ID contains letters and `case.toml` does not say which, the case is refused with a clear error. |
+| `CF-05` | A customer is blocked. A new case writes its ID with other capitals, and the two cases disagree about whether the API ignores capitals. | The new case is refused, whichever of the two says that capitals are ignored |
+| `CF-06` | The scoring program picks the final diagnosis and repair | Each is chosen on its own. The same saved case always gives the same answer. A cause contradicted by a valid break test is never the diagnosis, and one contradicted by a valid repair test is never the repair. |
+| `CF-07` | The free tests run while a `scoring/` folder exists | Nothing in it is read, and the output does not mention it |
 
-**No row can be forgotten.** Each test names the IDs it covers. One extra test reads the tables and fails if any ID has no test. That shows only that a test exists. A person must still check that it tests the right thing.
+**No row can be forgotten.** Each test names the IDs it covers. `tests/required_tests.toml` says which part of the program needs which IDs, and which parts are done. One extra test reads the tables and that file, and fails if any ID of a finished part has no test. That shows only that a test exists. A person must still check that it tests the right thing.
 
 ### 2.3 The features
 
@@ -273,6 +276,12 @@ Version 1 names both itself. For versions 2 and 3, code takes them from the save
 | 3 | Version 3 only: the latest cause the agent suggested that is not Ruled out | The same cause |
 | 4 | None | None |
 
+**How the table is used**
+
+- The diagnosis and the repair are chosen independently. Go down the table once for each column.
+- "Latest" always gives one answer: the finished test with the highest ID in rows 1 and 2, and the cause with the highest ID in row 3.
+- A cause that valid evidence contradicts cannot be the final answer. It is not the diagnosis if any valid break test of that exact set gave a pass. It is not the repair if any valid repair test of it gave the target failure.
+
 A diagnosis is **firm** in versions 2 and 3 only if it is Verified. Otherwise it is only suspected.
 
 **How they are scored**
@@ -363,7 +372,7 @@ GitHub runs the first three on every pull request. It has no AI key.
 | Limit for the pilot | $4, which is $2 for each of its two runs | The first paid AI call |
 | Money and time limits for the first check, and for scoring | None until the pilot is done | Each of those runs |
 
-Requirements for later documents:
+Requirements for building it:
 
 - Coding agents follow the rules in section 1. A coding agent never opens a `scoring/` folder unless its task is to write or check scoring cases.
 - Build order: the practice API and the engine tests come before the agent. The pilot comes before the first check. The first check with a real model comes before the web page and the full scoring.
