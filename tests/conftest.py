@@ -2,6 +2,7 @@
 
 import ipaddress
 import os
+import signal
 import sys
 import time
 
@@ -17,6 +18,9 @@ LOOKUPS = {
 CONNECTIONS = {"socket.connect", "socket.sendto", "socket.sendmsg"}
 
 outside_attempts: list[str] = []
+
+# A shell starts a program in the background with Ctrl-C ignored. Some tests press it.
+signal.signal(signal.SIGINT, signal.default_int_handler)
 
 
 class OutsideConnection(Exception):

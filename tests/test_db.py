@@ -1,5 +1,7 @@
 """The database, the lock, and the files in ~/.whodiffit."""
 
+import contextlib
+import inspect
 import signal
 import sqlite3
 import subprocess
@@ -7,6 +9,7 @@ import sys
 
 import pytest
 
+from whodiffit import db
 from whodiffit.db import CannotStart, LocalFiles, RecordLost, open_database
 from whodiffit.redact import Hidden, Hider, Known, SecretFound
 
@@ -105,6 +108,48 @@ def test_a_block_is_saved_completely_or_not_at_all(database):
         new_case(database)
         raise KeyError("made up")
     assert database.select("cases") == []
+
+
+def test_ctrl_c_never_leaves_a_block_half_saved(database):
+    """Pressed at each line in turn. Otherwise nothing could be undone or saved after it."""
+    files = {contextlib.__file__, inspect.getfile(db), __file__}
+
+    def save_two() -> None:
+        with database.transaction():
+            new_case(database)
+            new_case(database)
+
+    def press_at(number: int) -> bool:
+        lines = 0
+
+        def follow(frame, event, _):
+            nonlocal lines
+            if frame.f_code.co_filename not in files:
+                return None
+            if event == "line":
+                lines += 1
+                if lines == number:
+                    signal.raise_signal(signal.SIGINT)
+            return follow
+
+        before = sys.gettrace()
+        try:
+            sys.settrace(follow)
+            save_two()
+        except KeyboardInterrupt:
+            sys.settrace(before)
+            # Here and not later, because undoing starts while the error is still being handled.
+            with database.transaction():  # an error if the other one is still open
+                assert len(database.select("cases")) % 2 == 0
+        finally:
+            sys.settrace(before)
+        return lines >= number
+
+    number = 1
+    while press_at(number):
+        assert signal.SIGINT not in signal.pthread_sigmask(signal.SIG_BLOCK, ())
+        number += 1
+    assert number > 30 and database.select("cases")
 
 
 def test_every_write_reaches_the_disk_before_the_next_step(database):

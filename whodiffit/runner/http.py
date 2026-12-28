@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from queue import Empty, SimpleQueue
+from signal import SIG_BLOCK, SIGINT, pthread_sigmask
 from threading import Thread
 from typing import Any
 
@@ -405,6 +406,8 @@ def within[Answer](deadline: float, work: Callable[[], Answer]) -> Answer:
     answers: SimpleQueue[tuple[bool, Any]] = SimpleQueue()
 
     def run() -> None:
+        # Ctrl-C is only for the program itself, see `ctrl_c_waits` in db.py.
+        pthread_sigmask(SIG_BLOCK, {SIGINT})
         try:
             answers.put((True, work()))
         except Exception as error:

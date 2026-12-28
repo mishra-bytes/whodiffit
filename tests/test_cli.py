@@ -2,8 +2,7 @@
 
 import json
 import os
-import pty
-import select
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -11,7 +10,9 @@ from pathlib import Path
 import pytest
 from made_up_case import CASE, write_case
 from practice_shop import DEVELOPMENT, case_of, change_region, practice_shop
+from settings_api import SettingsApi, settings_case
 from started_case import TOKENS, StartedCase
+from terminal import at_a_terminal
 
 from practice_api.launcher import PracticeApi
 from whodiffit import cli
@@ -21,38 +22,6 @@ from whodiffit.redact import Hidden, Hider, Known, SecretFound
 
 ROOT = Path(__file__).parents[1]
 ASK = "from whodiffit.cli import Screen\nprint('answer:', Screen().ask('May I?'))"
-
-
-def at_a_terminal(command: list, typed: list[tuple[str, str]], **environment: str) -> str:
-    """A real terminal, with a person who types each text once they see the words before it."""
-    person, terminal = pty.openpty()
-    process = subprocess.Popen(
-        command,
-        cwd=ROOT,
-        env=os.environ | environment,
-        stdin=terminal,
-        stdout=terminal,
-        stderr=terminal,
-        start_new_session=True,  # otherwise a hidden question goes to the terminal of the tests
-    )
-    os.close(terminal)
-    seen, answered = "", 0
-    waiting = list(typed)
-    while select.select([person], [], [], 20)[0]:
-        try:
-            part = os.read(person, 65536)
-        except OSError:  # Linux says so when the program has ended
-            break
-        if not part:
-            break
-        seen += part.decode("utf-8", "replace")
-        while waiting and waiting[0][0] in seen[answered:]:
-            words, text = waiting.pop(0)
-            answered = seen.index(words, answered) + len(words)
-            os.write(person, text.encode())
-    os.close(person)
-    process.wait(20)
-    return seen.replace("\r\n", "\n")
 
 
 @pytest.mark.covers("SE-24")
@@ -243,7 +212,47 @@ def test_the_user_is_told_how_to_restore_if_a_run_is_interrupted(
         text = CASE.replace("http://127.0.0.1:8000", api.address)
         with pytest.raises(problem):
             cli.run(write_case(tmp_path / "case", text), no_ai=True)
-    assert ("`whodiffit restore 1`" in capsys.readouterr().err) == is_changed
+    warning = capsys.readouterr().err
+    assert ("`whodiffit restore 1`" in warning) == is_changed
+    assert ("  /settings/region in the failing setup\n" in warning) == is_changed
+
+
+@pytest.mark.parametrize("presses", [1, 2])
+def test_ctrl_c_while_a_setting_is_put_back_names_the_setting(
+    tmp_path, monkeypatch, capsys, presses
+):
+    """The undo is on its way and is never sent twice. A second Ctrl-C comes during the message."""
+    made = settings_case("a", times={"a": (0, 1, 'longest_effect_seconds = 0\naudit_log = "x"\n')})
+    screen, left = Screen(), cli.leftovers
+    monkeypatch.setattr(cli, "screen", screen)
+    monkeypatch.setattr(screen, "ask", lambda question: True)
+    for name, value in TOKENS.items():
+        monkeypatch.setenv(name, value)
+
+    def pressed(*given):
+        if presses == 2:
+            signal.raise_signal(signal.SIGINT)
+        return left(*given)
+
+    def write(values, name, value):
+        if values[name] == value:
+            return
+        if any(sent == "write a" for sent in api.sent[:-1]):  # the second one puts it back
+            os.kill(os.getpid(), signal.SIGINT)
+        else:
+            values[name] = value
+
+    monkeypatch.setattr(cli, "leftovers", pressed)
+    with SettingsApi("a") as api:
+        api.write = write
+        text = made["change"](CASE.replace("http://127.0.0.1:8000", api.address))
+        folder = write_case(tmp_path / "case", text, made["working"], made["failing"])
+        with pytest.raises(KeyboardInterrupt):
+            cli.run(folder, no_ai=True)
+        assert api.values["cust-1001"] == {"a": 0}  # it is really still changed
+    warning = capsys.readouterr().err
+    assert "WARNING" in warning and "  /settings/a in the working setup\n" in warning
+    assert warning.endswith("run `whodiffit restore 1`.\n")
 
 
 def test_run_stops_if_the_lost_record_is_not_confirmed(tmp_path, empty_home_folder):

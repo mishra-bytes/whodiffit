@@ -3,6 +3,7 @@
 import ast
 import gzip
 import re
+import signal
 import time
 from pathlib import Path
 
@@ -14,8 +15,9 @@ from started_case import REGION, TOKENS, StartedCase
 from practice_api.launcher import PracticeApi
 from whodiffit.case import CaseError
 from whodiffit.db import open_database
-from whodiffit.limits import LimitReached
+from whodiffit.limits import LimitReached, elapsed
 from whodiffit.runner.guard import Declined
+from whodiffit.runner.http import within
 
 ROOT = Path(__file__).parents[2]
 FAULT = ROOT / "practice_api/cases/development/case-001/fault.toml"
@@ -312,6 +314,12 @@ def test_a_reply_that_arrives_one_byte_at_a_time_is_stopped(start, slow_part):
 
 
 @pytest.mark.covers("SE-18")
+def test_ctrl_c_is_never_for_a_name_lookup():
+    """One that hangs runs on, and would take Ctrl-C while the database holds it back."""
+    blocked = within(elapsed() + 5, lambda: signal.pthread_sigmask(signal.SIG_BLOCK, ()))
+    assert signal.SIGINT in blocked
+
+
 def test_a_slow_name_lookup_counts_too(start):
     def slow(host, port):
         time.sleep(2)

@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from importlib.resources import files
 from pathlib import Path
+from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
 from typing import Literal
 
 from whodiffit.redact import Hidden, Hider, has_a_part_left_out
@@ -45,6 +46,17 @@ class RecordLost(CannotStart):
     """The record of unfinished changes is lost, and the user has not confirmed a new start."""
 
 
+@contextmanager
+def ctrl_c_waits() -> Iterator[None]:
+    """Ctrl-C has its effect only at the end of the block, which must be a short one."""
+    before = pthread_sigmask(SIG_BLOCK, ())
+    try:
+        pthread_sigmask(SIG_BLOCK, {SIGINT})
+        yield
+    finally:
+        pthread_sigmask(SIG_SETMASK, before)
+
+
 class Database:
     """An open database. `hider` is set once the credentials of the case are known."""
 
@@ -63,15 +75,20 @@ class Database:
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
-        """Everything inside is saved together, and is on the disk when the block ends."""
-        self._connection.execute("BEGIN IMMEDIATE")
-        try:
-            yield
-            self._connection.execute("COMMIT")
-        except BaseException:
-            if self._connection.in_transaction:
-                self._connection.execute("ROLLBACK")
-            raise
+        """Everything inside is saved together, and is on the disk when the block ends.
+
+        If Ctrl-C left a transaction open, nothing could be saved after it, and so nothing could be
+        undone.
+        """
+        with ctrl_c_waits():
+            try:
+                self._connection.execute("BEGIN IMMEDIATE")
+                yield
+                self._connection.execute("COMMIT")
+            except BaseException:
+                if self._connection.in_transaction:
+                    self._connection.execute("ROLLBACK")
+                raise
 
     def insert(self, table: str, **values: Value) -> int:
         columns = self._known_columns(table, values)

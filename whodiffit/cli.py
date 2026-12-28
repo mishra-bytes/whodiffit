@@ -18,7 +18,7 @@ import typer
 
 from whodiffit.case import CaseError, load_case
 from whodiffit.compare import names_in
-from whodiffit.db import CannotStart, Database, nothing_saved, open_database
+from whodiffit.db import CannotStart, Database, ctrl_c_waits, nothing_saved, open_database
 from whodiffit.investigation import check_case, investigate, start_case
 from whodiffit.limits import LimitReached
 from whodiffit.redact import Hidden, Hider, SecretFound, UnsafeValue, check_saved
@@ -183,15 +183,24 @@ def run(
         )
         try:
             investigate(started, database, screen.show)
-        except BaseException:  # such as Ctrl-C
-            if leftovers(database, started.case_id):
-                screen.show_error(
-                    "\nSomething may still be changed in the test setup. Run `whodiffit restore "
-                    f"{started.case_id}` to see what to put back."
-                )
-            raise
-        show_report(database, started.case_id)
-        screen.show(f"You can read this again with `whodiffit report {started.case_id}`.")
+            show_report(database, started.case_id)
+            screen.show(f"You can read this again with `whodiffit report {started.case_id}`.")
+        finally:  # also after Ctrl-C or a mistake in the program
+            show_what_is_left(database, started.case_id)
+
+
+def show_what_is_left(database: Database, case_id: int) -> None:
+    """The user must not leave without knowing it, so another Ctrl-C cannot cut this off."""
+    with ctrl_c_waits():
+        found = leftovers(database, case_id)
+        if not found:
+            return
+        lines = ["\nWARNING: This may still be changed in your test setups:"]
+        for change in found:
+            steps = json.loads(check_saved(change["undo_steps"]))
+            lines.append(f"  {steps['change']} in the {steps['setup']} setup")
+        screen.show_error("\n".join(lines))
+        screen.show_error(f"To see how to put it back, run `whodiffit restore {case_id}`.")
 
 
 @app.command()
