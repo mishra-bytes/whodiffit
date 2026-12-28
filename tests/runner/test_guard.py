@@ -433,6 +433,14 @@ def test_a_swapped_value_can_be_missing_or_in_an_unordered_list(start, server):
     assert server.requests[-1].endswith(b'{"tags":["b","c","a"],"note":"x"}')
 
 
+def test_a_value_that_cannot_be_sent_is_refused_before_the_question(start, database):
+    pair = setups()
+    pair[0]["request"]["headers"]["X-Api-Version"] = "two\nlines"
+    with pytest.raises(Refused):
+        start(failing=pair[0])
+    assert [row["kind"] for row in database.select("approvals")] == ["access"]
+
+
 def test_a_value_keeps_its_type():
     assert leaves({"a": [1, "x", None], "b": {"c": True}}) == ["1", "x", "null", "true"]
 
@@ -568,6 +576,15 @@ def test_a_declined_target_leaves_only_the_answers(start, server, database):
         ("target", "yes"),
         ("target", "no"),
     ]
+    assert [row["scope_json"] for row in saved] == [None, None, None]
+
+
+def test_the_approved_plan_is_saved_with_the_approval(start, database):
+    start()
+    access, working, failing = database.select("approvals")
+    assert "CUSTOMER_A_TOKEN" in access["scope_json"].text
+    assert "[CUSTOMER_A_ID]" in working["scope_json"].text
+    assert "apply /settings/region" in failing["scope_json"].text
 
 
 def test_a_secret_setting_is_hidden_in_every_question(start):

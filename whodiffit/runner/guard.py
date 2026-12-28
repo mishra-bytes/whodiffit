@@ -461,6 +461,10 @@ class Approvals:
     ) -> int:
         """Ask once about these exact things, and save the decision. Returns its row."""
         yes = self._ask(text)
+        if not yes and kind != "test":  # the case does not start, so nothing about it is kept
+            scope = None
+            for earlier in self._database.select("approvals", case_id=self._case_id):
+                self._database.update("approvals", earlier["id"], scope_json=None)
         row = self._database.insert(
             "approvals",
             case_id=self._case_id,
@@ -691,7 +695,9 @@ def all_requests(plan: dict[str, Any]) -> list[Planned]:
 
 def check_plan(plan: dict[str, Any], credential: str) -> None:
     """Try every request of a plan before the user is asked, without sending anything."""
-    for planned in all_requests(plan):
+    swaps = [frozenset({path}) for path in plan["swaps"]] + [frozenset(plan["swaps"])]
+    changed = [Planned(plan["setup"], swapped=each) for each in swaps]
+    for planned in all_requests(plan) + changed:
         finished = fill(plan, planned, credential)
         path = finished.path_and_query.decode("latin-1").partition("?")[0]
         check_no_tricks(b"", path, list(finished.headers))
