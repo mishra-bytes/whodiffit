@@ -17,7 +17,7 @@ from whodiffit.compare import (
 )
 from whodiffit.db import Database
 from whodiffit.limits import Limits, elapsed
-from whodiffit.redact import SHORTEST_CREDENTIAL, Hidden, Hider, without_secrets
+from whodiffit.redact import SHORTEST_CREDENTIAL, Hidden, Hider
 from whodiffit.report import difference_lines, save_report
 from whodiffit.runner.changes import AskText, Changes, nobody
 from whodiffit.runner.checks import check_last_responses
@@ -88,13 +88,16 @@ def start_case(
     # If the user says no, this row and the answer are all that is saved.
     case_id = database.insert("cases", state="refused", mode=mode, started_at=now())
     approvals = Approvals(database, case_id, ask)
-    access = open_access(case, database, approvals, environment, ask_secret)
-    check_last_responses(case, access.hider)
-    show(shown_differences(case, differences, access.hider))
-    if not case.is_same_operation() and not ask(both_requests(case, access.hider)):
+    try:
+        access = open_access(case, database, approvals, environment, ask_secret)
+        check_last_responses(case, access.hider)
+        show(shown_differences(case, differences, access.hider))
+        if not case.is_same_operation() and not ask(both_requests(case, access.hider)):
+            raise Declined("You did not confirm this, so nothing was sent.")
+        approve_targets(plans, access, approvals)
+    except BaseException:  # also Ctrl-C, because no answer means no
         approvals.forget()
-        raise Declined("You did not confirm this, so nothing was sent.")
-    approve_targets(plans, access, approvals)
+        raise
 
     setup_ids, difference_ids = save_case(database, case_id, case, plans, differences, access.hider)
     limits = Limits(database, case_id, case.rules.limits.values(), clock)
@@ -168,8 +171,14 @@ def check_case(
             "Without the credentials, a secret in the case could not be hidden. So these are only "
             "the names of the differences:\n"
         )
+        hider = database.hider = Hider(case.known_values({}))
+        lines = []
         for each in differences:
-            show(f"  {json.dumps(without_secrets(each.path))}")
+            parent = each.path.rpartition("/")[0]
+            is_item = parent in case.rules.unordered  # then its name is its value
+            name = json.dumps(hider.hide(parent if is_item else each.path).text)
+            lines.append(f"  {name}{' (items of this list)' if is_item else ''}")
+        show("\n".join(dict.fromkeys(lines)))
         return
     check_last_responses(case, access.hider)
     check_plans(plans, access)

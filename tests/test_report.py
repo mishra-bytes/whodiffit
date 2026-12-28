@@ -136,6 +136,7 @@ def test_f7_the_report_has_everything_an_engineer_needs(tmp_path, database, numb
     rows = {row["path"].text: row for row in rows}
     for path in paths:
         now, wanted = rows[path]["failing_value"].text, rows[path]["working_value"].text
+        assert "in this order" not in fix
         assert f'"{path}"\n  now:    "{path}" = {now}\n  change: "{path}" = {wanted}' in fix
     # What the result does not cover
     assert words in text and "Larger combinations of differences were not all tried." in text
@@ -199,12 +200,149 @@ def test_without_the_expected_starting_results_the_report_is_inconclusive(table)
     assert content["causes"] == []
 
 
+def with_limit(requests: int, names: str = "abc") -> dict:
+    change = with_headers(*names)["change"]
+    limit = f"[limits]\nrequests = {requests}\n\n[targets.working]"
+    return {"change": lambda text: change(text).replace("[targets.working]", limit, 1)}
+
+
+@pytest.mark.parametrize("stopped_by", ["the limit", "the user"])
+def test_a_start_that_did_not_finish_is_not_called_a_wrong_result(table, stopped_by):
+    """Every reading until then was the expected one."""
+
+    def answer(bad):
+        if stopped_by == "the user" and len(api.sent) == 12:
+            raise KeyboardInterrupt
+        return fails_with("a")(bad)
+
+    api = table(answer, **(with_limit(12) if stopped_by == "the limit" else {}))
+    try:
+        _, text = reported(api)
+    except KeyboardInterrupt:
+        _, text = saved_report(api.started.database)
+    assert "**Result: inconclusive.** The starting check did not finish" in text
+    assert "did not both give" not in text and "Correct the" not in text
+    assert "Remove what stopped the case, and start a new one." in text
+    assert "Look for something" not in text  # nothing was tested, so nothing points there
+    assert "| working | pass | 8 of 8 | yes |" in text
+    assert "| failing | target failure | 4 of 4 | did not finish |" in text
+
+
 def test_a_limit_that_stopped_the_work_is_in_the_report(table):
-    change = with_headers(*"abc")["change"]
-    limit = "[limits]\nrequests = 120\n\n[targets.working]"
-    api = table(fails_with("ab"), change=lambda t: change(t).replace("[targets.working]", limit, 1))
-    _, text = reported(api)
-    assert "not enough requests left" in text and "of at most 120 requests" in text
+    names = "abcdefgh"
+    api = table(fails_with("dg"), names, **with_limit(140, names))
+    content, text = reported(api)
+    assert "not enough requests left" in text and "of at most 140 requests" in text
+    searches = [each for each in content["tests"] if each["kind"] == "search"]
+    assert any(each["is_valid"] for each in searches)  # only a drift throws them out
+
+
+def proven_by_hand(started, *results: dict) -> tuple[dict, str]:
+    """The report of a case whose starting checks and tests are written directly.
+
+    Each of `results` is for one unit, in their order, as for `save_tests`.
+    """
+    for role, result in (("working", P), ("failing", T)):
+        started.database.insert(
+            "tests",
+            case_id=1,
+            setup_id=started.setup_ids[role],
+            kind="start",
+            state="finished",
+            result=result,
+            valid=1,
+        )
+    for unit, tests in zip(started.runner.units, results, strict=False):
+        save_tests(started, started.runner.add_cause([unit], "search"), **tests)
+    save_report(started.database, 1)
+    return saved_report(started.database)
+
+
+PROVEN = {"repair_1": P, "break_1": T, "repair_2": P, "break_2": T}
+
+
+@pytest.mark.parametrize(("setup", "is_told"), [("failing", True), ("working", False)])
+def test_the_fix_says_that_a_new_credential_is_needed(tmp_path, database, setup, is_told):
+    case = settings_case("a", times={"a": (0, 5, "longest_effect_seconds = 0\n")})
+    edit = case.pop("change")
+
+    def change(text: str) -> str:
+        return edit(text).replace(
+            f'setup = "{setup}"\n', f'setup = "{setup}"\nnew_credential = true\n'
+        )
+
+    started = StartedCase(tmp_path / "case", database, NOWHERE, change=change, **case)
+    _, text = proven_by_hand(started, PROVEN)
+    assert "Suggested fix" in text
+    assert ("Then make a new credential for the failing setup" in text) == is_told
+
+
+def test_the_fix_does_not_say_to_copy_a_value_that_changes_on_every_run(tmp_path, database):
+    path = "/request/headers/x-sent-at"
+    more = f'\n[[changes]]\nkind = "request"\npath = "{path}"\n'
+    started = StartedCase(tmp_path / "case", database, NOWHERE, change=lambda text: text + more)
+    names = [unit.differences[0].path for unit in started.runner.units]
+    results = [PROVEN if name == path else {} for name in names]
+    _, text = proven_by_hand(started, *results)
+    assert "changes on every run, so do not copy it" in text
+
+
+def test_a_group_keeps_its_order_in_the_fix(table):
+    edit = with_headers("a", "b", "c")["change"]
+    group = '["/request/headers/x-b", "/request/headers/x-a"]'
+
+    def change(text):
+        return edit(text).replace(
+            "[targets.working]", f"groups = [{group}]\n\n[targets.working]", 1
+        )
+
+    content, text = reported(table(fails_with("ab"), change=change))
+    assert content["groups"] == [[2, 1]]
+    assert "Differences 2 and 1 always change together, in this order." in text
+    fix = text[text.index("Suggested fix") : text.index("## The failure")]
+    assert fix.index("x-b") < fix.index("x-a") and "in this order" in fix
+
+
+def test_a_declined_test_of_an_automatic_change_is_not_called_yours(tmp_path, database):
+    case = settings_case("a", times={"a": (0, 5, "longest_effect_seconds = 0\n")})
+    with SettingsApi("a") as api:
+        started = StartedCase(tmp_path / "case", database, api.address, **case)
+        started.approvals._ask = lambda question: False
+        investigate(started.started, database, lambda _: None)
+    _, text = saved_report(database)
+    assert "Allow the tests that you declined: 1." in text and "by hand: 1" not in text
+
+
+def test_nobody_is_told_to_allow_what_was_never_asked(tmp_path, database):
+    """The case stops before the search comes to `m`, which the user would change."""
+    times = dict.fromkeys("am", (0, 5, "longest_effect_seconds = 0\n"))
+    case = settings_case("am", times=times, manual="m")
+    started = StartedCase(tmp_path / "case", database, NOWHERE, **case)
+    content, text = proven_by_hand(started)
+    assert content["not_explored"]["manual_sets"] == [[2]] and "Allow the tests" not in text
+
+
+@pytest.mark.parametrize("while_proving", ["repair", "break"])
+def test_search_results_are_thrown_out_when_an_unchanged_setup_drifts(table, while_proving):
+    """docs/TEST_ENGINE.md section 5."""
+    drifted = False
+
+    def answer(bad):
+        nonlocal drifted
+        searched = [t for t in database.select("tests") if t["kind"] == "search"]
+        proving = [t for t in database.select("tests") if t["kind"] == while_proving]
+        drifted |= bool(searched and proving)
+        return U if drifted else fails_with("a")(bad)
+
+    api = table(answer, "abcd")
+    database = api.started.database
+    content, text = reported(api)
+    searches = [each for each in content["tests"] if each["kind"] == "search"]
+    assert "no longer gives its expected result" in content["case"]["stop_reason"]
+    assert searches and not any(each["is_valid"] for each in searches)
+    assert text.count("| no. Thrown out") == len(searches)
+    assert [1, 2] in [each["differences"] for each in searches]
+    assert [1, 2] in content["not_explored"]["pairs"]
 
 
 def test_what_was_not_explored_is_listed(tmp_path, database):
@@ -218,7 +356,7 @@ def test_what_was_not_explored_is_listed(tmp_path, database):
     content, text = saved_report(database)
     assert content["not_explored"]["declined"] == [[2], [1, 2]]
     assert "You declined a test of: 2, 1 with 2." in text
-    assert "Allow the tests that you make by hand: 2, 1 with 2." in text
+    assert "Allow the tests that you declined: 2, 1 with 2." in text
 
 
 def test_groups_and_what_cannot_be_tested_are_listed(table):
@@ -228,7 +366,10 @@ def test_groups_and_what_cannot_be_tested_are_listed(table):
         return text.replace("[targets.working]", f"groups = [{group}]\n\n[targets.working]", 1)
 
     content, text = reported(table(fails_with("ab"), change=lambda t: change(t)))
-    assert content["groups"] == [[1, 2]] and "Differences 1 and 2 always change together." in text
+    assert (
+        content["groups"] == [[1, 2]]
+        and "Differences 1 and 2 always change together, in this order." in text
+    )
     assert "This cause has only one part" in text
     assert "Could not be tested in both setups: 3." in text
     assert content["not_explored"]["pairs"] == []  # the only pair has a part that cannot be tested
@@ -262,22 +403,12 @@ def test_a_pair_that_needs_the_user_is_listed_once(tmp_path, database):
 def test_a_cause_that_worked_in_one_direction_is_the_first_thing_to_look_at(table):
     """The first cause works in one direction, the second in none, and the third in both."""
     started = table(fails_with("a")).started
-    causes = [started.runner.add_cause([unit], "search") for unit in started.runner.units]
-    save_tests(started, causes[0], repair_1=P, break_1=P)
-    save_tests(started, causes[1], repair_1=T, break_1=P)
-    save_tests(started, causes[2], repair_1=P, break_1=T)
-    for role, result in (("working", P), ("failing", T)):
-        started.database.insert(
-            "tests",
-            case_id=1,
-            setup_id=started.setup_ids[role],
-            kind="start",
-            state="finished",
-            result=result,
-            valid=1,
-        )
-    save_report(started.database, 1)
-    content, text = saved_report(started.database)
+    content, text = proven_by_hand(
+        started,
+        {"repair_1": P, "break_1": P},
+        {"repair_1": T, "break_1": P},
+        {"repair_1": P, "break_1": T},
+    )
     assert [each["worked_in"] for each in content["causes"]] == [
         ["repair"],
         [],
@@ -285,6 +416,21 @@ def test_a_cause_that_worked_in_one_direction_is_the_first_thing_to_look_at(tabl
     ]
     assert "Look at cause 1 first." in text
     assert "shown to cause the failure in the working one: cause 1. This" in text
+
+
+def test_a_direction_that_was_never_tested_is_not_called_one_that_did_not_work(table):
+    _, text = proven_by_hand(table(fails_with("a")).started, {"repair_1": P})
+    assert "Look at cause" not in text
+
+
+def test_a_direction_whose_test_was_not_valid_did_not_show_anything(table):
+    started = table(fails_with("a")).started
+    cause = started.runner.add_cause(started.runner.units[:1], "search")
+    save_tests(started, cause, repair_1=P, break_1=P)
+    (unfair,) = started.database.select("tests", kind="break")
+    started.database.update("tests", unfair["id"], valid=0, invalid_reason="x")
+    _, text = proven_by_hand(started)
+    assert "Look at cause" not in text
 
 
 def test_a_value_that_changes_on_every_run_is_marked(tmp_path, database):

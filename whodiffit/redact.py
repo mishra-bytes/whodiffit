@@ -96,6 +96,8 @@ def ways_to_write(known: Known) -> list[str]:
         for encode in (base64.b64encode, base64.urlsafe_b64encode):
             padded = encode(text.encode()).decode()
             forms += [padded, padded.rstrip("=")]
+    # As a name in a path to a field, which whodiffit writes itself.
+    forms += [form.replace("~", "~0").replace("/", "~1") for form in forms[:4]]
     return list(dict.fromkeys(forms))
 
 

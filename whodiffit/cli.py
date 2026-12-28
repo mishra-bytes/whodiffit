@@ -6,6 +6,7 @@ import os
 import re
 import signal
 import sys
+import termios
 import traceback
 import unicodedata
 import warnings
@@ -53,6 +54,11 @@ def printable(text: str) -> str:
     return "".join(map(shown, text))
 
 
+def forget_what_was_typed() -> None:
+    """Nobody can have answered a question that was not shown yet."""
+    termios.tcflush(sys.stdin, termios.TCIFLUSH)
+
+
 class TooLate(Exception):
     """The user did not answer in time."""
 
@@ -77,6 +83,7 @@ class Screen:
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
             self.show("There is no person at the terminal, so the answer is no.")
             return False
+        forget_what_was_typed()
         self.show("Type yes to approve. Anything else means no.")
         return sys.stdin.readline().strip() == "yes"
 
@@ -88,8 +95,11 @@ class Screen:
 
     def ask_text(self, question: str) -> str:
         """What a person at the terminal types. Empty if there is nobody."""
+        is_person = sys.stdin.isatty() and sys.stdout.isatty()
+        if is_person:
+            forget_what_was_typed()
         self.show(question)
-        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        if not is_person:
             return ""
         return sys.stdin.readline().rstrip("\n")
 
@@ -171,7 +181,15 @@ def run(
             screen.show,
             ask_secret=screen.ask_secret,
         )
-        investigate(started, database, screen.show)
+        try:
+            investigate(started, database, screen.show)
+        except BaseException:  # such as Ctrl-C
+            if leftovers(database, started.case_id):
+                screen.show_error(
+                    "\nSomething may still be changed in the test setup. Run `whodiffit restore "
+                    f"{started.case_id}` to see what to put back."
+                )
+            raise
         show_report(database, started.case_id)
         screen.show(f"You can read this again with `whodiffit report {started.case_id}`.")
 

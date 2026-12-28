@@ -4,7 +4,7 @@ It saves what happened. It never decides about a label, which only `proof.py` do
 """
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Any, Literal
 
 from whodiffit.case import ROLES, Case, Role
@@ -58,6 +58,7 @@ BLOCKED = (
     "A change is not confirmed as undone, so its target is blocked and the case stopped. "
     "Run `whodiffit restore {case_id}` to see what to put back."
 )
+THROWN_OUT = "Thrown out, because an unchanged setup did not keep its expected result."
 DECLINED = "The user did not approve it."
 UNSAFE = "A reply could not be hidden safely, so the case stopped."
 
@@ -184,7 +185,7 @@ class Runner:
         if self._limits.requests_left() < self._proof_cost(units[:2]):
             self._stop("There are not enough requests left to prove what the search could find.")
         role = SETUP_OF[kind]
-        paths = in_order(units, role)
+        paths = in_order(units, self._plans[role]["manual"])
         test_id = self._new_test("search", role, change_set_id=self._change_set(units))
 
         def steps() -> Result:
@@ -226,7 +227,7 @@ class Runner:
     def _proof_test(self, cause_id: int, kind: Kind, number: int) -> Result | None:
         """One repair or break test. None if it did not finish."""
         role = SETUP_OF[kind]
-        paths = in_order(self._units_of[cause_id], role)
+        paths = in_order(self._units_of[cause_id], self._plans[role]["manual"])
         test_id = self._new_test(kind, role, cause_id=cause_id, round=number)
 
         def steps() -> tuple[Result, Result]:
@@ -468,6 +469,10 @@ class Runner:
     def _stop(self, reason: str) -> None:
         """End the case. The labels that are complete stay as they are."""
         self._stopped = reason
+        if reason in [DRIFT.format(role=role) for role in ROLES]:
+            found = self._database.select("tests", case_id=self._case_id, kind="search", valid=1)
+            for test in found:
+                self._database.update("tests", test["id"], valid=0, invalid_reason=THROWN_OUT)
         self._database.update(
             "cases", self._case_id, state="stopped", stop_reason=reason, finished_at=self._now()
         )
@@ -482,9 +487,13 @@ def paths_of(units: list[Unit]) -> set[str]:
     return {difference.path for unit in units for difference in unit.differences}
 
 
-def in_order(units: list[Unit], role: Role) -> list[str]:
-    """Manual changes first, so nothing is changed on the server while a person is busy."""
-    ordered = sorted(units, key=lambda u: (u.type_in(role) != "manual", u.differences[0].path))
+def in_order(units: list[Unit], manual: Collection[str]) -> list[str]:
+    """The changes in `manual` first, so nothing is changed on the server while a person is busy."""
+
+    def place(unit: Unit) -> tuple[bool, str]:
+        return not any(path in manual for path in paths_of([unit])), unit.differences[0].path
+
+    ordered = sorted(units, key=place)
     return [difference.path for unit in ordered for difference in unit.differences]
 
 

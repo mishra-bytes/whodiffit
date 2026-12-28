@@ -9,6 +9,7 @@ from typing import Final, Literal
 from pydantic import JsonValue
 
 from whodiffit.case import ROLES, Case, CaseError, RequestChange, Role
+from whodiffit.redact import SHORTEST_CREDENTIAL, Hider, Known
 
 type ChangeType = Literal["automatic", "manual", "not testable"]
 
@@ -124,6 +125,25 @@ def item_name(item: JsonValue) -> str:
     if isinstance(item, str) and not item.startswith("json:"):
         return item
     return f"json:{json.dumps(item, sort_keys=True)}"
+
+
+def items_to_hide(case: Case, hider: Hider) -> list[Known]:
+    """Items that stand in the path of a difference, and hold what only a field name gives away.
+
+    In a value, such as `{"customer": "42"}`, `hider` finds it by its field. In a path it cannot.
+    """
+    found = []
+    for path in case.rules.unordered:
+        for role in ROLES:
+            items = find(case.setups[role].compared(), path)
+            for item in items if isinstance(items, list) else []:
+                name = item_name(item)
+                hidden = json.loads(hider.hide_json(item, names_in(path)).text)
+                if item_name(hidden) != hider.hide(name).text:
+                    whole = pointer((*names_in(path), name))
+                    own = whole.rpartition("/")[2]
+                    found.append(Known(own if len(own) >= SHORTEST_CREDENTIAL else whole))
+    return found
 
 
 def compare_setups(case: Case) -> list[Difference]:

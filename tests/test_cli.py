@@ -14,6 +14,7 @@ from practice_shop import DEVELOPMENT, case_of, change_region, practice_shop
 from started_case import TOKENS, StartedCase
 
 from practice_api.launcher import PracticeApi
+from whodiffit import cli
 from whodiffit.cli import Screen, printable
 from whodiffit.db import open_database
 from whodiffit.redact import Hidden, Hider, Known, SecretFound
@@ -63,6 +64,25 @@ def test_only_yes_counts_as_yes(typed, answer):
     seen = at_a_terminal([sys.executable, "-c", ASK], [("means no.", typed)])
     assert "May I?" in seen
     assert f"answer: {answer}" in seen
+
+
+@pytest.mark.covers("SE-24")
+@pytest.mark.parametrize("second", ["ask", "ask_text"])
+def test_what_was_typed_before_a_question_is_no_answer_to_it(second):
+    """Such as a second `yes` by accident."""
+    code = f"""
+import time
+from whodiffit.cli import Screen
+print("first:", Screen().ask("One?"))
+time.sleep(0.3)
+print("second:", Screen().{second}("Two?"))
+"""
+    seen = at_a_terminal(
+        [sys.executable, "-c", code],
+        [("means no.", "yes\nyes\nyes\n")] + [("means no." if second == "ask" else "Two?", "no\n")],
+    )
+    assert "first: True" in seen
+    assert f"second: {'False' if second == 'ask' else 'no'}" in seen
 
 
 @pytest.mark.covers("SE-24")
@@ -201,6 +221,29 @@ def test_f8_one_command_runs_a_whole_case(tmp_path, empty_home_folder):
     again = subprocess.run([program, "report", "1"], capture_output=True, text=True)
     assert again.returncode == 0 and "**Verified**" in again.stdout
     assert again.stdout.strip() in seen
+
+
+@pytest.mark.parametrize("problem", [KeyboardInterrupt, ValueError])
+@pytest.mark.parametrize("is_changed", [True, False])
+def test_the_user_is_told_how_to_restore_if_a_run_is_interrupted(
+    tmp_path, monkeypatch, capsys, problem, is_changed
+):
+    def interrupted(started, *_):
+        if is_changed:
+            change_region(StartedCase.__new__(StartedCase).around(started))
+        raise problem
+
+    screen = Screen()
+    monkeypatch.setattr(cli, "screen", screen)
+    monkeypatch.setattr(screen, "ask", lambda question: True)
+    monkeypatch.setattr(cli, "investigate", interrupted)
+    for name, value in TOKENS.items():
+        monkeypatch.setenv(name, value)
+    with practice_shop(tmp_path) as api:
+        text = CASE.replace("http://127.0.0.1:8000", api.address)
+        with pytest.raises(problem):
+            cli.run(write_case(tmp_path / "case", text), no_ai=True)
+    assert ("`whodiffit restore 1`" in capsys.readouterr().err) == is_changed
 
 
 def test_run_stops_if_the_lost_record_is_not_confirmed(tmp_path, empty_home_folder):

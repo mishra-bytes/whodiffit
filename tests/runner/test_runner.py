@@ -18,6 +18,7 @@ from practice_shop import (
     region_of,
     states,
 )
+from settings_api import settings_case
 from small_server import SmallServer, reply
 from started_case import REGION, with_change
 from table_api import TableApi, with_headers
@@ -510,8 +511,19 @@ def test_a_start_that_is_not_approved_stops_the_case(tmp_path, start):
 def test_manual_changes_come_first_so_nothing_waits_for_a_person(start):
     pair = setups()
     started = start(NOWHERE, working=pair[0], failing=pair[1])
-    ordered = in_order(started.runner.units, "failing")
+    ordered = in_order(started.runner.units, started.plans["failing"]["manual"])
     assert ordered[0] == "/permissions/write" and REGION in ordered
+
+
+def test_no_server_setting_waits_for_a_person_because_it_needs_a_new_credential(start):
+    """`a` comes first by its path, and `m` is the one that the user changes."""
+    times = {name: (0, 5, 'longest_effect_seconds = 0\naudit_log = "x"\n') for name in "am"}
+    case = settings_case("am", times=times, manual="m")
+    edit = case.pop("change")
+    old, new = 'kind = "server"\n', 'kind = "server"\nnew_credential = true\n'
+    started = start(NOWHERE, change=lambda text: edit(text).replace(old, new), **case)
+    ordered = in_order(started.runner.units, started.plans["failing"]["manual"])
+    assert ordered == ["/settings/m", "/settings/a"]
 
 
 # --- When the API limits the rate

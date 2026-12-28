@@ -14,6 +14,7 @@ from whodiffit.case import CaseError, load_case
 from whodiffit.compare import compare_setups
 from whodiffit.db import open_database
 from whodiffit.investigation import warnings_about
+from whodiffit.report import save_report
 from whodiffit.runner.guard import Declined
 
 NOWHERE = "http://127.0.0.1:8000"
@@ -86,6 +87,94 @@ def test_a_secret_in_a_name_is_hidden_also_without_the_credentials(check):
         setup["settings"]["eyJhbGci.eyJzdWI.c2ln"] = value
     shown = check(answer=False, working=pair[0], failing=pair[1])
     assert "eyJ" not in shown and '"/settings/' in shown
+
+
+TOKEN = "made-up/tok~for+1001="
+
+
+def with_secrets_in_paths() -> dict:
+    """Items of lists without an order stand in the path of their difference."""
+    working, failing = setups()
+    working["settings"] |= {
+        "scopes": {TOKEN: True, "cust-1002": 1, "shop/acme~corp": 1},
+        "members": ["4217", "eu"],
+        "password": "p-77x!",
+    }
+    failing["settings"] |= {"scopes": {}, "members": [], "password": "p-88x!"}
+    working["permissions"] += [
+        "shop/acme~corp",
+        {"customer": "4217"},
+        {"token": ["x9z!"]},
+        {"note": "shop/acme~corp", "tenant": "4217", "cust": "cust-1002"},
+    ]
+    case = CASE.replace("cust-1001", "4217")
+    top = 'hidden_values = ["shop/acme~corp"]\ncustomer_id_fields = ["members", "tenant"]\n'
+    case = case.replace("unordered = [", f'{top}unordered = ["/settings/members", ')
+    return {"case": case, "working": working, "failing": failing}
+
+
+SECRETS = [TOKEN, "made-up~1tok~0for+1001=", "shop/acme~corp", "shop~1acme~0corp", "4217", "x9z!"]
+SECRETS += ["p-77x!", "p-88x!", "cust-1002"]
+LONG_TOKENS = TOKENS | {"CUSTOMER_A_TOKEN": TOKEN}
+
+
+@pytest.mark.covers("SE-38")
+@pytest.mark.parametrize("answer", [True, False])
+def test_check_shows_no_secret_that_stands_in_a_path(check, answer):
+    shown = check(answer=answer, tokens=LONG_TOKENS, **with_secrets_in_paths())
+    names = shown if answer else shown[shown.index("Without the credentials") :]
+    # The credential is not known yet if the user says no. It is the name of a field here, and only
+    # names are shown then.
+    hidden = SECRETS if answer else SECRETS[2:]
+    assert [secret for secret in hidden if secret in names] == []
+    assert '"/settings/region"' in names
+
+
+def test_without_the_credentials_only_the_list_is_named_and_not_its_items(check):
+    shown = check(answer=False, tokens={}, **with_secrets_in_paths())
+    names = shown[shown.index("Without the credentials") :]
+    assert names.count('"/permissions"') == 1 and "/permissions/" not in names
+    assert names.count("(items of this list)") == 2
+
+
+@pytest.mark.covers("SE-38")
+def test_no_secret_that_stands_in_a_path_is_saved_or_reported(tmp_path):
+    files = with_secrets_in_paths()
+    top, _, manual = files.pop("case").rpartition("\n[[changes]]")
+    # The user gives this permission too, so its path is also in the rules and in the plan.
+    second = manual.replace('"/permissions/write"', """'/permissions/json:{"customer": "4217"}'""")
+    case = "\n[[changes]]".join([top, manual, second])
+    with open_database() as database:
+        started = StartedCase(
+            tmp_path / "case",
+            database,
+            NOWHERE,
+            change=lambda text: case,
+            environment=LONG_TOKENS,
+            **files,
+        )
+        save_report(database, 1)
+        (report,) = database.select("reports")
+        everything = "\n".join(
+            [*started.shown, started.everything_saved(), report["markdown"].text]
+        )
+        assert [secret for secret in SECRETS if secret in everything] == []
+        assert "/settings/region" in report["markdown"].text
+
+
+@pytest.mark.parametrize("number", [1, 2])
+def test_ctrl_c_at_a_question_keeps_nothing_about_the_case(tmp_path, number):
+    class Interrupted(StartedCase):
+        def answer(self, question):
+            if len(self.shown) == number:
+                raise KeyboardInterrupt
+            return super().answer(question)
+
+    with open_database() as database:
+        with pytest.raises(KeyboardInterrupt):
+            Interrupted(tmp_path / "case", database, NOWHERE)
+        saved = database.select("approvals")
+        assert len(saved) == number and [row["scope_json"] for row in saved] == [None] * number
 
 
 def warnings(folder, text=None, **files) -> list[str]:

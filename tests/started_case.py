@@ -47,6 +47,11 @@ class StartedCase:
         case = load_case(folder)
         self.started = start_case(case, database, environment, self.answer, **options)
 
+    def around(self, started: Any) -> StartedCase:
+        """The same helpers for a case that something else has started."""
+        self.started, self.database = started, started.runner._database
+        return self
+
     def __getattr__(self, name: str) -> Any:
         return getattr(self.__dict__["started"], name)
 

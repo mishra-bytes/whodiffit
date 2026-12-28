@@ -599,19 +599,20 @@ class Case:
         return (first.method, first.path) == (second.method, second.path)
 
     def known_values(self, credentials: dict[Role, str]) -> list[Known]:
-        """Everything that must be hidden, once the credentials may be read."""
+        """Everything that must be hidden. Without `credentials`, all except these."""
         fields = frozenset({"customer", *self.rules.customer_id_fields})
         known = []
         for role, letter in zip(ROLES, "AB", strict=True):
             target = self.rules.targets[role]
-            known.append(
-                Known(
-                    credentials[role],
-                    f"CUSTOMER_{letter}_TOKEN",
-                    is_credential=True,
-                    user_name=target.credential.user_name,
+            if role in credentials:
+                known.append(
+                    Known(
+                        credentials[role],
+                        f"CUSTOMER_{letter}_TOKEN",
+                        is_credential=True,
+                        user_name=target.credential.user_name,
+                    )
                 )
-            )
             if target.customer:
                 known.append(Known(target.customer, f"CUSTOMER_{letter}_ID", fields=fields))
         known += [Known(value, fields=fields) for value in self.rules.hidden_values]

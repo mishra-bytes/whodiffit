@@ -79,6 +79,7 @@ def saved_sets(database: Database, case_id: int) -> dict[int, Paths]:
 
 def saved_units(database: Database, case_id: int) -> list[Unit]:
     """What can be changed on its own: each confirmed group, and every other difference."""
+    rows = database.select("differences", case_id=case_id)
     found = [
         Difference(
             row["path"].text,
@@ -87,11 +88,17 @@ def saved_units(database: Database, case_id: int) -> list[Unit]:
             type_in_working=row["change_type_in_working"],
             type_in_failing=row["change_type_in_failing"],
         )
-        for row in database.select("differences", case_id=case_id)
+        for row in rows
     ]
-    sets = saved_sets(database, case_id)
-    confirmed = database.select("change_sets", case_id=case_id, group_kind="confirmed")
-    return make_units(found, [sorted(sets[row["id"]]) for row in confirmed])
+    path_of = {row["id"]: row["path"].text for row in rows}
+    groups = [
+        [
+            path_of[member["difference_id"]]  # saved in the order of the group
+            for member in database.select("change_set_members", change_set_id=row["id"])
+        ]
+        for row in database.select("change_sets", case_id=case_id, group_kind="confirmed")
+    ]
+    return make_units(found, groups)
 
 
 def not_explored(database: Database, case_id: int) -> NotExplored:
@@ -100,9 +107,8 @@ def not_explored(database: Database, case_id: int) -> NotExplored:
     tests = {
         paths: database.select("tests", change_set_id=number) for number, paths in sets.items()
     }
-    reached = {
-        paths for paths, rows in tests.items() if any(row["state"] == "finished" for row in rows)
-    }
+    # A result that is not valid is thrown out, so its set counts as not tested.
+    reached = {paths for paths, rows in tests.items() if any(row["valid"] == 1 for row in rows)}
     declined = [
         paths
         for paths, rows in tests.items()
@@ -167,8 +173,18 @@ def content_of(database: Database, case_id: int) -> dict[str, Any]:
     numbers = {row["path"].text: number for number, row in enumerate(differences, start=1)}
     sets = saved_sets(database, case_id)
 
+    units = saved_units(database, case_id)
+    in_order = [each.path for unit in units for each in unit.differences]
+
     def numbered(paths: Paths) -> list[int]:
-        return sorted(numbers[path] for path in paths)
+        """By number, but a confirmed group keeps the order in which it must be changed."""
+        return [numbers[path] for path in in_order if path in paths]
+
+    needs_new_credential = {
+        change["path"]
+        for change in rules["changes"]
+        if change.get("new_credential") and change["setup"] == "failing"
+    }
 
     causes = [
         {
@@ -210,7 +226,6 @@ def content_of(database: Database, case_id: int) -> dict[str, Any]:
             }
         )
     left = not_explored(database, case_id)
-    units = saved_units(database, case_id)
     return {
         "case": {
             "id": case_id,
@@ -236,6 +251,7 @@ def content_of(database: Database, case_id: int) -> dict[str, Any]:
                 "change_in_working": row["change_type_in_working"],
                 "change_in_failing": row["change_type_in_failing"],
                 "changes_every_run": row["changes_every_run"] == 1,
+                "fix_needs_new_credential": row["path"].text in needs_new_credential,
             }
             for row in differences
         ],
@@ -300,7 +316,10 @@ def markdown_of(content: dict[str, Any]) -> str:
         starting_checks(content),
         "## The differences",
         block("\n".join(difference_lines(content["differences"]))),
-        *(f"Differences {and_list(group)} always change together." for group in content["groups"]),
+        *(
+            f"Differences {and_list(group)} always change together, in this order."
+            for group in content["groups"]
+        ),
         "## What was tested",
         *what_was_tested(content),
         "## Requests and replies",
@@ -341,11 +360,21 @@ def indented(text: str) -> str:
     return pretty
 
 
-def is_start_confirmed(content: dict[str, Any]) -> bool:
-    results = {
-        test["setup"]: test["result"] for test in content["tests"] if test["kind"] == "start"
+def start_results(content: dict[str, Any]) -> dict[str, Any]:
+    """Only of the starting checks that finished."""
+    return {
+        test["setup"]: test["result"]
+        for test in content["tests"]
+        if test["kind"] == "start" and test["state"] == "finished"
     }
-    return results == UNCHANGED
+
+
+def is_start_confirmed(content: dict[str, Any]) -> bool:
+    return start_results(content) == UNCHANGED
+
+
+def is_start_wrong(content: dict[str, Any]) -> bool:
+    return any(result != UNCHANGED[role] for role, result in start_results(content).items())
 
 
 def verified(content: dict[str, Any]) -> list[dict[str, Any]]:
@@ -370,6 +399,10 @@ def result_of(content: dict[str, Any]) -> list[str]:
         ]
     elif is_start_confirmed(content):
         parts = ["**Result: the cause is not proven.** No cause passed both tests in both rounds."]
+    elif not is_start_wrong(content):
+        parts = [
+            "**Result: inconclusive.** The starting check did not finish, so no cause was tested."
+        ]
     else:
         parts = [
             "**Result: inconclusive.** The two setups did not both give their expected result at "
@@ -413,13 +446,26 @@ def next_steps(content: dict[str, Any]) -> list[str]:
                 f"  now:    {value_line(each, 'failing')}",
                 f"  change: {value_line(each, 'working')}",
             ]
+        fixed = [by_number[number] for number in found[0]["differences"]]
+        is_group = any(set(group) <= set(found[0]["differences"]) for group in content["groups"])
         steps += [
-            "Suggested fix: make this change in the failing setup. It repaired that setup in both "
-            "rounds.",
+            f"Suggested fix: make this change in the failing setup{', in this order' * is_group}. "
+            "It repaired that setup in both rounds.",
             block("\n".join(lines)),
         ]
+        if any(each["fix_needs_new_credential"] for each in fixed):
+            steps.append(
+                "Then make a new credential for the failing setup. The repair was tested only with "
+                "one that was made after the change."
+            )
+        for each in fixed:
+            if each["changes_every_run"]:
+                steps.append(
+                    f"The value of difference {each['number']} changes on every run, so do not "
+                    "copy it. Look at how the failing setup makes this value."
+                )
         return steps
-    if not is_start_confirmed(content):
+    if is_start_wrong(content):
         steps.append(
             "Send both requests by hand and compare the replies with the case folder. Correct the "
             "setups or the checks in `case.toml`, then start a new case."
@@ -428,7 +474,21 @@ def next_steps(content: dict[str, Any]) -> list[str]:
     hints = []
     if content["case"]["state"] == "stopped":
         hints.append("Remove what stopped the case, and start a new one. A case never goes on.")
-    one_way = [cause["id"] for cause in content["causes"] if len(cause["worked_in"]) == 1]
+    if not is_start_confirmed(content):
+        return [*steps, *hints]
+    directions = {
+        cause["id"]: {
+            test["kind"]
+            for test in content["tests"]
+            if test["cause"] == cause["id"] and test["is_valid"]
+        }
+        for cause in content["causes"]
+    }
+    one_way = [
+        cause["id"]
+        for cause in content["causes"]
+        if len(cause["worked_in"]) == 1 and len(directions[cause["id"]]) == 2
+    ]
     if one_way:
         hints.append(
             f"Look at cause {', '.join(map(str, one_way))} first. Each worked in one direction "
@@ -439,11 +499,8 @@ def next_steps(content: dict[str, Any]) -> list[str]:
             f"Describe in `case.toml` how to change {listed(left['not_testable'])} in both setups, "
             "so that it can be tested."
         )
-    if left["declined"] or left["manual_sets"]:
-        hints.append(
-            "Allow the tests that you make by hand: "
-            f"{listed([*left['declined'], *left['manual_sets']])}."
-        )
+    if left["declined"]:
+        hints.append(f"Allow the tests that you declined: {listed(left['declined'])}.")
     hints.append(
         "Look for something that neither setup file shows, such as an account setting at the "
         "provider. This is only a possibility. It was not tested."
@@ -462,7 +519,11 @@ def starting_checks(content: dict[str, Any]) -> str:
                     test["setup"],
                     expected,
                     f"{readings.count(expected)} of {len(readings)}",
-                    "yes" if test["result"] == expected else "no",
+                    "did not finish"
+                    if test["state"] != "finished"
+                    else "yes"
+                    if test["result"] == expected
+                    else "no",
                 ]
             )
     if not rows:
@@ -601,7 +662,7 @@ def listed(sets: list[list[int]]) -> str:
 def not_covered(content: dict[str, Any]) -> list[str]:
     left = content["not_explored"]
     lines = [
-        "Only the differences listed here were tested. A cause that is in neither setup file "
+        "Only the differences listed here can be tested. A cause that is in neither setup file "
         "cannot be found.",
         "Every result holds for these two setups at the time of the tests.",
     ]

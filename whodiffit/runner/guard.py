@@ -38,6 +38,7 @@ from whodiffit.compare import (
     Found,
     find,
     item_name,
+    items_to_hide,
     names_in,
     pointer,
     same,
@@ -777,6 +778,8 @@ def open_access(
             raise CaseError(f"The credential {name} has a character that cannot be sent.")
         credentials[role] = value
     hider = Hider(case.known_values(credentials))
+    for known in items_to_hide(case, hider):
+        hider.add(known)
     database.hider = hider
     database.update(
         "approvals", row, scope_json=hider.hide_json(access)
