@@ -10,7 +10,7 @@ from datetime import UTC
 from email.utils import parsedate_to_datetime
 from typing import Any, Literal
 
-from whodiffit.case import ROLES, Case, ManualChange, Role
+from whodiffit.case import ROLES, Case, Role
 from whodiffit.compare import Difference, Unit, make_units
 from whodiffit.db import Database
 from whodiffit.limits import LimitReached, Limits
@@ -26,6 +26,7 @@ from whodiffit.runner.guard import (
     Refused,
     approve_test,
 )
+from whodiffit.runner.http import Sender
 from whodiffit.runner.proof import (
     HOPED,
     SETUP_OF,
@@ -66,6 +67,7 @@ class Runner:
         access: Access,
         approvals: Approvals,
         limits: Limits,
+        sender: Sender,
         changes: Changes,
         database: Database,
         now: Callable[[], float] = time.time,
@@ -80,12 +82,15 @@ class Runner:
         self._access = access
         self._approvals = approvals
         self._limits = limits
+        self._sender = sender
         self._changes = changes
         self._database = database
         self._now = now
         self._sleep = sleep
         checks = case.rules.pass_check, case.rules.failure_check
         self._checks = [hide_check(check, access.hider) for check in checks]
+        disposable = case.rules.disposable
+        self._reset = None if disposable is None else disposable.reset
         self._units_of: dict[int, list[Unit]] = {}  # by cause
         self._stopped: str | None = None
 
@@ -218,7 +223,7 @@ class Runner:
         swapped = frozenset(paths) & plan["swaps"].keys()
         changed = [path for path in paths if path not in swapped]
         self._changes.hold(role, changed)
-        if not changed and plan["item"] is None:
+        if not changed and plan["item"] is None and plan["disposable"] is None:
             return
         requests = [Planned(role)]
         if swapped:
@@ -226,14 +231,16 @@ class Runner:
         # Every reading, and trying again when the API limits the rate.
         most = sum(RULES[rule]["most"] + MOST_WAITS for rule in rules)
         if plan["item"] is not None:
-            requests += [Planned(role, "find item"), Planned(role, "remove item")]
+            names = ("find item", "remove item", "status item")
+            requests += [Planned(role, name) for name in names if name in plan["templates"]]
             most += most * reserve_for(definition_of(self._case, role, None))[0]
+        if self._reset is not None:
+            requests.append(Planned(role, "reset"))
+            most += most + len(changed)
         for path in changed:
             definition = definition_of(self._case, role, path)
-            steps = (
-                ["check"] if isinstance(definition, ManualChange) else ["check", "apply", "undo"]
-            )
-            requests += [Planned(role, f"{step} {path}") for step in steps]
+            names = [f"{step} {path}" for step in ("check", "apply", "undo", "status")]
+            requests += [Planned(role, name) for name in names if name in plan["templates"]]
             most += 2 + definition.most_checks + reserve_for(definition)[0]
         approve_test(plan, self._access, self._approvals, test_id, requests, most)
 
@@ -244,6 +251,8 @@ class Runner:
             if path not in swapped and not self._changes.make(test_id, role, path):
                 raise NotValid("A change could not be confirmed.")
         result = self._take(test_id, role, "test", rule, swapped)
+        if self._reset is not None and not self._changes.are_still_made():
+            raise NotValid("The reset also put back a setting that was changed for the test.")
         if not self._changes.undo_all():
             raise CaseStopped(BLOCKED)
         return result
@@ -262,6 +271,8 @@ class Runner:
         readings: list[Result] = []
         waits = 0
         while (result := settled(readings, RULES[rule])) is None:
+            if self._reset is not None:
+                self._start_again(test_id, role)
             sent = self._changes.send_tested(
                 Planned(role, swapped=swapped),
                 test_id,
@@ -272,6 +283,8 @@ class Runner:
                 raise CaseStopped(UNSAFE)
             if sent is None:
                 raise NotValid("An item that the tested request created could not be settled.")
+            if self._reset is not None and not sent.reply.is_success():
+                self._wait(self._reset.longest_effect_seconds)  # it may still do something
             reading = classify(sent.reply, *self._checks)
             if sent.reply.status == 429 and reading == "unclear":
                 if waits == MOST_WAITS:
@@ -283,17 +296,32 @@ class Runner:
             readings.append(reading)
         return result
 
+    def _start_again(self, test_id: int, role: Role) -> None:
+        """Remove what earlier readings left behind in a disposable environment."""
+        sent = self._sender.send(
+            Planned(role, "reset"),
+            timeout=self._reset.timeout_seconds,
+            test_id=test_id,
+            purpose="cleanup",
+        )
+        if not sent.reply.is_success():
+            raise CaseStopped("A reset did not work, so readings could not start the same way.")
+        self._wait(self._reset.wait_seconds)
+
+    def _wait(self, seconds: float) -> None:
+        self._limits.check_time(seconds)  # without the time held back for undoing
+        self._sleep(seconds)
+
     def _wait_as_asked(self, reply: HiddenReply) -> None:
         seconds = asked_wait(reply, self._now())
         if seconds is None:
             raise CaseStopped("The API limited the rate, but did not say how long to wait.")
         try:
-            self._limits.check_time(seconds)  # without the time held back for undoing
+            self._wait(seconds)
         except LimitReached:
             raise CaseStopped(
                 "The API limited the rate, and asked to wait longer than the time that was left."
             ) from None
-        self._sleep(seconds)
 
     # --- What is saved
 

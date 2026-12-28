@@ -10,7 +10,9 @@ import hmac
 import ipaddress
 import json
 import re
+import secrets
 import ssl
+import string
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -88,6 +90,11 @@ def plan_of(case: Case, differences: list[Difference], role: Role) -> dict[str, 
     if item is not None:
         templates["find item"] = item.find.model_dump(exclude_unset=True)
         templates["remove item"] = item.cleanup.model_dump(exclude_unset=True)
+        if item.status_check is not None:
+            templates["status item"] = item.status_check.request.model_dump(exclude_unset=True)
+    disposable = case.rules.disposable
+    if disposable is not None and disposable.reset is not None:
+        templates["reset"] = disposable.reset.request.model_dump(exclude_unset=True)
     by_path = {difference.path: difference for difference in differences}
     for change in case.rules.changes:
         difference = by_path.get(change.path)
@@ -99,6 +106,9 @@ def plan_of(case: Case, differences: list[Difference], role: Role) -> dict[str, 
         elif change.setup == role:
             values[change.path] = both
             templates[f"check {change.path}"] = change.check.model_dump(exclude_unset=True)
+            if change.status_check is not None:
+                status = change.status_check.request.model_dump(exclude_unset=True)
+                templates[f"status {change.path}"] = status
             if isinstance(change, ServerChange):
                 templates[f"apply {change.path}"] = change.apply.model_dump(exclude_unset=True)
                 templates[f"undo {change.path}"] = change.undo.model_dump(exclude_unset=True)
@@ -118,6 +128,7 @@ def plan_of(case: Case, differences: list[Difference], role: Role) -> dict[str, 
         "swaps": swaps,
         "manual": manual,
         "item": None if item is None else item.model_dump(exclude={"find", "cleanup"}),
+        "disposable": None if disposable is None else disposable.model_dump(),
         "unordered": case.rules.unordered,
     }
 
@@ -137,7 +148,7 @@ def from_plan(saved: dict[str, Any]) -> Found:
 # --- Filling a template
 
 
-SLOT = re.compile(r"\{(customer|value|marker|id|resource:[^{}]+)\}")
+SLOT = re.compile(r"\{(customer|value|marker|operation|id|resource:[^{}]+)\}")
 MARKER = re.compile(r"whodiffit-[a-z]{12}")
 ITEM_ID = re.compile(r"[A-Za-z0-9_-]+")
 # A path as it is sent. A percent sign must start an encoded character.
@@ -155,11 +166,19 @@ NOT_IN_A_TEMPLATE = {
 class Item:
     """The item that the tested request creates. `id` is known only after it was found."""
 
-    marker: str
+    marker: str = ""
     id: str | None = None
+    operation: str = ""  # the name of one request, also of one that changes a setting
 
 
-EXAMPLE = Item("whodiffit-abcdefghijkl", "ID-FROM-THE-API")  # shown when the user is asked
+def new_marker() -> str:
+    """The rule for a name that whodiffit makes up."""
+    return f"whodiffit-{''.join(secrets.choice(string.ascii_lowercase) for _ in range(12))}"
+
+
+EXAMPLE = Item(
+    "whodiffit-abcdefghijkl", "ID-FROM-THE-API", "whodiffit-operationabc"
+)  # shown when the user is asked
 
 
 def fill(
@@ -193,6 +212,8 @@ def fill(
             return value
         if name == "marker" and item and MARKER.fullmatch(item.marker):
             return item.marker
+        if name == "operation" and item and MARKER.fullmatch(item.operation):
+            return item.operation
         if name == "id" and item and item.id and ITEM_ID.fullmatch(item.id):
             return item.id
         raise Refused(f"The slot {{{name.partition(':')[0]}}} in a request has no approved value.")
@@ -749,16 +770,28 @@ def approve_targets(
             ]
         for path, steps in plan["manual"].items():
             lines += manual_steps(path, steps, hider)
-        if plan["item"]:
-            lines += ["", EXAMPLE_NOTE]
+        lines += example_note(plan)
+        if plan["disposable"]:
+            lines += [
+                "",
+                "  The tested request may leave anything behind here. case.toml says that this is",
+                f"  safe, because: {json.dumps(shown['disposable']['why_safe'])}",
+            ]
         lines += ["", "Is this a test target, and may whodiffit send these requests to it?"]
         approvals.request("target", {role: plan}, "\n".join(lines), hider.hide_json(plan))
 
 
-EXAMPLE_NOTE = (
-    f"  Instead of {EXAMPLE.marker}, each request gets its own 12 random letters. Instead of "
-    f"{EXAMPLE.id}, it gets the ID of the item that was found with them."
-)
+def example_note(plan: dict[str, Any]) -> list[str]:
+    """Which parts of the shown requests are only examples."""
+    text = json.dumps(plan["templates"])
+    names = {"{marker}": EXAMPLE.marker, "{operation}": EXAMPLE.operation}
+    shown = [example for slot, example in names.items() if slot in text]
+    if not shown:
+        return []
+    note = f"  Instead of {' and '.join(shown)}, each request gets its own 12 random letters."
+    if plan["item"] is not None:
+        note += f" Instead of {EXAMPLE.id}, it gets the ID of the item that was found with them."
+    return ["", note]
 
 
 def manual_steps(path: str, steps: dict[str, str], hider: Hider) -> list[str]:
@@ -798,8 +831,7 @@ def approve_test(
     lines += ["", "These are its requests. A request named `undo` puts the old value back."]
     for planned in requests:
         lines += described(plan, planned, access)
-    if any(each.template == "remove item" for each in requests):
-        lines += ["", EXAMPLE_NOTE]
+    lines += example_note(plan)
     lines += ["", f"It sends at most {most_requests} requests. May whodiffit run this test?"]
     exact = {"requests": [named(each) for each in requests], "most_requests": most_requests}
     text = "\n".join(lines)

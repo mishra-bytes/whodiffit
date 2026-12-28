@@ -7,8 +7,6 @@ is saved before the next action. A target is blocked as long as one of its chang
 
 import hmac
 import json
-import secrets
-import string
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -23,11 +21,12 @@ from whodiffit.case import (
     ManualChange,
     Role,
     ServerChange,
+    StatusCheck,
 )
 from whodiffit.compare import MISSING, Found, compare_setups, find, names_in, pointer, same
 from whodiffit.db import Database
 from whodiffit.limits import LimitReached, Limits, LimitUsed, LimitValues, elapsed
-from whodiffit.redact import Hidden, Hider, SecretFound
+from whodiffit.redact import Hidden, Hider, SecretFound, has_hidden_value
 from whodiffit.runner.checks import HiddenReply, hidden_path
 from whodiffit.runner.guard import (
     EXAMPLE,
@@ -42,6 +41,7 @@ from whodiffit.runner.guard import (
     fill,
     fingerprint,
     from_plan,
+    new_marker,
     open_access,
     other_role,
     plan_of,
@@ -85,6 +85,11 @@ def reserve_for(definition: Definition) -> tuple[int, float]:
     requests = 1 + definition.most_checks + 3 + isinstance(definition, CreatedItem)
     seconds = requests * definition.timeout_seconds
     seconds += definition.most_checks * definition.wait_seconds
+    if definition.status_check is not None:  # also asked about the change, and about undoing it
+        requests += 2 * definition.most_checks
+        seconds += (
+            2 * definition.most_checks * (definition.timeout_seconds + definition.wait_seconds)
+        )
     if definition.longest_effect_seconds is not None:  # of the change, and of undoing it
         seconds += 2 * definition.longest_effect_seconds
     return requests, seconds
@@ -201,6 +206,12 @@ class Changes:
         self._limits.release_undo(held)
         return sent if len(self._open) == still_changed else None
 
+    def are_still_made(self) -> bool:
+        """Look once at every changed setting. A reset must not have put it back."""
+        return all(
+            self._look(change, "confirm_applied", "normal") == "changed" for change in self._open
+        )
+
     def undo_all(self) -> bool:
         """Undo everything that is still changed, the last change first. True if all is restored.
 
@@ -233,8 +244,7 @@ class Changes:
             if value is not MISSING:
                 original = self._hider.hide_json(value, names_in(change.path))
         else:
-            letters = "".join(secrets.choice(string.ascii_lowercase) for _ in range(12))
-            marker = f"whodiffit-{letters}"
+            marker = new_marker()
         requests, seconds = reserve_for(change.definition)
         change.id = self._database.insert(
             "changes",
@@ -268,6 +278,8 @@ class Changes:
             values["settled_by"] = self._hider.hide_json(settled)
         elif state == "undoing":  # what settled the change says nothing about undoing it
             values["settled_by"] = None
+        if state in ("attempted", "undoing") and change.definition.status_check is not None:
+            values["operation"] = self._hider.hide(new_marker())  # new for each request
         self._database.update("changes", change.id, state=state, updated_at=self._now(), **values)
         change.state = state
 
@@ -319,7 +331,9 @@ class Changes:
         if definition.finished_when_seen and seen == wanted:
             self._save(change, "unknown", {"by": "a check", "because": "its effect was seen"})
             return True
-        if definition.longest_effect_seconds is not None:
+        if self._has_ended(change):
+            settled: dict[str, Any] | None = SAID_BY_THE_API
+        elif definition.longest_effect_seconds is not None:
             longest = definition.longest_effect_seconds
             self._wait(change.ended_at + longest - self._clock(), "reserve")
             because = f"{longest:g} seconds passed, the longest it can last"
@@ -340,6 +354,23 @@ class Changes:
             return False
         self._save(change, "unknown", settled)
         return True
+
+    def _has_ended(self, change: Change) -> bool:
+        """Ask the API itself, if it can tell. Not knowing the operation is no answer."""
+        definition = change.definition
+        if definition.status_check is None:
+            return False
+        planned = Planned(change.role, f"status {change.path or 'item'}")
+        purpose = "confirm_cleanup" if change.path is None else "confirm_restored"
+        for number in range(definition.most_checks):
+            if number:
+                self._wait(definition.wait_seconds, "reserve")
+            sent = self._send(
+                change, planned, "reserve", purpose=purpose, timeout=definition.timeout_seconds
+            )
+            if says_ended(definition.status_check, sent.reply, self._hider):
+                return True
+        return False
 
     # --- Requests
 
@@ -414,6 +445,19 @@ class Changes:
             raise SecretFound("A reply could not be hidden safely, so no new test starts.")
 
 
+SAID_BY_THE_API = {"by": "the API", "because": "its own status check says that it has ended"}
+
+
+def says_ended(check: StatusCheck, reply: HiddenReply, hider: Hider) -> bool:
+    if not reply.is_success() or reply.content is None:
+        return False
+    found = find(json.loads(reply.content.text)["body"], hidden_path(check.state_at, hider))
+    names = names_in(check.state_at)
+    if found is MISSING or has_hidden_value(json.dumps(found)):
+        return False
+    return any(same(json.loads(hider.hide_json(each, names).text), found) for each in check.ended)
+
+
 def seen_value(
     definition: ServerChange | ManualChange,
     values: dict[Role, dict[str, Any]],
@@ -469,6 +513,7 @@ def target_of(
     another address, value, check, waiting time or way to settle than the user approved.
     """
     names = ["find item", "remove item"] if path is None else [f"check {path}", f"undo {path}"]
+    names.append(f"status {path or 'item'}")
     of_all_changes = ("templates", "values", "swaps", "manual")
     recovery = [
         {name: part for name, part in plan.items() if name not in of_all_changes},
@@ -550,8 +595,14 @@ def check_restored(
         role, path = known[change["target"]]
         template = "find item" if path is None else f"check {path}"
         wanted.append((change, role, path, Planned(role, template)))
-    only_reading = approve_restore(plans, access, approvals, [each[3] for each in wanted])
-    limits.allow_restore(len(wanted))
+    asked = {
+        change["id"]: Planned(role, f"status {path or 'item'}")
+        for change, role, path, _ in wanted
+        if change["operation"] is not None and is_unsettled(change)
+    }
+    requests = [*asked.values(), *(each[3] for each in wanted)]
+    only_reading = approve_restore(plans, access, approvals, requests)
+    limits.allow_restore(len(requests))
     sender = Sender(
         approvals,
         only_reading.__getitem__,
@@ -565,8 +616,21 @@ def check_restored(
     for change, role, path, planned in wanted:
         definition = definition_of(case, role, path)
         results[change["id"]] = False
-        if change["state"] == "unknown" and change["settled_by"] is None:
-            settled = has_lasted_long_enough(case, change, definition, now())
+        purpose = "confirm_cleanup" if path is None else "confirm_restored"
+        options = {
+            "limit": "restore",
+            "timeout": definition.timeout_seconds,
+            "change_id": change["id"],
+            "purpose": purpose,
+        }
+        if is_unsettled(change):
+            settled = None
+            if change["id"] in asked:
+                reply = sender.send(asked[change["id"]], **options).reply
+                if says_ended(definition.status_check, reply, access.hider):
+                    settled = SAID_BY_THE_API
+            if settled is None:
+                settled = has_lasted_long_enough(case, change, definition, now())
             if settled is None:
                 settled = ask_what_became_of_it(
                     change, definition, path, database, access.hider, ask, ask_text
@@ -575,13 +639,7 @@ def check_restored(
                 continue
             database.update("changes", change["id"], settled_by=access.hider.hide_json(settled))
         try:
-            reply = sender.send(
-                planned,
-                limit="restore",
-                timeout=definition.timeout_seconds,
-                change_id=change["id"],
-                purpose="confirm_cleanup" if path is None else "confirm_restored",
-            ).reply
+            reply = sender.send(planned, **options).reply
         except ItemNotCertain:
             continue
         if path is None:
@@ -593,6 +651,10 @@ def check_restored(
             database.update("changes", change["id"], state="restored", updated_at=now())
         results[change["id"]] = is_back
     return results
+
+
+def is_unsettled(change: dict[str, Any]) -> bool:
+    return change["state"] == "unknown" and change["settled_by"] is None
 
 
 def has_lasted_long_enough(

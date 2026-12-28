@@ -34,6 +34,7 @@ from whodiffit.runner.guard import (
     fill,
     item_in_reply,
     named,
+    new_marker,
     other_customer,
     refuse_blocked,
     shown_request,
@@ -113,7 +114,7 @@ class Sender:
             refuse_blocked(self._database, plans.values(), test, change)
         elif not planned.template.startswith(MAY_USE_THE_RESERVE):
             raise Refused("Only undoing a change and checking it may use this limit.")
-        if changes_data(plans[role], planned):
+        if must_be_undone(plans[role], planned):
             is_undoing = planned.template.startswith(("undo ", "remove item"))
             state = "undoing" if is_undoing else "attempted"
             if change is None or not self._database.select("changes", id=change, state=state):
@@ -126,6 +127,8 @@ class Sender:
             if self._sent_in_test[test] >= approved["most_requests"] and limit == "normal":
                 raise Refused("The test already sent as many requests as were approved.")
         item = self._item(change)
+        if planned.template == "tested" and (plans[role]["disposable"] or {}).get("unique_name"):
+            item = Item(new_marker())  # saved with the request, before it is sent
         expected = fill(plans[role], planned, self._credentials[role], item)
         foreign = other_customer(plans, self._credentials, role)
         check_finished(build(expected), expected, foreign)  # refused requests are not counted
@@ -181,17 +184,27 @@ class Sender:
         return change_id in self._item_ids
 
     def _item(self, change_id: Value) -> Item | None:
-        """The marker was saved before the first request, and is read from there."""
-        for change in self._database.select("changes", id=change_id, kind="created_item"):
-            return Item(change["marker"].text, self._item_ids.get(change_id))
+        """The names were saved before the request, and are read from there."""
+        for change in self._database.select("changes", id=change_id):
+            names = [change["marker"], change["operation"]]
+            marker, operation = ("" if name is None else name.text for name in names)
+            return Item(marker, self._item_ids.get(change_id), operation)
         return None
 
 
 # These cannot make a change that has to be undone later.
-MAY_USE_THE_RESERVE = ("undo ", "check ", "find item", "remove item")
+MAY_USE_THE_RESERVE = ("undo ", "check ", "status ", "find item", "remove item")
 
 
 def changes_data(plan: dict[str, Any], planned: Planned) -> bool:
+    """Whether the user must approve the test it belongs to."""
+    if plan["disposable"] is not None and planned.template in ("tested", "reset"):
+        return True
+    return must_be_undone(plan, planned)
+
+
+def must_be_undone(plan: dict[str, Any], planned: Planned) -> bool:
+    """Whether a saved record of the change must come first."""
     if planned.template == "tested":
         return plan["item"] is not None
     return planned.template.startswith(("apply ", "undo ", "remove item"))

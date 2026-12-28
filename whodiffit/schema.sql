@@ -104,6 +104,8 @@ CREATE TABLE changes (
     kind TEXT NOT NULL CHECK (kind IN ('setting', 'created_item')),
     target TEXT NOT NULL,
     marker TEXT,
+    -- The name of its last request, chosen before sending, for the status check of the API.
+    operation TEXT,
     made_by TEXT NOT NULL CHECK (made_by IN ('engine', 'user')),
     state TEXT NOT NULL CHECK (state IN (
         'recorded', 'attempted', 'applied', 'unknown', 'undoing', 'restored', 'not_restored'

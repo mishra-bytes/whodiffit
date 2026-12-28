@@ -64,6 +64,38 @@ def creating(settling: str = "longest_effect_seconds = 0", timeout: float = 5) -
     return {"working": pair[0], "failing": pair[1], "change": change}
 
 
+UNIQUE = "unique_name = true"
+# The practice API has no reset, so a change of another setting stands in for it.
+RESET = """[disposable.reset]
+request = { method = "PUT", path = "/v1/customers/{customer}/settings/SETTING", body = BODY }
+wait_seconds = 0
+timeout_seconds = 5
+longest_effect_seconds = LONGEST"""
+
+
+def reset_with(setting: str = "webhooks", value: str = "true", longest: float = 0) -> str:
+    text = RESET.replace("SETTING", setting).replace("BODY", f"{{ value = {value} }}")
+    return text.replace("LONGEST", str(longest))
+
+
+def disposable(way: str) -> dict:
+    """The options of a started case whose tested request leaves orders behind."""
+    options = creating()
+    create = options["change"]
+
+    def change(text: str) -> str:
+        text = create(text)
+        start, end = text.index("[created_item]"), text.index("[pass]")
+        part = f'[disposable]\nwhy_safe = "It is thrown away every night."\n{way}\n\n'
+        text = text[:start] + part + text[end:]
+        return text.replace('"creates an item"', '"anything, in a disposable environment"')
+
+    if way != UNIQUE:
+        for setup in ("working", "failing"):
+            options[setup]["request"]["body"].pop("marker")
+    return options | {"change": change}
+
+
 def region_of(api: PracticeApi) -> str:
     """What the API really has now."""
     with httpx2.Client(trust_env=False) as client:

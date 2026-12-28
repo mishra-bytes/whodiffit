@@ -168,7 +168,8 @@ class Request(Strict):
 
     They are written `{customer}`, `{resource:name}` and, in a change, `{value}`. If the tested
     request creates an item, `{marker}` is a unique name for it and `{id}` is the ID that the API
-    gave it. The credential is not written here at all: the target says where it goes.
+    gave it. In a change, `{operation}` is a new name for that one request, so that the API's own
+    status check can find it. The credential is not written here: the target says where it goes.
     """
 
     method: Literal["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]
@@ -323,6 +324,25 @@ def is_only_reading(check: Request) -> Request:
     return check
 
 
+class StatusCheck(Strict):
+    """Asks the API what became of one request, by the name that whodiffit gave it."""
+
+    request: Annotated[Request, AfterValidator(is_only_reading)]
+    state_at: str
+    ended: Annotated[list[JsonValue], Field(min_length=1)]  # finished or cancelled, for good
+
+    @field_validator("state_at")
+    @classmethod
+    def place_is_valid(cls, path: str) -> str:
+        return is_reply_pointer(path)
+
+    @model_validator(mode="after")
+    def names_the_operation(self) -> StatusCheck:
+        if "{operation}" not in self.request.model_dump_json():
+            raise ValueError("the request of a `status_check` must contain {operation}")
+        return self
+
+
 class CanBeUndone(Strict):
     """How to confirm a change, and when an unclear one can have no more effect."""
 
@@ -335,14 +355,25 @@ class CanBeUndone(Strict):
     finished_when_seen: bool = False  # once its effect is seen, a request can have no more effect
     # Where the user can look up what became of one exact request, such as an audit log.
     audit_log: Annotated[str, Field(min_length=1, max_length=300)] | None = None
+    status_check: StatusCheck | None = None
+
+    def refuse_if_unnamed(self, *requests: Request) -> None:
+        """Each request that changes something needs the name that the status check asks for."""
+        if self.status_check is not None:
+            if not all("{operation}" in request.model_dump_json() for request in requests):
+                raise ValueError(
+                    "with a `status_check`, each request that changes something must contain "
+                    "{operation}, such as in an Idempotency-Key header"
+                )
 
     def refuse_if_nothing_settles_it(self) -> None:
-        if self.longest_effect_seconds is None and self.audit_log is None:
+        if (self.longest_effect_seconds, self.audit_log, self.status_check) == (None, None, None):
             raise ValueError(
                 "a lost reply would block this target for good. Say how to find out what became "
                 "of a request: `longest_effect_seconds`, if the documentation of the API says how "
-                "long one can stay active, or `audit_log`, the place where you can look up one "
-                "exact request. `finished_when_seen` is not enough alone, because a request that "
+                "long one can stay active, `status_check`, if the API can tell what became of one "
+                "request, or `audit_log`, the place where you can look up one exact request. "
+                "`finished_when_seen` is not enough alone, because a request that "
                 "did nothing is never seen"
             )
 
@@ -371,7 +402,45 @@ class CreatedItem(CanBeUndone):
             raise ValueError("`find` must contain {marker}")
         if "{id}" not in self.cleanup.path or self.cleanup.method == "GET":
             raise ValueError("`cleanup` must have {id} in its path, and must not use GET")
+        self.refuse_if_unnamed(self.cleanup)
         self.refuse_if_nothing_settles_it()
+        return self
+
+
+class Reset(Strict):
+    """Removes what earlier readings left behind, before each reading."""
+
+    request: Request
+    wait_seconds: Seconds  # how long the reset needs to take effect
+    timeout_seconds: Annotated[float, Field(gt=0, le=300)]
+    # From the documentation of the API: after this, a tested request that failed or got no reply
+    # can have no more effect. Without it, a late one could change the reading after the reset.
+    longest_effect_seconds: Seconds
+
+    @model_validator(mode="after")
+    def changes_something(self) -> Reset:
+        if self.request.method in ("GET", "HEAD"):
+            raise ValueError("a reset must change something, so it cannot use GET or HEAD")
+        return self
+
+
+class Disposable(Strict):
+    """An environment where nothing has to be removed (docs/ARCHITECTURE.md section 6.2).
+
+    Every reading must still start from the same conditions, so there are two ways to do that.
+    """
+
+    why_safe: Annotated[str, Field(min_length=1, max_length=300)]  # shown when the user is asked
+    unique_name: bool = False  # `{marker}` is new in every request, so leftovers make no difference
+    reset: Reset | None = None
+
+    @model_validator(mode="after")
+    def has_one_way(self) -> Disposable:
+        if self.unique_name == (self.reset is not None):
+            raise ValueError(
+                "say how each reading avoids what earlier ones left behind: either `unique_name = "
+                "true`, with {marker} in the tested request, or a `reset`"
+            )
         return self
 
 
@@ -403,6 +472,7 @@ class ServerChange(ChangeWithUndo):
 
     @model_validator(mode="after")
     def can_be_settled(self) -> ServerChange:
+        self.refuse_if_unnamed(self.apply, self.undo)
         self.refuse_if_nothing_settles_it()
         return self
 
@@ -413,6 +483,12 @@ class ManualChange(ChangeWithUndo):
     kind: Literal["manual"]
     what_to_do: Annotated[str, Field(min_length=1)]
     how_to_undo: Annotated[str, Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def has_no_operation(self) -> ManualChange:
+        if self.status_check is not None:
+            raise ValueError("a manual change sends no request, so it has no `status_check`")
+        return self
 
 
 type Change = Annotated[RequestChange | ServerChange | ManualChange, Field(discriminator="kind")]
@@ -440,8 +516,11 @@ class Rules(Strict):
     api: Annotated[str, Field(min_length=1, max_length=200)]
     endpoint: Annotated[str, Field(min_length=1, max_length=200)]
     # A tested request that changes data in any other way is refused.
-    tested_request_changes: Literal["nothing", "creates an item"]
+    tested_request_changes: Literal[
+        "nothing", "creates an item", "anything, in a disposable environment"
+    ]
     created_item: CreatedItem | None = None
+    disposable: Disposable | None = None
     request_timeout_seconds: Annotated[float, Field(gt=0, le=300)]
     targets: dict[Role, Target]
     pass_check: ReplyCheck = Field(alias="pass")
@@ -461,6 +540,12 @@ class Rules(Strict):
         if (self.created_item is not None) != (self.tested_request_changes == "creates an item"):
             raise ValueError(
                 "`created_item` is needed if the tested request creates an item, and only then"
+            )
+        is_disposable = self.tested_request_changes == "anything, in a disposable environment"
+        if (self.disposable is not None) != is_disposable:
+            raise ValueError(
+                "`disposable` is needed if the tested request changes anything in a disposable "
+                "environment, and only then"
             )
         for path in [*self.unordered, *self.changes_every_run, *sum(self.groups, [])]:
             is_pointer(path)
@@ -535,11 +620,28 @@ def load_case(folder: Path) -> Case:
                 f"The tested request of the {role} setup creates an item, so it must contain "
                 "{marker}, such as in a name. Otherwise the item cannot be found and removed."
             )
+        if rules.disposable and rules.disposable.unique_name:
+            if "{marker}" not in requests[0].model_dump_json():
+                raise CaseError(
+                    f"The tested request of the {role} setup must contain {{marker}}, because "
+                    "`unique_name` says that each request has a new name."
+                )
+        if rules.disposable and rules.disposable.reset:
+            requests.append(rules.disposable.reset.request)
         if rules.created_item:
             requests += [rules.created_item.find, rules.created_item.cleanup]
+            if rules.created_item.status_check:
+                if "{operation}" not in requests[0].model_dump_json():
+                    raise CaseError(
+                        f"The tested request of the {role} setup must contain {{operation}}, "
+                        "because `created_item` has a `status_check`."
+                    )
+                requests.append(rules.created_item.status_check.request)
         for change in rules.changes:
             if not isinstance(change, RequestChange) and change.setup == role:
                 requests.append(change.check)
+                if change.status_check:
+                    requests.append(change.status_check.request)
                 if isinstance(change, ServerChange):
                     requests += [change.apply, change.undo]
         credential = rules.targets[role].credential
