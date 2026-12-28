@@ -89,7 +89,7 @@ tests = [
 
 [[part]]
 name = "Scoring program"
-done = false
+done = true
 tests = [
     "SE-22", "CF-06", "CF-07", "Rule 10",
 ]
