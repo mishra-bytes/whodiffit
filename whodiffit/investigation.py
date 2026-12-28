@@ -24,6 +24,8 @@ from whodiffit.runner.guard import (
     refuse_blocked,
 )
 from whodiffit.runner.http import Lookup, Sender, look_up
+from whodiffit.runner.repeats import RULES
+from whodiffit.runner.runner import Runner
 
 
 @dataclass
@@ -41,6 +43,7 @@ class Started:
     limits: Limits
     sender: Sender
     changes: Changes
+    runner: Runner
 
 
 def start_case(
@@ -90,6 +93,21 @@ def start_case(
         now,
         sleep,
     )
+    runner = Runner(
+        case,
+        case_id,
+        differences,
+        plans,
+        setup_ids,
+        difference_ids,
+        access,
+        approvals,
+        limits,
+        changes,
+        database,
+        now,
+        sleep,
+    )
     return Started(
         case,
         case_id,
@@ -102,6 +120,7 @@ def start_case(
         limits,
         sender,
         changes,
+        runner,
     )
 
 
@@ -119,6 +138,7 @@ def save_case(
         return None if value is MISSING else hider.hide_json(value, names_in(path))
 
     rules = case.rules
+    saved_rules = json.loads(rules.model_dump_json(by_alias=True)) | {"repeat_rules": RULES}
     with database.transaction():
         database.update(
             "cases",
@@ -128,7 +148,7 @@ def save_case(
             api=hider.hide(rules.api),
             endpoint=hider.hide(rules.endpoint),
             failure_status=rules.failure_check.status,
-            rules_json=hider.hide_json(json.loads(rules.model_dump_json(by_alias=True))),
+            rules_json=hider.hide_json(saved_rules),
         )
         setup_ids = {
             role: database.insert(

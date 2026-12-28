@@ -155,7 +155,8 @@ def test_the_reserve_must_cover_every_open_change(tmp_path, start, monkeypatch):
             started.changes.send_tested(Planned("failing"), test, purpose="test")
         assert not any(request["method"] == "POST" for request in api.requests())
         monkeypatch.setattr(started.limits, "hold_for_undo", hold)
-        assert started.changes.send_tested(Planned("failing"), test, purpose="test").status == 201
+        sent = started.changes.send_tested(Planned("failing"), test, purpose="test")
+        assert sent.reply.status == 201
         assert started.changes.undo_all()
         assert region_of(api) == "us"
     assert states(started) == ["restored"] * 3
@@ -338,7 +339,7 @@ def test_a_created_item_is_removed_before_the_next_request(tmp_path, start):
         assert "12 random letters" in started.shown[-1]
         for _ in range(2):
             sent = started.changes.send_tested(Planned("failing"), test, purpose="test")
-            assert sent.status == 201
+            assert sent.reply.status == 201
         methods = [request["method"] for request in api.requests()]
         assert methods == ["POST", "GET", "DELETE", "GET"] * 2
         markers = {json.loads(r["body"])["marker"] for r in api.requests() if r["method"] == "POST"}
@@ -352,7 +353,7 @@ def test_a_refused_request_is_searched_for_an_item_too(tmp_path, start):
         started = start(api.address, **creating())
         test = started.approve_test(*CREATING)
         sent = started.changes.send_tested(Planned("failing"), test, purpose="test")
-        assert sent.status == 403
+        assert sent.reply.status == 403
         methods = [request["method"] for request in api.requests()]
         assert methods[0] == "POST" and set(methods[1:]) == {"GET"}
     assert states(started) == ["restored"]
@@ -459,7 +460,8 @@ def test_the_same_reply_with_our_item_is_used(start):
     with server:
         started = start(server.address, **creating())
         test = started.approve_test(*CREATING)
-        assert started.changes.send_tested(Planned("failing"), test, purpose="test").status == 201
+        sent = started.changes.send_tested(Planned("failing"), test, purpose="test")
+        assert sent.reply.status == 201
     assert any(b"DELETE /v1/customers/cust-1002/orders/ord-9 " in r for r in server.requests)
 
 

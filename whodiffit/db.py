@@ -22,8 +22,8 @@ SCHEMA_NUMBER = 1
 # Words that our own code writes. Everything else in a text column can hold case data.
 FIXED_WORDS = {
     "mode", "state", "role", "change_type_in_working", "change_type_in_failing", "group_kind",
-    "suggested_by", "label", "kind", "result", "made_by", "purpose", "limit_used", "decision",
-    "stop_reason", "invalid_reason",
+    "suggested_by", "label", "label_reason", "kind", "result", "made_by", "purpose", "limit_used",
+    "decision", "stop_reason", "invalid_reason",
     "target",  # only keyed fingerprints, see docs/SECURITY.md section 5.2
 }  # fmt: skip
 

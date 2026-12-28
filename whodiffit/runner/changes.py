@@ -47,7 +47,7 @@ from whodiffit.runner.guard import (
     plan_of,
     request_parts,
 )
-from whodiffit.runner.http import Lookup, Sender, look_up
+from whodiffit.runner.http import Lookup, Sender, Sent, look_up
 
 type Definition = ServerChange | ManualChange | CreatedItem
 type AskText = Callable[[str], str]  # shows a text, and returns what the user typed
@@ -165,7 +165,7 @@ class Changes:
         self._save(change, "unknown")
         return False
 
-    def send_tested(self, planned: Planned, test_id: int | None, **row: Any) -> HiddenReply | None:
+    def send_tested(self, planned: Planned, test_id: int | None, **row: Any) -> Sent | None:
         """Send the tested request once, and remove what it created.
 
         None means that this reading cannot be used and the test must stop: the item is not
@@ -174,18 +174,19 @@ class Changes:
         self._refuse_if_unsafe()
         definition = self._case.rules.created_item
         if definition is None:
-            return self._sender.send(planned, test_id=test_id, **row).reply
+            return self._sender.send(planned, test_id=test_id, **row)
         change = Change(0, test_id, planned.role, None, definition)
         held = self._limits.held_for_undo()
         self._limits.hold_for_undo(*reserve_for(definition))
         self._record(change)
         self._save(change, "attempted")
         try:
-            reply = self._send(change, planned, "normal", **row)
+            sent = self._send(change, planned, "normal", **row)
         except LimitReached, Refused:
             self._save(change, "restored", {"by": "the program", "because": "it was not sent"})
             self._limits.release_undo(held)
             raise
+        reply = sent.reply
         change.is_accepted = reply.is_success()
         # An error does not prove that nothing was created.
         if reply.is_success() and self._look(change, "confirm_applied", "reserve") == "changed":
@@ -194,9 +195,11 @@ class Changes:
             self._save(change, "unknown")
         still_changed = len(self._open)
         if not self._undo(change):
+            self._open.remove(change)  # it had its one try
+            self._is_all_undone = False
             return None
         self._limits.release_undo(held)
-        return reply if len(self._open) == still_changed else None
+        return sent if len(self._open) == still_changed else None
 
     def undo_all(self) -> bool:
         """Undo everything that is still changed, the last change first. True if all is restored.
@@ -363,15 +366,15 @@ class Changes:
             limit,
             purpose="cleanup" if change.path is None else step,
             timeout=change.definition.timeout_seconds,
-        ).is_success()
+        ).reply.is_success()
 
-    def _send(self, change: Change, planned: Planned, limit: LimitUsed, **row: Any) -> HiddenReply:
+    def _send(self, change: Change, planned: Planned, limit: LimitUsed, **row: Any) -> Sent:
         row = {"test_id": change.test_id, "change_id": change.id or None} | row
         try:
-            return self._sender.send(planned, limit=limit, **row).reply
+            return self._sender.send(planned, limit=limit, **row)
         except SecretFound:
             self.is_unsafe = True
-            return HiddenReply(None, is_incomplete=True)
+            return Sent(0, HiddenReply(None, is_incomplete=True))  # nothing of it is used
 
     def _look(self, change: Change, purpose: str, limit: LimitUsed) -> Seen:
         """Read the setting, or search for the item, once."""
@@ -382,7 +385,7 @@ class Changes:
             planned = Planned(change.role, f"check {change.path}")
         timeout = change.definition.timeout_seconds
         try:
-            reply = self._send(change, planned, limit, purpose=purpose, timeout=timeout)
+            reply = self._send(change, planned, limit, purpose=purpose, timeout=timeout).reply
         except ItemNotCertain:
             return "unclear"
         if change.path is None:

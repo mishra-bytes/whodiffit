@@ -7,9 +7,11 @@ import httpx2
 from made_up_case import setups
 from started_case import REGION
 
+from practice_api.fault_file import load_fault
 from practice_api.launcher import PracticeApi
 
-FAULT = Path(__file__).parents[1] / "practice_api/cases/development/case-001/fault.toml"
+DEVELOPMENT = Path(__file__).parents[1] / "practice_api/cases/development"
+FAULT = DEVELOPMENT / "case-001/fault.toml"
 ORDERS = "/v1/customers/{customer}/orders"
 
 CREATED_ITEM = """
@@ -94,3 +96,52 @@ def states(started) -> list[str]:
 def settled_by(started) -> list[str]:
     changes = started.database.select("changes")
     return [json.loads(c["settled_by"].text)["by"] for c in changes if c["settled_by"]]
+
+
+def case_of(fault_file: Path) -> dict:
+    """The options of a started case for a fault file. Every difference can be changed."""
+    fault = load_fault(fault_file)
+    failure = next(reply for reply in fault.expected if reply.code)
+    pair, changes = setups(), []
+    for number, setup in enumerate(pair):
+        setup |= {"settings": {}, "permissions": []}
+        setup["request"] |= {"headers": {}, "query": {}}
+        for name, values in fault.differences.items():
+            place, _, key = name.partition(".")
+            where = {
+                "header": setup["request"]["headers"],
+                "query": setup["request"]["query"],
+                "setting": setup["settings"],
+            }[place]
+            where[key] = values[number]
+    pair[1]["response"] = {"status": failure.status, "body": {"code": failure.code}}
+    for name in fault.differences:
+        place, _, key = name.partition(".")
+        if place != "setting":
+            path = f"/request/{'headers' if place == 'header' else 'query'}/{key}"
+            changes.append(f'kind = "request"\npath = "{path}"\n')
+            continue
+        for setup in ("working", "failing"):
+            at = f"/v1/customers/{{customer}}/settings/{key}"
+            write = f'{{ method = "PUT", path = "{at}", body = {{ value = "{{value}}" }} }}'
+            changes.append(
+                f'kind = "server"\npath = "/settings/{key}"\nsetup = "{setup}"\n'
+                f'check = {{ method = "GET", path = "{at}" }}\nvalue_at = "/value"\n'
+                f"apply = {write}\nundo = {write}\n"
+                "wait_seconds = 0\ntimeout_seconds = 5\nmost_checks = 2\n"
+                "longest_effect_seconds = 0\n"
+            )
+    customers = fault.customers
+
+    def change(text: str) -> str:
+        text = text.replace('unordered = ["/permissions"]\n', "")
+        text = text.replace('changes_every_run = ["/request/headers/x-sent-at"]\n', "")
+        text = text.replace("cust-1001", customers.working.id)
+        text = text.replace("cust-1002", customers.failing.id)
+        text = text.replace("status = 403", f"status = {failure.status}")
+        text = text.replace('"permission_missing"', f'"{failure.code}"')
+        return text[: text.index("[[changes]]")] + "\n".join(f"[[changes]]\n{c}" for c in changes)
+
+    tokens = {"CUSTOMER_A_TOKEN": customers.working.token}
+    tokens["CUSTOMER_B_TOKEN"] = customers.failing.token
+    return {"working": pair[0], "failing": pair[1], "change": change, "environment": tokens}
