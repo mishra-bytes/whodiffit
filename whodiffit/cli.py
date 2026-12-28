@@ -1,19 +1,23 @@
 """The command line. Later steps add their commands here."""
 
+import json
+import os
 import re
 import sys
 import traceback
 import unicodedata
+from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from whodiffit.case import CaseError
-from whodiffit.db import CannotStart
+from whodiffit.case import CaseError, load_case
+from whodiffit.db import CannotStart, Database, open_database
 from whodiffit.limits import LimitReached
 from whodiffit.redact import Hidden, Hider, SecretFound, UnsafeValue
+from whodiffit.runner.changes import check_restored, leftovers
 from whodiffit.runner.guard import Declined, Refused
 
 app = typer.Typer(
@@ -52,6 +56,15 @@ class Screen:
     def show(self, text: str | Hidden) -> None:
         typer.echo(printable(self.hider.second_check(text)))
 
+    def ask_with(self, database: Database) -> Callable[[str], bool]:
+        """Asks with the secrets of the database, as soon as they are known."""
+
+        def ask(question: str) -> bool:
+            self.hider = database.hider or self.hider
+            return self.ask(question)
+
+        return ask
+
     def ask(self, question: str) -> bool:
         """True only if a person at the terminal types `yes`."""
         self.show(question)
@@ -60,6 +73,13 @@ class Screen:
             return False
         self.show("Type yes to approve. Anything else means no.")
         return sys.stdin.readline().strip() == "yes"
+
+    def ask_text(self, question: str) -> str:
+        """What a person at the terminal types. Empty if there is nobody."""
+        self.show(question)
+        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            return ""
+        return sys.stdin.readline().rstrip("\n")
 
     def show_error(self, text: str) -> None:
         try:
@@ -85,6 +105,42 @@ def whodiffit(
     ] = False,
 ) -> None:
     """Finds why an API integration works in one setup but fails in another."""
+
+
+@app.command()
+def restore(case_id: Annotated[int, typer.Argument(help="The number of the case.")]) -> None:
+    """Shows how to undo leftover changes, then checks that they are undone."""
+    with open_database() as database:
+        found = leftovers(database, case_id)
+        if not found:
+            screen.show(f"Case {case_id} has no change that is still to be undone.")
+            return
+        screen.show("Put these back in your test setup. whodiffit does not change anything here.")
+        for change in found:
+            original = change["original_value"]
+            value = "it did not exist" if original is None else original.text
+            if change["kind"] == "created_item":
+                value = f"there is no item with the marker {change['marker'].text}"
+            screen.show(f"\nChange {change['id']} ({change['state']})\n  original: {value}")
+            for name, part in json.loads(change["undo_steps"].text).items():
+                screen.show(f"  {name}: {json.dumps(part)}")
+        folder = screen.ask_text(
+            "\nWhen this is done, type the path of the case folder, to check it. Leave it empty to "
+            "stop here."
+        )
+        if not folder:
+            return
+        case = load_case(Path(folder).expanduser())
+        screen.show("")
+        results = check_restored(
+            case, case_id, database, os.environ, screen.ask_with(database), screen.ask_text
+        )
+        for number, is_restored in results.items():
+            state = "is undone" if is_restored else "is NOT confirmed as undone"
+            screen.show(f"Change {number} {state}.")
+        if not all(results.values()):
+            screen.show("The target stays blocked. Put it back, then run this command again.")
+            raise typer.Exit(1)
 
 
 # Their messages are written by our own code and hold no value from a case.

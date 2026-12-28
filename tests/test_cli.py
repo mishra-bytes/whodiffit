@@ -8,47 +8,55 @@ import sys
 from pathlib import Path
 
 import pytest
-from made_up_case import write_case
+from practice_shop import change_region, practice_shop
+from started_case import TOKENS, StartedCase
 
 from whodiffit.cli import Screen, printable
+from whodiffit.db import open_database
 from whodiffit.redact import Hider, Known, SecretFound
 
 ROOT = Path(__file__).parents[1]
 ASK = "from whodiffit.cli import Screen\nprint('answer:', Screen().ask('May I?'))"
 
 
-def ask_at_a_terminal(typed: bytes) -> str:
-    """A real terminal, with a person who types this."""
+def at_a_terminal(command: list, typed: list[tuple[str, str]], **environment: str) -> str:
+    """A real terminal, with a person who types each text once they see the words before it."""
     person, terminal = pty.openpty()
     process = subprocess.Popen(
-        [sys.executable, "-c", ASK], cwd=ROOT, stdin=terminal, stdout=terminal, stderr=terminal
+        command,
+        cwd=ROOT,
+        env=os.environ | environment,
+        stdin=terminal,
+        stdout=terminal,
+        stderr=terminal,
     )
     os.close(terminal)
-    seen = b""
-    typed_yet = False
+    seen, answered = "", 0
+    waiting = list(typed)
     while select.select([person], [], [], 20)[0]:
         try:
-            part = os.read(person, 4096)
+            part = os.read(person, 65536)
         except OSError:  # Linux says so when the program has ended
             break
         if not part:
             break
-        seen += part
-        if b"means no." in seen and not typed_yet:
-            os.write(person, typed)
-            typed_yet = True
+        seen += part.decode("utf-8", "replace")
+        while waiting and waiting[0][0] in seen[answered:]:
+            words, text = waiting.pop(0)
+            answered = seen.index(words, answered) + len(words)
+            os.write(person, text.encode())
     os.close(person)
     process.wait(20)
-    return seen.decode()
+    return seen.replace("\r\n", "\n")
 
 
 @pytest.mark.covers("SE-24")
 @pytest.mark.parametrize(
     ("typed", "answer"),
-    [(b"yes\n", True), (b"\n", False), (b"\x04", False), (b"y\n", False), (b"YES\n", False)],
+    [("yes\n", True), ("\n", False), ("\x04", False), ("y\n", False), ("YES\n", False)],
 )
 def test_only_yes_counts_as_yes(typed, answer):
-    seen = ask_at_a_terminal(typed)
+    seen = at_a_terminal([sys.executable, "-c", ASK], [("means no.", typed)])
     assert "May I?" in seen
     assert f"answer: {answer}" in seen
 
@@ -135,5 +143,22 @@ def test_the_program_starts():
     assert done.returncode == 0 and "Usage" in done.stdout
 
 
-def test_the_made_up_case_is_complete(tmp_path):
-    assert write_case(tmp_path / "case").is_dir()
+def test_restore_shows_what_to_put_back_and_then_checks_it(tmp_path):
+    command = [Path(sys.executable).with_name("whodiffit"), "restore", "1"]
+    folder = tmp_path / "case"
+    with practice_shop(tmp_path) as api:
+        with open_database() as database:
+            change_region(StartedCase(folder, database, api.address))
+
+        nobody = subprocess.run(command, capture_output=True, text=True)
+        assert 'original: "us"' in nobody.stdout and "[CUSTOMER_B_ID]" in nobody.stdout
+        sent = len(api.requests())
+        typed = [("path of the case folder", f"{folder}\n")] + [("means no.", "yes\n")] * 2
+        assert "NOT confirmed as undone" in at_a_terminal(command, typed, **TOKENS)
+        api.change_setting("cust-1002", "region", "us")
+        seen = at_a_terminal(command, typed, **TOKENS)
+        assert "Change 1 is undone." in seen
+        assert not any(token in seen for token in TOKENS.values())
+        assert len(api.requests()) == sent + 2
+    done = subprocess.run(command, capture_output=True, text=True)
+    assert done.returncode == 0 and "no change that is still to be undone" in done.stdout
