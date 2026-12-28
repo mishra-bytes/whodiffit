@@ -167,24 +167,33 @@ class Hider:
         """Hide every secret in a text."""
         if isinstance(raw, Hidden):
             return raw
+        return self._hide_stretches(raw, [])
+
+    def _hide_stretches(self, raw: str, more: list[tuple[int, int]]) -> Hidden:
         # First all secrets, then the text between them. The other order could break up a secret
         # that has brackets in it, so that it is missed (SECURITY.md section 4.3).
         parts, position = [], 0
-        for start, end in self._stretches(raw):
+        for start, end in self._stretches(raw, more):
             parts += [mark_names(raw[position:start]), self._name("text", raw[start:end])]
             position = end
         return Hidden("".join([*parts, mark_names(raw[position:])]))
 
     def hide_path(self, raw: str) -> Hidden:
-        """Hide the path of an address, also IDs that are too short to hide everywhere."""
-        short = {value for _, value in self._short}
-        parts = raw.split("/")
-        hidden = [self._name("text", p) if p in short else self.hide(p).text for p in parts]
-        return Hidden("/".join(hidden))
+        """Hide the path of an address, also IDs that are too short to hide everywhere.
 
-    def _stretches(self, raw: str) -> list[list[int]]:
+        Such an ID is hidden if it is a whole name between two slashes.
+        """
+        short = {value for _, value in self._short}
+        found, start = [], 0
+        for name in raw.split("/"):
+            if name in short:
+                found.append((start, start + len(name)))
+            start += len(name) + 1
+        return self._hide_stretches(raw, found)
+
+    def _stretches(self, raw: str, more: list[tuple[int, int]]) -> list[list[int]]:
         """Where the secrets are. Secrets that overlap become one stretch."""
-        found = []
+        found = list(more)
         for form in self._forms:
             start = raw.find(form)
             while start != -1:
@@ -208,15 +217,15 @@ class Hider:
 
         `path` holds the names of the fields that the value is in, outermost first.
         """
-        secret_fields = [name for name in path if SECRET_FIELD_NAME.search(name)]
-        names = secret_fields or [name for name in path if not name.isdigit()] or [""]
-        return Hidden(json.dumps(self._hide_value(raw, names[-1])))
+        return Hidden(json.dumps(self._hide_value(raw, field_of(path))))
 
     def _hide_value(self, value: JsonValue, field_name: str) -> JsonValue:
         if isinstance(value, Hidden):
             return value.text
         if value is None or value == "" or isinstance(value, bool):
             return value
+        if field_name.startswith("/"):  # the path of a field, such as in a check
+            field_name = field_of(field_name.split("/"))
         if SECRET_FIELD_NAME.search(field_name):
             if isinstance(value, str):
                 scheme, rest = SCHEME_AND_REST.fullmatch(value).groups()
@@ -231,7 +240,8 @@ class Hider:
         if (field_name, spelling) in self._short:
             return self._name(kind, spelling)
         if isinstance(value, str):
-            return self.hide(value).text
+            is_path = field_name == "path" and value.startswith("/")
+            return (self.hide_path(value) if is_path else self.hide(value)).text
         if any(form in spelling for form in self._forms):
             return self._name("json", spelling)
         return value
@@ -242,6 +252,12 @@ class Hider:
         if any(form in text for form in self._forms):
             raise SecretFound("A secret was still visible, so the text was thrown away.")
         return text
+
+
+def field_of(path: Sequence[str]) -> str:
+    """The name that says what a value is, from the names of the fields that it is in."""
+    secret_fields = [name for name in path if SECRET_FIELD_NAME.search(name)]
+    return (secret_fields or [name for name in path if not name.isdigit()] or [""])[-1]
 
 
 def secret_shapes(text: str) -> list[tuple[int, int]]:

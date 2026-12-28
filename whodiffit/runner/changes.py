@@ -23,7 +23,16 @@ from whodiffit.case import (
     ServerChange,
     StatusCheck,
 )
-from whodiffit.compare import MISSING, Found, compare_setups, find, names_in, pointer, same
+from whodiffit.compare import (
+    MISSING,
+    Found,
+    compare_setups,
+    fields_of,
+    find,
+    names_in,
+    pointer,
+    same,
+)
 from whodiffit.db import Database
 from whodiffit.limits import LimitReached, Limits, LimitUsed, LimitValues, elapsed
 from whodiffit.redact import Hidden, Hider, SecretFound, has_hidden_value
@@ -315,7 +324,7 @@ class Changes:
             difference = self._difference_ids[change.path]
             value = from_plan(plan["values"][change.path][change.role])
             if value is not MISSING:
-                original = self._hider.hide_json(value, names_in(change.path))
+                original = self._hider.hide_json(value, fields_of(change.path, plan["unordered"]))
         else:
             marker = new_marker()
         requests, seconds = reserve_for(change.definition)

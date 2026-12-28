@@ -36,6 +36,7 @@ from whodiffit.compare import (
     MISSING,
     Difference,
     Found,
+    fields_of,
     find,
     item_name,
     items_to_hide,
@@ -813,11 +814,11 @@ def approve_targets(
         for template in plan["templates"]:
             planned = Planned(role, template)
             lines += described(plan, planned, access)
-        for path, values in plan["swaps"].items():
+        for path in plan["swaps"]:
             lines += [
                 "",
                 f"  The tested request may also use, at {json.dumps(hider.hide(path).text)}:",
-                f"    {value_text(path, values[other_role(role)], hider)}",
+                f"    {value_text(plan, path, other_role(role), hider)}",
             ]
         for path, steps in plan["manual"].items():
             lines += manual_steps(path, steps, hider)
@@ -831,7 +832,7 @@ def approve_targets(
                 f"  safe, because: {json.dumps(shown['disposable']['why_safe'])}",
             ]
         lines += ["", "Is this a test target, and may whodiffit send these requests to it?"]
-        approvals.request("target", {role: plan}, "\n".join(lines), hider.hide_json(plan))
+        approvals.request("target", {role: plan}, "\n".join(lines), saved_plan(plan, hider))
 
 
 def templates_of(plan: dict[str, Any], hider: Hider) -> str:
@@ -894,12 +895,11 @@ def approve_test(
     paths = [each.template.partition(" ")[2] for each in requests if " /" in each.template]
     paths += [path for each in requests for path in sorted(each.swapped)]
     for path in filter(None, dict.fromkeys(paths)):
-        values = (plan["values"] | plan["swaps"])[path]
         lines += [
             "",
             f"  change:    {json.dumps(hider.hide(path).text)}",
-            f"    from:    {value_text(path, values[role], hider)}",
-            f"    to:      {value_text(path, values[other_role(role)], hider)}",
+            f"    from:    {value_text(plan, path, role, hider)}",
+            f"    to:      {value_text(plan, path, other_role(role), hider)}",
         ]
         if path in plan["manual"]:
             lines += manual_steps(path, plan["manual"][path], hider)
@@ -961,10 +961,24 @@ def where(shown: dict[str, Any]) -> list[str]:
     ]
 
 
-def value_text(path: str, value: dict[str, Any], hider: Hider) -> str:
+def value_text(plan: dict[str, Any], path: str, role: Role, hider: Hider) -> str:
+    value = (plan["values"] | plan["swaps"])[path][role]
     if "value" not in value:
         return "nothing (it is left out)"
-    return hider.hide_json(value["value"], names_in(path)).text
+    return hider.hide_json(value["value"], fields_of(path, plan["unordered"])).text
+
+
+def saved_plan(plan: dict[str, Any], hider: Hider) -> Hidden:
+    """The plan with its secrets hidden. A value stands next to its path there, not in its field."""
+
+    def hidden(paths: Iterable[str]) -> dict[str, Hidden]:
+        return {
+            path: Hidden(json.dumps({role: value_text(plan, path, role, hider) for role in ROLES}))
+            for path in paths
+        }
+
+    changes = {name: hidden(plan[name]) for name in ("values", "swaps")}
+    return hider.hide_json(plan | changes)
 
 
 def described(plan: dict[str, Any], planned: Planned, access: Access) -> list[str]:
@@ -982,7 +996,8 @@ def described(plan: dict[str, Any], planned: Planned, access: Access) -> list[st
 def refuse_secret_values(plan: dict[str, Any], hider: Hider) -> None:
     """After a crash, only saved data is left, and a secret is never saved."""
     for path, values in plan["values"].items():
-        shown = hider.hide_json(values[plan["setup"]].get("value"), names_in(path)).text
+        fields = fields_of(path, plan["unordered"])
+        shown = hider.hide_json(values[plan["setup"]].get("value"), fields).text
         if f"undo {path}" in plan["templates"] and has_hidden_value(shown):
             raise CaseError(
                 "A change on the server would replace a value that is hidden as a secret, so it "

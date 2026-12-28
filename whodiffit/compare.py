@@ -40,6 +40,15 @@ def names_in(path: str) -> tuple[str, ...]:
     return tuple(name.replace("~1", "/").replace("~0", "~") for name in path.split("/")[1:])
 
 
+def fields_of(path: str, unordered: list[str]) -> tuple[str, ...]:
+    """The names of the fields that the value of a difference is in.
+
+    The last name of an item of an unordered list is the item itself, and no field.
+    """
+    parent = path.rpartition("/")[0]
+    return names_in(parent if parent in unordered else path)
+
+
 def find(document: Found, path: str) -> Found:
     """The value at a JSON Pointer."""
     for name in names_in(path):

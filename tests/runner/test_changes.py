@@ -243,6 +243,27 @@ def test_the_user_makes_and_undoes_a_manual_change(tmp_path, start, does_it):
     assert (change["made_by"], change["state"]) == ("user", "restored")
 
 
+def test_a_short_id_in_a_list_is_hidden_in_the_undo_record(start, monkeypatch):
+    """The value is an item of the list, so the field of the list shows what it is."""
+    path = "/settings/members/zq1w"
+    working, failing = setups()
+    working["settings"]["members"], failing["settings"]["members"] = [], ["zq1w"]
+
+    def change(text):
+        text = text.replace("unordered = [", 'unordered = ["/settings/members", ')
+        text = 'customer_id_fields = ["members"]\n' + text.replace("cust-1002", "zq1w")
+        return text.replace("/permissions/write", path)
+
+    started = start("http://127.0.0.1:8000", working=working, failing=failing, change=change)
+    monkeypatch.setattr(started.changes, "_look", lambda *_: "original")
+    started.changes._ask = lambda question: "sure that nothing was changed" in question
+    test = started.approve_test(f"check {path}")
+    started.changes.hold("failing", [path])
+    assert not started.changes.make(test, "failing", path)
+    (saved,) = started.database.select("changes")
+    assert saved["original_value"].text == '"[CUSTOMER_B_ID]"'
+
+
 def test_the_user_is_not_asked_to_change_anything_before_the_test_is_approved(tmp_path, start):
     path = "/settings/orders_write"
     with manual_shop(tmp_path) as api:

@@ -12,8 +12,8 @@ from whodiffit.compare import (
     Difference,
     Found,
     compare_setups,
+    fields_of,
     make_units,
-    names_in,
 )
 from whodiffit.db import Database
 from whodiffit.limits import Limits, elapsed
@@ -197,7 +197,9 @@ def shown_differences(case: Case, differences: list[Difference], hider: Hider) -
     listed = []
     for each in differences:
         values = {
-            role: None if value is MISSING else hider.hide_json(value, names_in(each.path)).text
+            role: None
+            if value is MISSING
+            else hider.hide_json(value, fields_of(each.path, case.rules.unordered)).text
             for role, value in (("working", each.working), ("failing", each.failing))
         }
         listed.append(
@@ -265,10 +267,16 @@ def save_case(
     """Save what is tested, with its secrets hidden. Returns the rows of setups and differences."""
 
     def saved(path: str, value: Found) -> Hidden | None:
-        return None if value is MISSING else hider.hide_json(value, names_in(path))
+        return (
+            None
+            if value is MISSING
+            else hider.hide_json(value, fields_of(path, case.rules.unordered))
+        )
 
     rules = case.rules
-    saved_rules = json.loads(rules.model_dump_json(by_alias=True)) | {"repeat_rules": RULES}
+    # `hidden_values` is left out, because one that is short would be saved as it is.
+    saved_rules = json.loads(rules.model_dump_json(by_alias=True, exclude={"hidden_values"}))
+    saved_rules["repeat_rules"] = RULES
     with database.transaction():
         database.update(
             "cases",

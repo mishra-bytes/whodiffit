@@ -67,6 +67,15 @@ def test_check_refuses_a_case_that_could_not_be_carried_out(check):
         check(case=case, working=pair[0], failing=pair[1])
 
 
+def test_check_refuses_to_change_a_setting_that_holds_a_short_id(check):
+    """Only the name of its field shows that it is hidden, so that it could not be put back."""
+    working, failing = setups()
+    working["settings"]["customer"], failing["settings"]["customer"] = "other", "4217"
+    case = CASE.replace("settings/region", "settings/customer").replace("cust-1002", "4217")
+    with pytest.raises(CaseError, match="could not be put back after a crash"):
+        check(case=case, working=working, failing=failing)
+
+
 def test_check_refuses_checks_that_do_not_fit_the_last_responses(check):
     with pytest.raises(CaseError, match="last known response of the working setup"):
         check(case=CASE.replace("status = 200", "status = 201"))
@@ -92,73 +101,97 @@ def test_a_secret_in_a_name_is_hidden_also_without_the_credentials(check):
 TOKEN = "made-up/tok~for+1001="
 
 
-def with_secrets_in_paths() -> dict:
-    """Items of lists without an order stand in the path of their difference."""
+def with_secrets(customer: str) -> dict:
+    """Secrets where hiding is hard: in the path of a difference, and IDs too short to hide in any
+    text. Items of lists without an order stand in the path of their difference.
+    """
     working, failing = setups()
     working["settings"] |= {
         "scopes": {TOKEN: True, "cust-1002": 1, "shop/acme~corp": 1},
-        "members": ["4217", "eu"],
+        "members": [customer, int(customer) if customer.isdecimal() else customer, "eu"],
+        "customer": customer,
         "password": "p-77x!",
     }
-    failing["settings"] |= {"scopes": {}, "members": [], "password": "p-88x!"}
+    failing["settings"] |= {"scopes": {}, "members": [], "customer": "", "password": "p-88x!"}
     working["permissions"] += [
         "shop/acme~corp",
-        {"customer": "4217"},
+        {"customer": customer},
         {"token": ["x9z!"]},
-        {"note": "shop/acme~corp", "tenant": "4217", "cust": "cust-1002"},
+        {"note": "shop/acme~corp", "tenant": customer, "cust": "cust-1002"},
     ]
-    case = CASE.replace("cust-1001", "4217")
-    top = 'hidden_values = ["shop/acme~corp"]\ncustomer_id_fields = ["members", "tenant"]\n'
-    case = case.replace("unordered = [", f'{top}unordered = ["/settings/members", ')
-    return {"case": case, "working": working, "failing": failing}
+    working["request"]["headers"]["x-account"] = "q7x"
+    failing["request"]["headers"]["x-account"] = "r9y"
+    working["request"]["path"] = f"/v1/customers/{customer}/orders"
+    for setup in (working, failing):
+        setup["response"]["body"]["customer"] = customer
+
+    def change(text: str) -> str:
+        text = text.replace("cust-1001", customer)
+        top = 'hidden_values = ["shop/acme~corp", "q7x", "r9y"]\n'
+        top += 'customer_id_fields = ["members", "tenant", "x-account"]\n'
+        text = text.replace("unordered = [", f'{top}unordered = ["/settings/members", ')
+        text = text.replace('exists = ["/orders"]', f'body = {{ "/customer" = "{customer}" }}')
+        text = text.replace(
+            '{ "/code" = "permission_missing" }',
+            f'{{ "/code" = "permission_missing", "/customer" = "{customer}" }}',
+        )
+        # The user makes these changes, so their paths are also in the rules and in the plan.
+        manual = text[text.index('kind = "manual"') :]
+        for path in (
+            f'/permissions/json:{{"customer": "{customer}"}}',
+            f"/settings/members/{customer}",
+            "/settings/customer",
+        ):
+            text += "\n[[changes]]\n" + manual.replace('"/permissions/write"', f"'{path}'") + "\n"
+        return text + '\n[[changes]]\nkind = "request"\npath = "/request/headers/x-account"\n'
+
+    return {"change": change, "working": working, "failing": failing}
 
 
-SECRETS = [TOKEN, "made-up~1tok~0for+1001=", "shop/acme~corp", "shop~1acme~0corp", "4217", "x9z!"]
-SECRETS += ["p-77x!", "p-88x!", "cust-1002"]
+SECRETS = [TOKEN, "made-up~1tok~0for+1001=", "shop/acme~corp", "shop~1acme~0corp", "x9z!"]
+SECRETS += ["p-77x!", "p-88x!", "cust-1002", "q7x", "r9y"]
 LONG_TOKENS = TOKENS | {"CUSTOMER_A_TOKEN": TOKEN}
 
 
+def visible(text: str, customer: str) -> list[str]:
+    """The secrets in a text. A short ID can be part of a random number, which is no secret."""
+    found = [secret for secret in SECRETS if secret in text]
+    return found + re.findall(rf"(?<![\w.]){customer}(?!\w)", text)
+
+
 @pytest.mark.covers("SE-38")
+@pytest.mark.parametrize("customer", ["4217", "zq1w"])
 @pytest.mark.parametrize("answer", [True, False])
-def test_check_shows_no_secret_that_stands_in_a_path(check, answer):
-    shown = check(answer=answer, tokens=LONG_TOKENS, **with_secrets_in_paths())
+def test_check_shows_no_secret(check, answer, customer):
+    files = with_secrets(customer)
+    case = files.pop("change")(CASE)
+    shown = check(answer=answer, tokens=LONG_TOKENS, case=case, **files)
     names = shown if answer else shown[shown.index("Without the credentials") :]
     # The credential is not known yet if the user says no. It is the name of a field here, and only
     # names are shown then.
-    hidden = SECRETS if answer else SECRETS[2:]
-    assert [secret for secret in hidden if secret in names] == []
+    assert [each for each in visible(names, customer) if answer or each not in SECRETS[:2]] == []
     assert '"/settings/region"' in names
 
 
 def test_without_the_credentials_only_the_list_is_named_and_not_its_items(check):
-    shown = check(answer=False, tokens={}, **with_secrets_in_paths())
+    files = with_secrets("4217")
+    shown = check(answer=False, tokens={}, case=files.pop("change")(CASE), **files)
     names = shown[shown.index("Without the credentials") :]
     assert names.count('"/permissions"') == 1 and "/permissions/" not in names
     assert names.count("(items of this list)") == 2
 
 
 @pytest.mark.covers("SE-38")
-def test_no_secret_that_stands_in_a_path_is_saved_or_reported(tmp_path):
-    files = with_secrets_in_paths()
-    top, _, manual = files.pop("case").rpartition("\n[[changes]]")
-    # The user gives this permission too, so its path is also in the rules and in the plan.
-    second = manual.replace('"/permissions/write"', """'/permissions/json:{"customer": "4217"}'""")
-    case = "\n[[changes]]".join([top, manual, second])
+@pytest.mark.parametrize("customer", ["4217", "zq1w"])
+def test_no_secret_is_saved_or_reported(tmp_path, customer):
+    options = with_secrets(customer) | {"environment": LONG_TOKENS}
     with open_database() as database:
-        started = StartedCase(
-            tmp_path / "case",
-            database,
-            NOWHERE,
-            change=lambda text: case,
-            environment=LONG_TOKENS,
-            **files,
-        )
+        started = StartedCase(tmp_path / "case", database, NOWHERE, **options)
         save_report(database, 1)
         (report,) = database.select("reports")
-        everything = "\n".join(
-            [*started.shown, started.everything_saved(), report["markdown"].text]
-        )
-        assert [secret for secret in SECRETS if secret in everything] == []
+        assert visible("\n".join(started.shown), customer) == []
+        assert visible(report["markdown"].text, customer) == []
+        assert visible(started.everything_saved(), customer) == []
         assert "/settings/region" in report["markdown"].text
 
 

@@ -326,6 +326,12 @@ def test_a_short_id_is_hidden_only_in_its_own_field():
     hider.second_check("42")
 
 
+def test_a_short_id_is_hidden_as_a_whole_part_of_the_path_of_an_address():
+    hider = Hider([Known("42", "CUSTOMER_A_ID", fields=frozenset({"customer"}))])
+    shown = hider.hide_path("/v1/customers/42/orders/420/42").text
+    assert shown == "/v1/customers/[CUSTOMER_A_ID]/orders/420/[CUSTOMER_A_ID]"
+
+
 def test_the_same_value_listed_twice_keeps_its_first_name():
     hider = Hider([Known("shared-id", "CUSTOMER_A_ID"), Known("shared-id", "CUSTOMER_B_ID")])
     assert hider.hide("shared-id").text == "[CUSTOMER_A_ID]"
