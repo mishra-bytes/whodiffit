@@ -34,13 +34,32 @@ def test_the_program_cannot_save_in_the_real_home(real_home):
 def test_nothing_in_the_folder_can_be_used(real_home, event):
     with pytest.raises(own_home.RealHomeFolder):
         sys.audit(event, real_home / ".whodiffit" / "whodiffit.db")
+    with pytest.raises(own_home.RealHomeFolder):
+        sys.audit(event, real_home / ".WhoDiffIt" / "whodiffit.db")  # the same folder on macOS
     sys.audit(event, real_home / ".whodiffit-of-another-program")
+
+
+def test_the_database_cannot_be_opened_directly(real_home):
+    folder = real_home / ".whodiffit"
+    for address in (f"{(folder / 'whodiffit.db').as_uri()}?mode=rw", f"file:{folder}/whodiffit.db"):
+        with pytest.raises(own_home.RealHomeFolder):
+            sys.audit("sqlite3.connect", address)
 
 
 @pytest.mark.parametrize("environment", [None, {}], ids=["the same", "no home"])
 def test_a_program_cannot_be_started_with_the_real_home(real_home, environment):
     with pytest.raises(own_home.RealHomeFolder):
         subprocess.run([sys.executable, "-c", ""], env=environment)
+    given = os.environ if environment is None else environment
+    with pytest.raises(own_home.RealHomeFolder):
+        os.posix_spawn(sys.executable, [sys.executable, "-c", ""], given)
+    with pytest.raises(own_home.RealHomeFolder):
+        os.execve(sys.executable, [sys.executable, "-c", "print('started')"], given)
+
+
+def test_a_command_line_cannot_be_started_with_the_real_home(real_home):
+    with pytest.raises(own_home.RealHomeFolder):
+        os.system("true")
 
 
 def test_an_attempt_fails_the_test_even_if_the_error_is_hidden(tmp_path):

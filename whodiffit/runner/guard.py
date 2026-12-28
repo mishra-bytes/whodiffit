@@ -45,7 +45,7 @@ from whodiffit.compare import (
     same,
 )
 from whodiffit.db import Database
-from whodiffit.redact import Hidden, Hider, Known, has_hidden_value, ways_to_write
+from whodiffit.redact import Hidden, Hider, Known, as_unicode, has_hidden_value, ways_to_write
 
 SHORT = 6  # the length from which a value can be searched for inside other text
 
@@ -488,8 +488,10 @@ def other_customer(
     foreign = values(other) - values(role)  # what both list as their own is allowed
     anywhere = forms(other, foreign)
     longer = [own for own in forms(role, values(role)) if any(form in own for form in anywhere)]
-    whole = [value for value in foreign if len(value) < SHORT]
-    return OtherCustomer(tuple(anywhere), tuple(sorted(longer, key=len)[::-1]), tuple(whole))
+    whole = {form for value in foreign if len(value) < SHORT for form in as_unicode(value)}
+    return OtherCustomer(
+        tuple(anywhere), tuple(sorted(longer, key=len)[::-1]), tuple(whole - values(role))
+    )
 
 
 def check_finished(

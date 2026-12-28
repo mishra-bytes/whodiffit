@@ -9,11 +9,14 @@ import pwd
 import shutil
 import sys
 import tempfile
+from urllib.parse import unquote, urlsplit
 
 # Not from HOME, which can already be a temporary folder.
 real_home = os.path.realpath(pwd.getpwuid(os.getuid()).pw_dir)
 
 attempts: list[str] = []
+# Which argument of the event has the environment of the new program. Without one, it gets ours.
+STARTS_A_PROGRAM = {"subprocess.Popen": 3, "os.posix_spawn": 2, "os.exec": 2, "os.system": None}
 
 
 class RealHomeFolder(Exception):
@@ -27,14 +30,19 @@ def is_real_home(folder: str | None) -> bool:
 def is_saved_data(path: object) -> bool:
     if not isinstance(path, str | bytes | os.PathLike):
         return False  # such as the number of an open file
+    name = os.fsdecode(path)
+    if name.startswith("file:"):  # how SQLite is told to open a file
+        name = unquote(urlsplit(name).path)
     folder = os.path.join(real_home, ".whodiffit")
-    return f"{os.path.abspath(os.fsdecode(path))}/".startswith(f"{folder}/")
+    # In small letters, because macOS takes `.WhoDiffIt` for the same folder.
+    return f"{os.path.abspath(name)}/".lower().startswith(f"{folder}/".lower())
 
 
 # shortcut: it cannot see what another program opens, so that one is judged by its HOME
 def block_the_real_home(event: str, args: tuple) -> None:
-    if event == "subprocess.Popen":
-        environment = os.environ if args[3] is None else args[3]
+    if event in STARTS_A_PROGRAM:
+        place = STARTS_A_PROGRAM[event]
+        environment = os.environ if place is None or args[place] is None else args[place]
         blocked = is_real_home(environment.get("HOME"))
     elif event in ("open", "sqlite3.connect") or event.startswith("os."):
         blocked = any(is_saved_data(arg) for arg in args)

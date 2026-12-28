@@ -1,6 +1,8 @@
 """What the guard refuses. The server on the other side must then receive nothing."""
 
 import copy
+import json
+import unicodedata
 from dataclasses import replace
 
 import httpx2
@@ -313,6 +315,22 @@ def test_a_short_id_of_the_other_customer_is_refused_as_a_whole_value(start, ser
     with pytest.raises(Refused, match="other customer"):
         start(change=short, failing=failing).send("failing")
     assert server.connections == 1
+
+
+@pytest.mark.covers("SE-11")
+@pytest.mark.parametrize("theirs", ["k\u00fcnde-1001", "k\u00fc1"], ids=["long", "short"])
+@pytest.mark.parametrize("listed_as", ["NFC", "NFD"])
+def test_an_id_with_accents_is_refused_in_both_forms_of_unicode(start, server, theirs, listed_as):
+    def with_accents(text):
+        return text.replace('"cust-1001"', json.dumps(unicodedata.normalize(listed_as, theirs)))
+
+    for form in ("NFC", "NFD"):
+        _, failing = setups()
+        item = unicodedata.normalize(form, theirs)
+        failing["request"] |= {"method": "POST", "body": {"item": item}}
+        with pytest.raises(Refused, match="other customer"):
+            start(change=with_accents, failing=failing).send("failing")
+    assert server.connections == 0
 
 
 def test_an_own_id_may_contain_the_other_one(start, server):

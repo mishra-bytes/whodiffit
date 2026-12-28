@@ -5,7 +5,9 @@ import itertools
 import json
 import os
 import random
+import re
 import time
+import unicodedata
 from concurrent.futures import ProcessPoolExecutor
 from urllib.parse import quote
 
@@ -13,7 +15,9 @@ import pytest
 
 from whodiffit.redact import (
     LEFT_OUT,
+    LEFT_OUT_PART,
     LOOKS_LIKE_A_NAME,
+    MOST_LEVELS,
     MOST_NAMES,
     Hidden,
     Hider,
@@ -21,6 +25,7 @@ from whodiffit.redact import (
     SecretFound,
     UnsafeValue,
     check_saved,
+    has_a_part_left_out,
     values_in_secret_fields,
 )
 
@@ -200,6 +205,10 @@ def test_a_known_number_is_hidden_in_json(hider):
         "CUSTOMER_A",
         "TOKEN]",
         "form-2",
+        "left-out",
+        "[HIDDEN",
+        "[HIDDEN_1:left",
+        "[CUSTOMER_A_TOKEN:form",
         "_ID:form-31",
         "x[HIDDEN_7]y",
         "[literal:CUSTOMER_B_ID:form-2]",
@@ -435,3 +444,339 @@ def test_a_harmless_word_in_a_secret_place_is_hidden_too():
     for text in ("token: expired", "password=invalid", "Bearer missing"):
         assert text.split()[-1].split("=")[-1] not in hider.hide(text).text
     assert "expired" not in hider.hide_json({"token": "expired"}).text
+
+
+SECRETS = ["made-up-first", "made-up-second", "12345678"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"password": {"value": "made-up-first"}, "after": "kept"}',
+        '{"api_key": ["made-up-first", "made-up-second"], "after": "kept"}',
+        '{"password":\n  "made-up-first", "after": "kept"}',
+        '{"password"\n:\n 12345678, "after": "kept"}',
+        '10:00 INFO sent {"credentials": {"a": [{"b": "made-up-first"}]}} "after": "kept"',
+        '{"token": {"note": "a } in a text", "value": "made-up-first"}, "after": "kept"}',
+        '{"token": {"note": "a \\" } in a text", "value": "made-up-first"}, "after": "kept"}',
+        '{"token": {"value": "made-up-first\n10:01 the line was cut off, and "after" is kept',
+        '{"token": [{"value": "made-up-first"}\n10:01 the line was cut off, and "after" is kept',
+        '"after": "kept"\n{"token": {\n  "value": "made-up-first",\n  "more": "made-up-second"\n',
+        r'"after": "kept" {\"token\": {\"value\": \"made-up-first\"}}',
+        "after, kept: secret = {'value': 'made-up-first'}",
+        '{"password":\n  {"value": "made-up-first"}, "after": "kept"}',
+        "token: {a ] b, made-up-first}, after, kept",
+    ],
+)
+def test_a_secret_field_in_a_text_hides_everything_in_it(text):
+    hidden = Hider([]).hide(text).text
+    assert not [secret for secret in SECRETS if secret in hidden]
+    assert "after" in hidden and "kept" in hidden
+
+
+# --- JSON inside other text. Every secret here is unknown to the program.
+
+SECRET_NAMES = ["password", "api_key", "x-token", "Authorization", "cookie", "credentials"]
+OTHER_NAMES = ["note", "id", "[", "}", "a'b", 'a"b', "token_count", "\u00e9"]
+INSIDE = ["", " }", "]", "'", '"', "\\", "\n", " two words", ", x", "\u00e9", "; b=c", "\\n", "','",
+          '": "', '{"a": 1}']  # fmt: skip
+
+
+def nested(chance: random.Random) -> tuple[dict, list[str], list[str]]:
+    """A document, the beginnings and ends of its secret texts, and those of its other texts."""
+    secret, other = [], []
+
+    def value(depth, is_secret):
+        kind = chance.choice(["text", "text", "word", "list", "object"] if depth < 4 else ["text"])
+        if kind == "list":
+            return [value(depth + 1, is_secret) for _ in range(chance.randrange(4))]
+        if kind == "object":
+            names = chance.sample(SECRET_NAMES + OTHER_NAMES, 3)
+            return {name: value(depth + 1, is_secret or name in SECRET_NAMES) for name in names}
+        if kind == "word":
+            return chance.choice([None, True, 17, 2.5])
+        words = secret if is_secret else other
+        start, end = (
+            f"made{len(secret):03d}up{len(other):03d}a",
+            f"made{len(secret):03d}up{len(other):03d}z",
+        )
+        words += [start, end]
+        scheme = chance.choice(["", "Bearer "]) if is_secret else ""
+        return scheme + start + chance.choice(INSIDE) + end
+
+    document = {"note": value(0, False), "password": value(0, True), "after": value(4, False)}
+    return document, secret, other
+
+
+def in_a_log(document):
+    return f"10:00 INFO sent {json.dumps(document)} done"
+
+
+def on_several_lines(document):
+    return f"10:00 INFO sent {json.dumps(document, indent=2, ensure_ascii=False)} done"
+
+
+def as_text_in_json(document):
+    return in_a_log({"body": json.dumps(document), "n": 1})
+
+
+def as_text_in_text_in_json(document):
+    return in_a_log({"body": json.dumps({"more": json.dumps(document, indent=2)})})
+
+
+def without_the_json_around(document):
+    return f"sent {json.dumps(json.dumps(document))[1:-1]}\ndone"
+
+
+WAYS = [
+    in_a_log,
+    on_several_lines,
+    as_text_in_json,
+    as_text_in_text_in_json,
+    without_the_json_around,
+]
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_json_in_a_text_hides_its_secrets_and_nothing_else(way):
+    for seed in range(150):
+        document, secret, other = nested(random.Random(seed))
+        text, hider = way(document), Hider([])
+        reply = {"status": 500, "body": text}
+        with_codes = hider.hide(with_codes_in_names(text)).text
+        for hidden in (with_codes, hider.hide_lines(text).text, hider.hide_json(reply).text):
+            assert [word for word in secret if word in hidden] == [], text
+            assert [word for word in other if word not in hidden] == [], text
+        assert hider.hide_lines(text).text.count("\n") == text.count("\n")
+        assert LEFT_OUT_PART not in hidden
+
+
+def cut_off(chance, text):
+    return text[: chance.randrange(len(text))]
+
+
+def with_one_sign_missing(chance, text):
+    place = chance.choice([place for place, sign in enumerate(text) if sign in '{}[],:"\\'])
+    return text[:place] + text[place + 1 :]
+
+
+def with_commas_at_the_end(chance, text):
+    return text.replace("}", ",}")
+
+
+def with_line_breaks_in_texts(chance, text):
+    return text.replace("\\n", "\n", chance.choice([1, 99]))
+
+
+def with_a_comma_missing_at_a_line_end(chance, text):
+    lines = [line.lstrip() for line in text.split("\n")]
+    places = [place for place, line in enumerate(lines) if line.endswith(",")]
+    if places:
+        place = chance.choice(places)
+        lines[place] = lines[place][:-1]
+    return "\n".join(lines)
+
+
+def with_codes_in_names_and_one_sign_missing(chance, text):
+    return with_codes_in_names(with_one_sign_missing(chance, text))
+
+
+def with_codes_in_names(text):
+    names = r'(\\*)"([pac])(assword|pi_key|ookie|redentials)'
+    return re.sub(names, lambda m: f'{m[1]}"{m[1]}\\u{ord(m[2]):04x}{m[3]}', text)
+
+
+DAMAGES = [
+    cut_off, with_one_sign_missing, with_commas_at_the_end, with_line_breaks_in_texts,
+    with_a_comma_missing_at_a_line_end, with_codes_in_names_and_one_sign_missing,
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("damage", DAMAGES)
+@pytest.mark.parametrize("way", WAYS)
+def test_damaged_json_in_a_text_shows_no_secret(way, damage):
+    left_out = 0
+    for seed in range(300):
+        chance = random.Random(seed)
+        document, secret, _ = nested(chance)
+        text, hider = damage(chance, way(document)), Hider([])
+        hidden = hider.hide(text).text
+        assert [word for word in secret if word in hidden] == [], text
+        assert undo(hider, hidden) == text
+        assert LEFT_OUT not in check_saved(Hidden(hidden))  # it is all hidden already
+        left_out += has_a_part_left_out(hidden)
+        lines = hider.hide_lines(text).text
+        assert lines.count("\n") == text.count("\n")
+        assert has_a_part_left_out(lines) == has_a_part_left_out(hidden)
+    # After a clean cut, all that is left can still be read.
+    if damage in (cut_off, with_one_sign_missing, with_commas_at_the_end):
+        assert left_out == 0 if damage is cut_off else left_out > 100
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"password":"made-up-first\nmade-up-second"}\n10:01 kept',
+        '{"password": {"k":"made-up-first"\n"v":"made-up-second"}}\n10:01 kept',
+        '{"password":\n "made-up-first\nmade-up-second\n10:01 kept',
+        '{"password": "a } b\nmade-up-second"}\n10:01 kept',
+        '{"password": [{"k":"made-up-first"}\n{"v":"made-up-second"}\n]}\n10:01 kept',
+        r"10:00 {\"password\":\"made-up-first" + "\n" + r"made-up-second\"}" + "\n10:01 kept",
+        '10:00 {"body": "{\\"password\\":\\"a\nmade-up-second\\"}"}\n10:01 kept',
+        # Without the first line of this JSON, and with a bracket missing
+        r"\"password\": \"a" + "\n" + r"made-up-second\"" + "\n10:01 kept",
+        r"}, \"password\": [" + "\n" + r"\"made-up-first\"" + "\n10:01 kept",
+        '{"password": "a", "b"],\n"made-up-second"]}\n10:01 kept',
+        r'{"p\u0061ssword":"made-up-first",' + "\n10:01 kept",
+        r'{"p\u0061ssword": {"a": "b"x, "c": "made-up-first' + "\n10:01 kept",
+        r'{"b": "{\"p\\u0061ssword\": \"made-up-first' + "\n10:01 kept",
+    ],
+)
+def test_a_secret_can_go_on_after_a_line_break_or_have_codes_in_its_name(text):
+    hider = Hider([])
+    hidden = hider.hide(text).text
+    assert not [secret for secret in SECRETS if secret in hidden], hidden
+    assert hidden.endswith("\n10:01 kept") and undo(hider, hidden) == text
+
+
+@pytest.mark.parametrize("next_line", [
+    "2026-12-28 10:01 kept", "[10:01:02] kept", "INFO kept", "Dec 28 10:01 kept",
+    '{"after": "kept"}',
+])  # fmt: skip
+def test_a_line_that_was_cut_off_does_not_hide_the_next_record(next_line):
+    hidden = Hider([]).hide('{"token": {"value": "made-up-first\n' + next_line).text
+    assert "made-up" not in hidden and hidden.endswith("\n" + next_line)
+
+
+@pytest.mark.parametrize(
+    ("raw", "hidden"),
+    [
+        # Only the rest after the first secret field is left out, and only of the damaged part.
+        (
+            '1 {"region": "eu", "password": "a"b", "x": 1} end\n10:02 region=us',
+            '1 {"region": "eu", "password"[HIDDEN_1:left-out]\n10:02 region=us',
+        ),
+        ('{"region": <nil>, "id": "17"} end', '{"region": <nil>, "id": "17"} end'),
+        (
+            '{"region": <nil>, "a": {"token": "b"}} end',
+            '{"region": <nil>, "a": {"token": "[HIDDEN_1]"}} end',
+        ),
+        ('["a" {"password": "b"}] end', '["a" {"password": "[HIDDEN_1]"}] end'),
+        (
+            r'{"x": <nil>, "a": {"token": "b"}, "c": \"d\"} end',
+            r'{"x": <nil>, "a": {"token": "[HIDDEN_1]"}, "c": \"d\"} end',
+        ),
+        (
+            r'{"x": <nil>, "c": \"d\" {"token": "b"}} end',
+            r'{"x": <nil>, "c": \"d\" {"token": "[HIDDEN_1]"}} end',
+        ),
+        (r'{"p\u0061ssword": "b", "x": 1}', r'{"p\u0061ssword": "[HIDDEN_1]", "x": 1}'),
+        (
+            '{"a": {"token": "b"}, "c": <nil>, "id": 1}',
+            '{"a": {"token": "[HIDDEN_1]"}, "c": <nil>, "id": 1}',
+        ),
+        ('{"cookie": 2.5, "id": "cut', '{"cookie": [HIDDEN_1], "id": "cut'),
+        # The lines that belong to it, with and without spaces before them
+        ('{"password": ["a"x,\n"b",\n"c"\n]}\nend', '{"password"[HIDDEN_1:left-out]\nend'),
+        ('token: {\n  a: "b\n},\nid: 1', "token: [HIDDEN_1]\nid: 1"),
+        (r'say \"hi\" {"token": "b", "id": 1}', r'say \"hi\" {"token": "[HIDDEN_1]", "id": 1}'),
+        # A backslash is missing in a text inside JSON, and what is before it is correct JSON.
+        (
+            r'{"x": "{\"password\": {\"a\": \"b\", "}\": \"c\"}}"}',
+            r'{"x": "{\"password\"[HIDDEN_1:left-out]',
+        ),
+        ("token:\0 } end", "token:\0 } end"),
+        ("[HIDDEN_7:left-out]", "[literal:HIDDEN_7:left-out]"),
+    ],
+)  # fmt: skip
+def test_what_is_left_out_of_damaged_json(raw, hidden):
+    assert Hider([]).hide(raw).text == hidden
+
+
+def test_only_our_own_name_says_that_a_part_is_left_out():
+    assert not has_a_part_left_out(Hider([]).hide("[HIDDEN_7:left-out]").text)
+    known = Known('password"made-up', "CUSTOMER_A_TOKEN", is_credential=True)
+    hidden = Hider([known]).hide('{"password"made-up, "id": 1}').text  # both start together
+    assert has_a_part_left_out(hidden) and "id" not in hidden
+
+
+def test_json_inside_too_many_texts_is_left_out_as_a_whole():
+    text = "password=made-up"
+    for level in range(1, MOST_LEVELS + 3):
+        text = json.dumps({"a": text})
+        hidden = Hider([]).hide(text).text
+        assert "made-up" not in hidden
+        assert has_a_part_left_out(hidden) == (level >= MOST_LEVELS)
+
+
+# --- The same letters in the two forms of Unicode
+
+
+@pytest.mark.parametrize("listed_as", ["NFC", "NFD"])
+def test_a_value_with_accents_is_hidden_in_both_forms_and_each_has_its_own_name(listed_as):
+    both = [unicodedata.normalize(form, "caf\u00e9-kunde-\u00fc1") for form in ("NFC", "NFD")]
+    listed = unicodedata.normalize(listed_as, both[0])
+    for known in (
+        Known(listed, "CUSTOMER_A_ID"),
+        Known(listed, "CUSTOMER_A_TOKEN", is_credential=True, user_name="shop"),
+    ):
+        hider = Hider([known])
+        assert hider.hide(listed).text == f"[{known.role}]"
+        ways = [way for form in both for way in (
+            form, json.dumps(form)[1:-1], quote(form), quote(form).lower(),
+            base64.b64encode(form.encode()).decode(),
+        )]  # fmt: skip
+        hidden = [hider.hide(way).text for way in ways]
+        assert len(set(hidden)) == len(ways)
+        for way, name in zip(ways, hidden, strict=True):
+            assert name.startswith(f"[{known.role}") and undo(hider, name) == way
+        assert hider.hide_json({"id": both[0]}) != hider.hide_json({"id": both[1]})
+        with pytest.raises(SecretFound):
+            hider.second_check(f"x{both[0]}")
+        with pytest.raises(SecretFound):
+            hider.second_check(f"x{both[1]}")
+
+
+@pytest.mark.parametrize("listed_as", ["NFC", "NFD"])
+def test_a_short_id_with_accents_is_hidden_in_both_forms(listed_as):
+    both = [unicodedata.normalize(form, "k\u00fc1") for form in ("NFC", "NFD")]
+    listed = unicodedata.normalize(listed_as, both[0])
+    hider = Hider([Known(listed, "CUSTOMER_A_ID", fields=frozenset({"customer"}))])
+    for hide in (lambda form: hider.hide_json({"customer": form}).text,
+                 lambda form: hider.hide(f"customer={form}").text,
+                 lambda form: hider.hide_path(f"/v1/{form}/orders").text):  # fmt: skip
+        names = [LOOKS_LIKE_A_NAME.search(hide(form))[1] for form in both]
+        assert names[0] != names[1] and "CUSTOMER_A_ID" in names
+
+
+def test_many_lines_after_a_long_one_are_read_in_a_short_time():
+    begin = time.monotonic()
+    Hider([]).hide_lines("x" * 1_000_000 + ' "token": {' + ",\n" * 500_000)
+    assert time.monotonic() - begin < 10
+
+
+def test_a_short_id_is_hidden_in_its_own_field_of_a_text():
+    hider = Hider([Known("42", "CUSTOMER_A_ID", fields=frozenset({"customer_id"}))])
+    for text in (
+        '{"customer_id": "42", "n": 42}', '{"customer_id": 42, "n": 42}', "customer_id=42 n=42",
+        "'customer_id':'42', n: 42", r'{\"customer_id\": \"42\"} 42', '"customer_id":\n "42", 42',
+        '{"customer_id": ["41", "42"], "n": 42}', "customer_id: 42. Page 42",
+    ):  # fmt: skip
+        hidden = hider.hide(text).text
+        assert "[CUSTOMER_A_ID" in hidden and hidden.count("42") == 1, hidden
+    for text in ("old_customer_id=42", "customer_id=421", "customer_id=42.5", "customer_id=42-a",
+                 "customer_id=142", "customer_id=1-42"):  # fmt: skip
+        assert hider.hide(text).text == text
+
+
+@pytest.mark.parametrize(
+    "piece",
+    ['"token": {', "token:[", '"', '\\"', "[", "]", "customer_id: [", "password\n", "token:",
+     '{\\"', '{\\"a\\":', '{"a":', "[1,", '{"cookie":null}', '{"a":"\\\\"} ', 'password=\\"a',
+     "token: {,\n", '["', '["" ', "\\", 'x \\"[\n', '{"password": "a\n', '{"a": 1}\n'],
+)  # fmt: skip
+def test_a_text_of_many_signs_is_read_in_a_short_time(piece):
+    hider = Hider([Known("42", "CUSTOMER_A_ID", fields=frozenset({"customer_id"}))])
+    begin = time.monotonic()
+    hider.hide_lines("token: { " + piece * (2_000_000 // len(piece)))
+    assert time.monotonic() - begin < 10
