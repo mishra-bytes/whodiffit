@@ -2,10 +2,12 @@
 
 import importlib.util
 import random
+import re
 from collections import Counter
 from pathlib import Path
 
 import pytest
+from made_up_case import setups
 from practice_shop import creating, disposable, reset_with, states
 from settings_api import AUDIT, FAILED, PASSED, SettingsApi, settings_case
 from started_case import REGION, StartedCase
@@ -690,7 +692,49 @@ def test_the_estimate_of_a_full_proof(many, kind, units, most):
         runner.search_test("break", chosen)
 
 
+@pytest.mark.parametrize(
+    ("options", "usual", "held"),
+    [
+        # Each undo holds back 1 + 20 + 3 requests. The estimate has 2 for each, and 9 readings
+        # after them. An item holds back one more, and each reading with an item takes 4 requests.
+        (settings_case("ab", times=dict.fromkeys("ab", (0, 5, AUDIT))), 108 + 40, 2 * 22 - 9),
+        (creating(), 4 * 108 + 20, 22 + 23 - 4 * 9),
+    ],
+    ids=["settings", "item"],
+)
+def test_the_estimate_leaves_room_for_the_undo_reserve(many, options, usual, held):
+    """What must be held back in the last test of a proof can be more than undoing really takes."""
+
+    def change(text: str) -> str:
+        return re.sub("most_checks = [12]", "most_checks = 20", options["change"](text))
+
+    runner = many(**options | {"change": change}).runner
+    units = [
+        unit for unit in runner.units if paths_of([unit]) & {"/settings/a", "/settings/b", REGION}
+    ]
+    assert runner._proof_cost(units) == usual + held
+
+
 # --- The order
+
+
+def test_a_path_that_ends_with_a_number_can_be_named_in_the_logs(many):
+    pair = setups()
+    for setup, value in zip(pair, ("good", "bad"), strict=True):
+        setup["settings"], setup["permissions"] = {}, []
+        setup["request"] |= {"headers": {}, "query": dict.fromkeys(("10", "20", "30"), value)}
+    edit = with_headers("10", "20", "30")["change"]
+    started = many(
+        working=pair[0],
+        failing=pair[1],
+        change=lambda text: edit(text).replace("/headers/x-", "/query/"),
+    )
+    logs = started.case.folder / "logs"
+    logs.mkdir()
+    (logs / "app.log").write_text("12:10:20 bad value at /request/query/30")
+    ordered = in_priority(started.case, started.runner.units)
+    # The bare numbers are only a time of day, so they name nothing.
+    assert [paths_of([unit]).pop()[-2:] for unit in ordered] == ["30", "10", "20"]
 
 
 def test_units_named_in_the_failing_reply_or_the_logs_come_first(many, tmp_path):

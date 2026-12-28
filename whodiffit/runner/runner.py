@@ -210,7 +210,16 @@ class Runner:
             if path not in self._plans[role]["swaps"]
         ]
         # Read, change, confirm, undo and confirm, for each changed setting.
-        return RULES["rounds"] * (len(ROLES) * readings * each + 5 * len(changed))
+        most = RULES["rounds"] * (len(ROLES) * readings * each + 5 * len(changed))
+        # The whole undo reserve must still fit in the last test. Undoing usually takes 2 requests
+        # for each change. The readings after it can use what is left.
+        held = 0
+        for role in ROLES:
+            paths = [path for path in paths_of(units) if path in self._plans[role]["values"]]
+            items = [None] if self._case.rules.created_item is not None else []
+            needs = [definition_of(self._case, role, path) for path in [*paths, *items]]
+            held = max(held, reserve_for_all(needs)[0] - 2 * len(needs))
+        return most + max(0, held - RULES["unchanged"]["most"] * each)
 
     # --- One test
 

@@ -34,11 +34,12 @@ def in_priority(case: Case, units: list[Unit]) -> list[Unit]:
     texts = [reply, *(text for name, text in read_evidence(case.folder) if name.startswith("logs"))]
 
     def is_named(unit: Unit) -> bool:
-        # The place in a list is only a number, so it names nothing.
-        names = {
-            next((name for name in reversed(names_in(each.path)) if not name.isdecimal()), "")
-            for each in unit.differences
-        } - {""}
+        names = {each.path for each in unit.differences}
+        for path in list(names):
+            # The place in a list is only a number, so it names nothing. Nor does `request` or, in
+            # it, a word such as `headers`.
+            own = names_in(path)[2 if path.startswith("/request/") else 0 :]
+            names |= set([name for name in own if name and not name.isdecimal()][-1:])
         return any(
             re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text, re.IGNORECASE)
             for name in names
