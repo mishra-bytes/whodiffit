@@ -6,16 +6,20 @@ as `Hidden`. Every text is checked for known secrets once more just before it is
 
 import fcntl
 import os
+import re
 import secrets
 import sqlite3
+import string
 import sys
+import unicodedata
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from importlib.resources import files
 from pathlib import Path
+from typing import Literal
 
-from whodiffit.redact import Hidden, Hider
+from whodiffit.redact import Hidden, Hider, has_a_part_left_out
 
 SCHEMA_NUMBER = 1
 
@@ -26,6 +30,9 @@ FIXED_WORDS = {
     "decision", "stop_reason", "invalid_reason",
     "target",  # only keyed fingerprints, see docs/SECURITY.md section 5.2
 }  # fmt: skip
+
+# A space or another sign as it is written in JSON, and in an address after `%`.
+CODES = ["n", "r", "t", *(f"{ord(sign):02x}" for sign in f"{string.punctuation} \n\r\t")]
 
 type Value = int | float | str | Hidden | None
 
@@ -91,6 +98,71 @@ class Database:
         )
         return [{name: from_row(name, row[name]) for name in row.keys()} for row in rows]
 
+    def rows_with(self, case_id: int, folder: str, word: str) -> list[int]:
+        """The rows of `source_text` that have a word, in the files of one folder or of all.
+
+        The index reads `\\nmissing` in a log as the word `nmissing`, and `%20missing` as the word
+        `20missing`. So these are looked up too, and then the text shows what they really are.
+        """
+
+        def found(columns: str, words: list[str]) -> sqlite3.Cursor:
+            return self._connection.execute(
+                f"SELECT {columns} FROM source_text WHERE source_text MATCH ? AND case_id = ?"
+                " AND substr(source_file, 1, ?) = ?",
+                # In quotation marks, a word is no syntax.
+                [" OR ".join(f'"{each}"' for each in words), case_id, len(folder), folder],
+            )
+
+        rows = {row["rowid"] for row in found("rowid", [word])}
+        after_a_code = re.compile(
+            rf"(?:\\[nrt]|%[0-9a-f]{{2}}){re.escape(plain_letters(word))}(?!\w)"
+        )
+        for row in found("rowid, text", [f"{code}{word}" for code in CODES]):
+            if after_a_code.search(plain_letters(row["text"])):
+                rows.add(row["rowid"])
+        return sorted(rows)
+
+    def text_row(self, row_id: int) -> dict[str, Value]:
+        """One row of `source_text`, with its number as `row`."""
+        return next(self._text_rows("rowid = ?", [row_id]))
+
+    def text_beside(
+        self, row: dict[str, Value], step: Literal[-1, 1]
+    ) -> Iterator[dict[str, Value]]:
+        """The rows of the same file before or after this one, the nearest first."""
+        side, order = ("<", "DESC") if step == -1 else (">", "ASC")
+        for other in self._text_rows(f"rowid {side} ? ORDER BY rowid {order}", [row["row"]]):
+            if any(other[name] != row[name] for name in ("case_id", "source_file")):
+                return  # the rows of one file are saved together
+            yield other
+
+    def _text_rows(self, condition: str, values: list[int]) -> Iterator[dict[str, Value]]:
+        for row in self._connection.execute(
+            f"SELECT rowid AS row, * FROM source_text WHERE {condition}", values
+        ):
+            yield {name: from_row(name, row[name]) for name in row.keys()}
+
+    def left_out(self, case_id: int) -> list[str]:
+        """Where a part of the saved text is missing, because it could not be hidden reliably."""
+        places = {
+            "a setup file": "SELECT content_json FROM setups WHERE case_id = ?",
+            "a request": "SELECT request_json FROM requests WHERE case_id = ?",
+            "a reply": "SELECT response_json FROM requests WHERE case_id = ?",
+        }
+        found = {
+            place: self._connection.execute(query, [case_id]) for place, query in places.items()
+        }
+        names = [
+            place
+            for place, rows in found.items()
+            if any(has_a_part_left_out(text) for (text,) in rows if text is not None)
+        ]
+        files = self._connection.execute(
+            "SELECT source_file, text FROM source_text WHERE case_id = ? ORDER BY rowid", [case_id]
+        )
+        names += [file for file, text in files if has_a_part_left_out(text)]
+        return list(dict.fromkeys(names))
+
     def next_number(self, table: str, column: str, case_id: int) -> int:
         self._known_columns(table, {column: None})
         found = self._connection.execute(
@@ -143,6 +215,12 @@ class Database:
         if isinstance(value, Hidden):
             raise TypeError(f"{column} cannot be checked before the secrets of the case are known")
         return value
+
+
+def plain_letters(text: str) -> str:
+    """In small letters and without accents, as the index reads them."""
+    divided = unicodedata.normalize("NFD", text.lower())
+    return "".join(each for each in divided if unicodedata.category(each) != "Mn")
 
 
 def from_row(column: str, value: int | float | str | None) -> Value:

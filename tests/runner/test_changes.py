@@ -26,7 +26,7 @@ from started_case import REGION, TOKENS, with_change
 from whodiffit.case import CaseError
 from whodiffit.db import open_database
 from whodiffit.limits import LimitReached
-from whodiffit.redact import SecretFound
+from whodiffit.redact import SecretFound, UnsafeValue
 from whodiffit.runner.changes import NotAsExpected, reserve_for
 from whodiffit.runner.guard import Blocked, Planned, Refused
 
@@ -636,6 +636,27 @@ def test_a_secret_that_was_missed_stops_the_tests_and_the_change_is_undone(
     assert TOKENS["CUSTOMER_B_TOKEN"] not in started.everything_saved()
     (apply,) = [row for row in started.rows() if row["purpose"] == "apply"]
     assert apply["response_json"] is None and "thrown away" in apply["error"].text
+
+
+@pytest.mark.covers("SE-41")
+def test_a_change_is_undone_when_no_reply_can_be_hidden(tmp_path, start, monkeypatch):
+    """The program cannot see that the undo worked, so the target stays blocked."""
+    with practice_shop(tmp_path) as api:
+        started = start(api.address, change=with_change(longest_effect_seconds=0))
+        change_region(started)
+        assert region_of(api) == "eu"
+        hider = started.access.hider
+        real = hider.hide_json
+
+        def cannot(raw, *path):
+            if isinstance(raw, dict) and "body_is_json" in raw:
+                raise UnsafeValue("made up")
+            return real(raw, *path)
+
+        monkeypatch.setattr(hider, "hide_json", cannot)
+        assert not started.changes.undo_all()
+        assert region_of(api) == "us"
+    assert states(started) == ["not_restored"]
 
 
 @pytest.mark.covers("SE-43", "Rule 5")

@@ -15,6 +15,7 @@ from table_api import TableApi, save_tests, with_headers
 from practice_api.launcher import PracticeApi
 from whodiffit.db import open_database
 from whodiffit.investigation import investigate
+from whodiffit.reader import save_sources
 from whodiffit.redact import Hidden
 from whodiffit.report import (
     block,
@@ -549,6 +550,22 @@ def test_text_from_outside_cannot_add_a_link_or_an_image(tmp_path, database):
     assert "evil.test" in text
     assert "evil.test" not in outside_code(text) and "<" not in outside_code(text)
     assert "](" not in outside_code(text) and "http" not in outside_code(text)
+
+
+def test_the_report_says_what_could_not_be_hidden_reliably(table):
+    damaged = '{"password": "made-up"x, "id": 1}'
+    api = table(fails_with("a"))
+    api.replies[T] = (403, {"code": "permission_missing", "log": damaged})
+    save_sources(api.started.database, api.started.case_id, [("logs/a`b.log", f"one\n{damaged}")])
+    content, text = reported(api)
+    assert content["left_out"] == ["a reply", "logs/a`b.log"]
+    assert "could not be hidden reliably" in outside_code(text)
+    assert "a`b" not in outside_code(text) and "made-up" not in text
+
+
+def test_a_report_without_damaged_text_does_not_speak_of_it(table):
+    content, text = reported(table(fails_with("a")))
+    assert content["left_out"] == [] and "hidden reliably" not in text
 
 
 @pytest.mark.parametrize("text", ["", "```", "a\n````\nb", "`` ` `````` `", "~~~"])

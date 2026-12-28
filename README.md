@@ -37,7 +37,7 @@ The agent cannot approve its own answer. A separate test runner labels each find
 - [x] Loader for working and failing setups
 - [x] Comparison of their differences
 - [x] Safe test runner, and a search without AI
-- [ ] Log and document reader
+- [x] Log and document reader (used by the agent, so not yet by a command)
 - [ ] SQLite database of past cases
 - [x] Report writer
 - [x] Command line
@@ -83,6 +83,9 @@ You need [uv](https://docs.astral.sh/uv/) and macOS or Linux. Nothing here leave
 
 - **Hiding secrets can also hide a clue.** Nobody can tell whether `expired` in `token: expired` is a status or a password, so everything in such a place is hidden, without exceptions. If your failure depends on such a word, look at the original log. The pass and failure checks still work with hidden values.
 - It cannot find every secret in free text. You can list more values to hide.
+- **Damaged JSON with a secret in it is not saved in full.** If JSON has a mistake, nobody can tell where a secret in it ends. So everything after the first secret field is left out, up to the end of that JSON. If the JSON just stops at the end of a line, the lines after it can belong to the secret too. They are left out up to the first line that clearly starts something new, such as a line with a time or a log level. A name that ends in `:left-out` stands in its place, and the report says so. Damaged text of another kind, such as a Python dictionary with a missing quotation mark, can still show a secret.
+- **Version 0.1.0 can show part of a secret** in text that has JSON in it, such as a plain-text reply. This happens if the secret is in a list or an object, or if it has a quotation mark in it and the JSON is itself inside a text. It can also show an ID with accents, if the letters are stored in the other of the two Unicode forms. This is corrected in later versions. If any of this fits your API, treat the cases and reports saved by 0.1.0 as if they held secrets.
+- The search in logs finds a letter with one accent whether or not you type the accent. It finds a letter with two accents, or a word right next to a new emoji, only as it is written in the file.
 - It cannot prove a cause that it cannot change, such as a hidden setting at the API provider.
 
 ## Who it is for

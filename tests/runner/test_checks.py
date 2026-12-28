@@ -93,6 +93,18 @@ def test_a_check_that_depends_on_something_left_out_is_unclear(hider):
 
 
 @pytest.mark.covers("SE-33")
+@pytest.mark.parametrize("damaged", [
+    '{"password": "made-up"x, "state": "ok"}',
+    '{"log": "{\\"token\\": \\"a\\"b\\", \\"state\\": 1}"}',
+])  # fmt: skip
+def test_a_check_that_needs_a_part_that_could_not_be_hidden_reliably_is_unclear(hider, damaged):
+    for body, place in ((damaged, "/state"), ({"text": damaged}, "/text")):
+        for check in ({"body": {place: "ok"}}, {"exists": [f"{place}/more"]}):
+            passes, fails = {"status": 200, **check}, {"status": 200, "body": {place: "locked"}}
+            assert result(hider, 200, body, passes, fails) == "unclear"
+
+
+@pytest.mark.covers("SE-33")
 def test_a_hidden_value_matches_only_when_the_check_names_it(hider):
     passes = {"status": 200, "body": {"/owner": "cust-1001"}}
 

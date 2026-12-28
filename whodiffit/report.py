@@ -268,6 +268,7 @@ def content_of(database: Database, case_id: int) -> dict[str, Any]:
             for name in ("not_testable", "declined", "manual_sets", "single_units", "pairs")
         }
         | {"larger_sets": left.larger_sets},
+        "left_out": [checked(Hidden(place)) for place in database.left_out(case_id)],
     }
 
 
@@ -703,4 +704,10 @@ def not_covered(content: dict[str, Any]) -> list[str]:
             lines.append(f"{words}: {listed(left[name])}.")
     if left["larger_sets"]:
         lines.append("Larger combinations of differences were not all tried.")
+    if content["left_out"]:
+        lines.append(
+            "Some text could not be hidden reliably, because it is damaged and has a secret in it. "
+            "It was not saved. A name that ends in `:left-out` stands in its place. It was in:\n\n"
+            + block("\n".join(content["left_out"]))
+        )
     return lines
