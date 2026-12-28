@@ -1,1 +1,1 @@
-"""The AI agent. It reaches the rest of the program only through `tools.py`."""
+"""The AI investigator: its tools, its loop and its provider."""

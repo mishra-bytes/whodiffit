@@ -65,14 +65,14 @@ tests = [
 
 [[part]]
 name = "Reading logs and documents"
-done = false
+done = true
 tests = [
     "CF-03", "IN-22",
 ]
 
 [[part]]
 name = "The agent's five tools"
-done = false
+done = true
 tests = [
     "CF-01", "CF-02", "IN-01", "IN-02", "IN-03", "IN-04", "IN-05", "IN-07", "IN-08", "IN-13",
     "IN-14", "IN-15",
