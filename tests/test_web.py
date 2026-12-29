@@ -28,6 +28,7 @@ P, T = "pass", "target failure"
 COMMAND = Path(sys.executable).with_name("whodiffit")
 IMAGE = "<img src=//evil.test/i.png onerror=alert(1)><script src=//evil.test></script>"
 EVIL = f"\n`````\n{IMAGE}\n\"'></td></pre><a href=javascript:alert(1)>x</a>\n```\n"
+API = ("/api/cases", "/api/cases/1", "/api/cases/1/steps", "/api/cases/1/report")
 TOKEN = "eyJhbGciOiJub25l.eyJtYWRlIjoidXAifQ.bWFkZS11cA"
 # Prints every address that the program listens on, then runs the command.
 WATCHED = """
@@ -88,6 +89,7 @@ def web_page(command=(COMMAND, "web"), browser="true"):
             page.said += line
         page.port = int(re.search(r"http://127\.0\.0\.1:(\d+)", page.said)[1])
         page.get = lambda path, **options: ask(page.port, path, **options)
+        page.json = lambda path: json.loads(page.get(path).text)
         yield page
     finally:
         process.send_signal(signal.SIGINT)
@@ -139,7 +141,7 @@ def test_only_its_own_address_is_answered(tmp_path, database):
     with web_page() as page:
         for good in ("127.0.0.1:PORT", "localhost:PORT", "LOCALHOST:PORT"):
             assert page.get("/", hosts=[good]).status == 200
-        for path in ("/", "/cases/1", "/static/page.css", "/nothing"):
+        for path in ("/", "/cases/1", *API, "/static/page.css", "/nothing"):
             for bad in (
                 ["evil.test"],
                 ["evil.test:PORT"],
@@ -170,7 +172,7 @@ def test_it_only_reads(tmp_path, database):
     solve(table_case(tmp_path / "case", database, "a"))
     before = dump(LocalFiles().database)
     with web_page() as page:
-        for path in ("/", "/cases/1", "/static/page.css", "/nothing"):
+        for path in ("/", "/cases/1", *API, "/static/page.css", "/nothing"):
             for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD", "TRACE", "ODD"):
                 reply = page.get(path, method=method)
                 assert (reply.status, reply.headers["Allow"]) == (405, "GET"), (path, method)
@@ -192,8 +194,9 @@ def test_there_are_no_automatic_pages():
 def test_every_reply_keeps_other_sites_out():
     with web_page() as page:
         replies = [page.get(path) for path in ("/", "/static/page.css", "/cases/7", "/nothing")]
+        replies += [page.get("/api/cases"), page.get("/api/cases/7")]
         replies += [page.get("/", method="POST"), page.get("/", hosts=["evil.test"])]
-    assert [reply.status for reply in replies] == [200, 200, 404, 404, 405, 403]
+    assert [reply.status for reply in replies] == [200, 200, 404, 404, 200, 404, 405, 403]
     for reply in replies:
         rules = dict(
             rule.split(" ", 1) for rule in reply.headers["Content-Security-Policy"].split("; ")
@@ -285,6 +288,8 @@ def test_control_characters_are_shown_as_text(tmp_path, database):
             text = page.get(path).text
             assert not re.search("[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e]", text)
             assert "[2Jb" in text
+        for case in (page.json("/api/cases")[0], page.json("/api/cases/1")):
+            assert case["name"].isprintable() and "[2Jb" in case["name"]
 
 
 @pytest.mark.covers("SE-38")
@@ -310,7 +315,7 @@ def test_a_token_that_was_put_into_the_database_is_left_out(tmp_path, database, 
                           ("tests", "invalid_reason")):  # fmt: skip
         database._connection.execute(f"UPDATE {table} SET {column} = ?", [f"see {TOKEN}"])
     with web_page() as page:
-        pages = [page.get("/"), page.get("/cases/1")]
+        pages = [page.get(path) for path in ("/", "/cases/1", *API)]
     assert pages[0].status == 200 and "looks like a secret" in pages[0].text
     for reply in pages:
         assert "eyJ" not in reply.text and "made-up-word" not in reply.text
@@ -418,6 +423,69 @@ def test_the_proof_strip_only_repeats_what_is_saved(tmp_path, database, changed,
         v["class"] for _, v in seen.elements if v.get("class") in ("needed", "other", "missing")
     ]
     assert fields[:4] == ["other" if words == "unclear" else "missing", *["needed"] * 3]
+
+
+# --- The addresses that the page's own script reads
+
+
+def test_the_saved_results_as_json(tmp_path):
+    with open_database() as database:
+        with_ai(table_case(tmp_path / "case", database, "ab"), asks(COMPARE), asks(suggest("D1")))
+        labels = [cause["label"] for cause in database.select("causes")]
+        tests = [(test["id"], test["result"]) for test in database.select("tests")]
+        numbers = [step["number"] for step in database.select("steps")]
+    with web_page() as page:
+        (listed,), case = page.json("/api/cases"), page.json("/api/cases/1")
+        report = page.json("/api/cases/1/report")["markdown"]
+        steps = {after: page.json(f"/api/cases/1/steps?after={after}") for after in (0, 3, 999)}
+        assert page.get("/api/cases").headers["Content-Type"] == "application/json"
+        done = subprocess.run([COMMAND, "report", "1"], capture_output=True, text=True)
+    assert listed == {name: case[name] for name in listed} and listed["state"] == "finished"
+    assert [cause["label"] for cause in case["causes"]] == labels
+    assert [(test["id"], test["result"]) for test in case["tests"]] == tests
+    assert [each["path"] for each in case["differences"]] == [
+        "/request/headers/x-a",
+        "/request/headers/x-b",
+    ]
+    assert case["has_report"] and report.strip() == done.stdout.strip()
+    assert [step["number"] for step in steps[0]] == numbers == list(range(1, len(numbers) + 1))
+    assert steps[3] == steps[0][3:] and steps[999] == []
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["cases/2", "cases/0", "cases/2/steps", "cases/2/report", "cases/1/steps?after=-1",
+     "cases/1/steps?after=x", f"cases/1/steps?after={2**70}", "x"],
+)  # fmt: skip
+def test_an_unknown_address_is_404_as_json(tmp_path, database, path):
+    solve(table_case(tmp_path / "case", database, "a"))
+    with web_page() as page:
+        assert page.get(f"/api/{path}").status == 404
+        assert page.json(f"/api/{path}") == {"error": "There is no such page or case."}
+
+
+def test_new_steps_can_be_read_while_the_agent_works(tmp_path, database):
+    """A call that still waits for its answer is not a step yet."""
+    api = table_case(tmp_path / "case", database, "ab")
+    seen = []
+
+    with web_page() as page:
+
+        def look() -> None:
+            found = page.json("/api/cases/1")
+            assert (found["state"], found["has_report"]) == ("running", False)
+            seen.append([step["number"] for step in page.json("/api/cases/1/steps")])
+
+        def replies(*calls):
+            def reply():
+                look()
+                return asks(*calls)
+
+            return reply
+
+        with_ai(api, replies(COMPARE), replies(suggest("D1")), replies(suggest("D2")))
+        assert page.json("/api/cases/1")["has_report"]
+    assert seen == [[1], [1, 2, 3], [1, 2, 3, 4, 5]]
 
 
 # --- When there is nothing to show

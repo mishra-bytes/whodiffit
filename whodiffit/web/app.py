@@ -14,7 +14,7 @@ from importlib.resources import files
 from typing import Annotated, Any
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi import Path as InAddress
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, Response
@@ -41,10 +41,15 @@ HEADERS = {
 STATIC = {"page.css": "text/css"}
 
 type CaseNumber = Annotated[int, InAddress(ge=1, le=MOST)]
+type StepNumber = Annotated[int, Query(ge=0, le=MOST)]
 
 
 def as_shown(value: Any) -> Any:
     """Control characters and invisible ones cannot act, as in the terminal."""
+    if isinstance(value, dict):
+        return {name: as_shown(each) for name, each in value.items()}
+    if isinstance(value, list):
+        return [as_shown(each) for each in value]
     return value if isinstance(value, Markup) or not isinstance(value, str) else printable(value)
 
 
@@ -247,6 +252,16 @@ def page(name: str, status: int = 200, **values: Any) -> HTMLResponse:
     return HTMLResponse(templates.get_template(name).render(values), status)
 
 
+def as_json(content: Any, status: int = 200) -> Response:
+    return Response(json.dumps(as_shown(content)), status, media_type="application/json")
+
+
+def message(request: Request, status: int, text: str) -> Response:
+    if request.url.path.startswith("/api/"):
+        return as_json({"error": text}, status)
+    return page("message.html", status, message=text)
+
+
 def make_pages() -> FastAPI:
     # Its own pages load code from another site.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -271,6 +286,36 @@ def make_pages() -> FastAPI:
                 steps=steps_of(database, case),
             )
 
+    @app.get("/api/cases")
+    def all_cases() -> Response:
+        with open_to_read() as database:
+            return as_json(cases_of(database))
+
+    @app.get("/api/cases/{case_id}")
+    def case_as_json(case_id: CaseNumber) -> Response:
+        with open_to_read() as database:
+            case = case_of(database, case_id)
+            content = saved_content(database, case) or {"differences": [], "tests": []}
+            return as_json(
+                case
+                | {name: content[name] for name in ("differences", "tests")}
+                | {
+                    "causes": causes_of(content) if "causes" in content else [],
+                    "has_report": report_of(database, case_id) is not None,
+                }
+            )
+
+    @app.get("/api/cases/{case_id}/steps")
+    def new_steps(case_id: CaseNumber, after: StepNumber = 0) -> Response:
+        with open_to_read() as database:
+            return as_json(steps_of(database, case_of(database, case_id), after))
+
+    @app.get("/api/cases/{case_id}/report")
+    def report_as_json(case_id: CaseNumber) -> Response:
+        with open_to_read() as database:
+            case_of(database, case_id)
+            return as_json({"markdown": report_of(database, case_id)})
+
     @app.get("/static/{name}")
     def static(name: str) -> Response:
         if name not in STATIC:
@@ -282,18 +327,18 @@ def make_pages() -> FastAPI:
     @app.exception_handler(HTTPException)
     @app.exception_handler(404)
     @app.exception_handler(RequestValidationError)
-    def not_found(*_: Any) -> Response:
-        return page("message.html", 404, message="There is no such page or case.")
+    def not_found(request: Request, _: Exception) -> Response:
+        return message(request, 404, "There is no such page or case.")
 
     @app.exception_handler(CannotStart)
     @app.exception_handler(SecretFound)
-    def refused(_: Any, problem: Exception) -> Response:
-        return page("message.html", 500, message=str(problem))  # our own words, without a value
+    def refused(request: Request, problem: Exception) -> Response:
+        return message(request, 500, str(problem))  # our own words, without a value
 
     @app.exception_handler(sqlite3.Error)
-    def not_readable(*_: Any) -> Response:
-        message = "The database cannot be read. Run a whodiffit command in the terminal to see why."
-        return page("message.html", 500, message=message)
+    def not_readable(request: Request, _: Exception) -> Response:
+        text = "The database cannot be read. Run a whodiffit command in the terminal to see why."
+        return message(request, 500, text)
 
     return app
 
