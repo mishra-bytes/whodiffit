@@ -22,7 +22,10 @@ from typing import Literal
 
 from whodiffit.redact import Hidden, Hider, has_a_part_left_out
 
-SCHEMA_NUMBER = 1
+# Each change of the tables since version 1 is one step here: the number before it, and its SQL. A
+# step that was released is never edited. `tests/schemas/` keeps the tables of each number.
+UPGRADES: dict[int, str] = {}
+SCHEMA_NUMBER = 1 + len(UPGRADES)
 
 # Words that our own code writes. Everything else in a text column can hold case data.
 FIXED_WORDS = {
@@ -267,11 +270,16 @@ def no_confirmation(reason: str) -> bool:
 
 
 @contextmanager
-def open_database(confirm_new_start: Callable[[str], bool] = no_confirmation) -> Iterator[Database]:
+def open_database(
+    confirm_new_start: Callable[[str], bool] = no_confirmation,
+    tell_of_upgrade: Callable[[str], None] | None = None,
+) -> Iterator[Database]:
     """Take the lock and open the database of this user, or stop before anything is sent.
 
     If the record of unfinished changes is lost, `confirm_new_start` gets the reason. It may return
     True only after the user typed that every test setup was checked and put back.
+
+    Only a command that gives `tell_of_upgrade` may upgrade the database of an older version.
     """
     own = LocalFiles()
     lock = take_lock(own)
@@ -284,6 +292,11 @@ def open_database(confirm_new_start: Callable[[str], bool] = no_confirmation) ->
                     "confirm this."
                 )
             start_a_new_record(own)
+        number = saved_number(own)
+        if number < SCHEMA_NUMBER and tell_of_upgrade is not None:
+            tell_of_upgrade(upgrade(own, number))
+        else:
+            refuse_another_version(number)
         database = Database(connect(own.database), key=own.key.read_bytes())
         try:
             mark_crashed_cases(database)
@@ -393,7 +406,7 @@ def why_the_record_is_lost(own: LocalFiles) -> str | None:
         connection = connect(own.database)
         try:
             healthy = connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"
-            number = connection.execute("PRAGMA user_version").fetchone()[0]
+            number = number_of(connection)
         finally:
             connection.close()
     except sqlite3.DatabaseError as error:
@@ -404,12 +417,78 @@ def why_the_record_is_lost(own: LocalFiles) -> str | None:
         return "The database is damaged and cannot be opened."
     if not healthy or number == 0:
         return "The database is damaged."
-    if number != SCHEMA_NUMBER:
+    return None
+
+
+def number_of(connection: sqlite3.Connection) -> int:
+    return connection.execute("PRAGMA user_version").fetchone()[0]
+
+
+def saved_number(own: LocalFiles) -> int:
+    connection = connect(own.database)
+    try:
+        return number_of(connection)
+    finally:
+        connection.close()
+
+
+def refuse_another_version(number: int) -> None:
+    if number > SCHEMA_NUMBER:
         raise CannotStart(
             f"The database has version {number}, and this whodiffit knows only version "
             f"{SCHEMA_NUMBER}. Use the whodiffit that made it, or a newer one."
         )
-    return None
+    if number < SCHEMA_NUMBER:
+        raise CannotStart(
+            "The saved cases are from an older whodiffit and must be upgraded first. The next "
+            "`whodiffit run` or `whodiffit restore` does this, and keeps a copy of the old ones."
+        )
+
+
+def upgrade(own: LocalFiles, number: int) -> str:
+    """All steps together or none. Returns what the user should know."""
+    now = datetime.now(UTC).strftime("%Y-%m-%d-%H%M%S-%f")
+    copy = own.folder / f"before-upgrade-{now}-{own.database.name}"
+    try:
+        copy_database(own, copy)
+        connection = connect(own.database)
+        try:
+            database = Database(connection)
+            # A step may have to make a table again, and other tables point to it meanwhile.
+            connection.execute("PRAGMA foreign_keys = OFF")
+            with database.transaction():
+                for each in range(number, SCHEMA_NUMBER):
+                    connection.executescript(UPGRADES[each])
+                if connection.execute("PRAGMA foreign_key_check").fetchone():
+                    raise sqlite3.IntegrityError("a row points to nothing")
+                connection.execute(f"PRAGMA user_version = {SCHEMA_NUMBER}")
+        finally:
+            connection.close()
+    except (sqlite3.Error, OSError) as problem:
+        copy.unlink(missing_ok=True)  # the database is as it was
+        raise CannotStart(
+            f"The saved cases could not be upgraded ({type(problem).__name__}). They are "
+            "unchanged, and nothing was sent. Check that the disk has free space. If it happens "
+            "again, use the older whodiffit."
+        ) from None
+    return (
+        f"The saved cases were upgraded for this version of whodiffit. The old ones are in {copy}. "
+        "You can delete that file when you no longer need it."
+    )
+
+
+def copy_database(own: LocalFiles, copy: Path) -> None:
+    """With SQLite itself, because recent changes can still be in the file beside the database."""
+    make_private_file(copy)
+    source, target = connect(own.database), connect(copy)
+    try:
+        source.backup(target)
+        target.execute("PRAGMA journal_mode = DELETE")  # so that the copy is one file
+    finally:
+        source.close()
+        target.close()
+    with copy.open("rb") as written:
+        os.fsync(written.fileno())
 
 
 def start_a_new_record(own: LocalFiles) -> None:

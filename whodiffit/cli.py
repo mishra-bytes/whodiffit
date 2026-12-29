@@ -169,7 +169,7 @@ def run(
     no_ai: Annotated[bool, typer.Option("--no-ai", help="Search without an AI agent.")] = False,
 ) -> None:
     """Finds what causes the failure, and writes a report."""
-    with open_database(screen.confirm_new_start) as database:
+    with open_database(screen.confirm_new_start, screen.show) as database:
         screen.database = database
         model = None if no_ai else model_or_none(database)
         case = load_case(folder)
@@ -238,7 +238,7 @@ def show_report(database: Database, case_id: int) -> None:
 @app.command()
 def restore(case_id: Annotated[int, typer.Argument(help="The number of the case.")]) -> None:
     """Shows how to undo leftover changes, then checks that they are undone."""
-    with open_database() as database:
+    with open_database(tell_of_upgrade=screen.show) as database:
         found = leftovers(database, case_id)
         if not found:
             screen.show(f"Case {case_id} has no change that is still to be undone.")
