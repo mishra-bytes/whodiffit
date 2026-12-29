@@ -40,6 +40,9 @@ CODES = ["n", "r", "t", *(f"{ord(sign):02x}" for sign in f"{string.punctuation} 
 
 type Value = int | float | str | Hidden | None
 
+# SQLite makes a small file beside the database to open it. On a full disk it cannot.
+CANNOT_WRITE = (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR_WRITE, sqlite3.SQLITE_IOERR_SHMSIZE)
+
 
 class CannotStart(Exception):
     """whodiffit must not send anything. The message is safe to show and says what to do."""
@@ -414,8 +417,13 @@ def why_the_record_is_lost(own: LocalFiles) -> str | None:
             raise CannotStart(
                 "Another program is using the database. Close it, then try again."
             ) from None
+        if error.sqlite_errorcode in CANNOT_WRITE:
+            raise CannotStart(
+                "The saved cases cannot be opened, because nothing can be written to the disk. "
+                "They are unchanged, and nothing was sent. Please free some space, then try again."
+            ) from None
         return "The database is damaged and cannot be opened."
-    if not healthy or number == 0:
+    if not healthy or number < 1:
         return "The database is damaged."
     return None
 
@@ -445,6 +453,11 @@ def refuse_another_version(number: int) -> None:
         )
 
 
+def no_end_of_the_transaction(action: int, *_: str | None) -> int:
+    """A step with a COMMIT in it would leave the cases half upgraded if a later one fails."""
+    return sqlite3.SQLITE_DENY if action == sqlite3.SQLITE_TRANSACTION else sqlite3.SQLITE_OK
+
+
 def upgrade(own: LocalFiles, number: int) -> str:
     """All steps together or none. Returns what the user should know."""
     now = datetime.now(UTC).strftime("%Y-%m-%d-%H%M%S-%f")
@@ -457,8 +470,12 @@ def upgrade(own: LocalFiles, number: int) -> str:
             # A step may have to make a table again, and other tables point to it meanwhile.
             connection.execute("PRAGMA foreign_keys = OFF")
             with database.transaction():
-                for each in range(number, SCHEMA_NUMBER):
-                    connection.executescript(UPGRADES[each])
+                connection.set_authorizer(no_end_of_the_transaction)
+                try:
+                    for each in range(number, SCHEMA_NUMBER):
+                        connection.executescript(UPGRADES[each])
+                finally:
+                    connection.set_authorizer(None)
                 if connection.execute("PRAGMA foreign_key_check").fetchone():
                     raise sqlite3.IntegrityError("a row points to nothing")
                 connection.execute(f"PRAGMA user_version = {SCHEMA_NUMBER}")

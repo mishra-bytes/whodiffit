@@ -12,7 +12,7 @@ from started_case import StartedCase
 
 from whodiffit import db
 from whodiffit.cli import app
-from whodiffit.db import CannotStart, LocalFiles, open_database
+from whodiffit.db import CannotStart, LocalFiles, RecordLost, open_database
 from whodiffit.redact import Hidden
 from whodiffit.runner.guard import Blocked
 
@@ -131,8 +131,9 @@ def test_the_copy_has_what_is_not_yet_in_the_main_file(newer):
     [
         "UPDATE nothing SET a = 1;",
         "INSERT INTO causes (case_id, change_set_id, suggested_by) VALUES (9, 9, 'search');",
+        "UPDATE cases SET note = 'half'; COMMIT;",
     ],
-    ids=["a step fails", "a row points to nothing"],
+    ids=["a step fails", "a row points to nothing", "a step ends the transaction"],
 )
 def test_if_a_step_fails_nothing_is_changed(newer, second):
     with open_database() as database:
@@ -145,6 +146,18 @@ def test_if_a_step_fails_nothing_is_changed(newer, second):
                 pass
     assert dump(LocalFiles().database) == before
     assert copies() == []  # no pile of copies
+
+
+def test_a_number_that_never_existed_is_damage_and_not_an_old_version():
+    with open_database():
+        pass
+    connection = sqlite3.connect(LocalFiles().database, autocommit=True)
+    connection.execute("PRAGMA user_version = -1")
+    connection.close()
+    with pytest.raises(RecordLost, match="damaged"):
+        with open_database(tell_of_upgrade=lambda _: None):
+            pass
+    assert copies() == []
 
 
 def test_without_a_copy_nothing_is_changed(newer, monkeypatch):

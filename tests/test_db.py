@@ -2,6 +2,7 @@
 
 import contextlib
 import inspect
+import resource
 import signal
 import sqlite3
 import subprocess
@@ -283,6 +284,27 @@ def test_a_damaged_database_is_kept_and_nothing_starts_until_the_user_confirms(d
         assert database.select("cases") == []
     (kept,) = own.folder.glob("damaged-*-whodiffit.db")
     assert kept.read_bytes() == damaged
+
+
+@pytest.mark.covers("SE-49")
+def test_a_full_disk_is_not_a_damaged_database():
+    """SQLite cannot make its small extra file then. The database itself is healthy."""
+    with open_database() as database:
+        database.insert("cases", state="finished", started_at=1.0)
+    own, asked = LocalFiles(), []
+    before = own.database.read_bytes()
+    limits = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (16 * 1024, limits[1]))
+    try:
+        with pytest.raises(CannotStart, match="free some space") as stopped:
+            with open_database(lambda reason: asked.append(reason) or True):
+                pass
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limits)
+    assert not isinstance(stopped.value, RecordLost) and asked == []
+    assert own.database.read_bytes() == before and not list(own.folder.glob("damaged-*"))
+    with open_database() as database:
+        assert len(database.select("cases")) == 1
 
 
 def test_a_database_with_another_version_is_refused_and_not_changed():
