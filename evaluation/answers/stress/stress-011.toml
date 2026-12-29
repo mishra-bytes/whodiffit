@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/settings/tax_rounding"], ["/settings/price_list", "/request/body/delivery/date"], ["/settings/tax_rounding", "/settings/price_list"], ["/settings/tax_rounding", "/request/body/delivery/date"], ["/settings/tax_rounding", "/settings/price_list", "/request/body/delivery/date"]]
+repairs = [["/settings/tax_rounding", "/settings/price_list"], ["/settings/tax_rounding", "/request/body/delivery/date"], ["/settings/tax_rounding", "/settings/price_list", "/request/body/delivery/date"]]

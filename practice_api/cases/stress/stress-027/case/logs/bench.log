@@ -1,0 +1,4 @@
+12:01 cust-12701 builder POST /orders 201
+12:05 cust-12702 quick-add POST /orders 422 pack_spec_invalid
+12:07 cust-12702 changed only the sleeve to paper -> 422 pack_spec_invalid
+12:10 bench note: The two previews have identical accessory icons.

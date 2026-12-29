@@ -1,0 +1,5 @@
+10:18:03 cust-12601 reconcile 200
+10:18:15 cust-12602 reconcile 409 snapshot_gap
+10:19:06 cust-12602 desk replay with stock_at=10:12 -> 409 snapshot_gap
+10:20:10 cust-12602 new replay with returns=posted only -> 409 snapshot_gap
+10:23:00 stores: The tally lamp has been green since 10:16.

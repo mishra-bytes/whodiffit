@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "data_centre": "dub",
+    "label_size": "A5",
+    "region": "eu-south",
+    "webhooks": false,
+    "collection_timetable": "goods_gate",
+    "same_day_collection": "true",
+    "time_zone": "Asia/Singapore"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "de-AT",
+      "x-api-version": "2026-01",
+      "x-client": "till-app/4.0"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "collect": {
+        "day": "today",
+        "time": "17:30+01:00",
+        "place": "shop-door"
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "collection_not_possible",
+      "message": "The order cannot be collected at the asked time."
+    }
+  }
+}

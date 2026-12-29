@@ -1,0 +1,168 @@
+name = "A card sale is refused as over the limit"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 2
+
+[limits]
+requests = 1000
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-11401"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-11402"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 2
+most_checks = 2
+longest_effect_seconds = 1
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 422
+body = { "/code" = "amount_over_limit" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client-profile"
+
+[[changes]]
+kind = "request"
+path = "/request/body/register"
+
+[[changes]]
+kind = "request"
+path = "/request/body/amount"
+
+[[changes]]
+kind = "server"
+path = "/settings/receipt_footer"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/receipt_footer" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_footer", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_footer", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/receipt_footer"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/receipt_footer" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_footer", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_footer", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/risk_review"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/risk_review" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/risk_review", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/risk_review", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/risk_review"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/risk_review" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/risk_review", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/risk_review", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/card_entry"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/card_entry" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/card_entry", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/card_entry", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/card_entry"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/card_entry" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/card_entry", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/card_entry", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/order_limit"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/order_limit" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/order_limit", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/order_limit", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/order_limit"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/order_limit" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/order_limit", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/order_limit", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

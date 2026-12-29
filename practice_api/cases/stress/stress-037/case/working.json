@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "pin_columns": false,
+    "query_defaults": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "cursor": "slice-03",
+      "page_size": "30",
+      "view": "packing",
+      "status": "open"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-plugin": "tray/6"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-13701",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

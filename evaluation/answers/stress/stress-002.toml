@@ -1,0 +1,4 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/request/query/view", "/settings/role", "/settings/field_team_terms"]]
+repairs = [["/request/query/view"], ["/settings/field_team_terms"], ["/settings/role", "/request/headers/x-api-version"], ["/request/query/view", "/settings/role", "/settings/field_team_terms"]]

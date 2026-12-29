@@ -1,0 +1,8 @@
+2026-11-26T07:55:00Z api INFO  cust-10401 GET /orders -> 200
+2026-11-26T08:10:21Z api ERROR cust-10402 GET /orders -> 403 access_denied
+2026-11-26T09:31:05Z api INFO  support set data_region of cust-10402 to "eu" for one try
+2026-11-26T09:31:09Z api ERROR cust-10402 GET /orders -> 403 access_denied
+2026-11-26T09:31:30Z api INFO  data_region of cust-10402 is "us" again
+2026-11-26T09:40:12Z api INFO  support set api_scope of cust-10402 to "orders:read" for one try
+2026-11-26T09:40:15Z api ERROR cust-10402 GET /orders -> 403 access_denied
+2026-11-26T09:40:41Z api INFO  api_scope of cust-10402 is "order:read" again

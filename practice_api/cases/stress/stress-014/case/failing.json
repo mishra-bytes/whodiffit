@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "receipt_footer": "short",
+    "risk_review": "strict",
+    "card_entry": "chip-and-tap",
+    "order_limit": "500"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-client": "kassa/7.0",
+      "accept-language": "de-AT"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "register": "R4",
+      "amount": 4990,
+      "currency": "EUR",
+      "method": "card"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "amount_over_limit",
+      "message": "The amount is over the order limit of this account."
+    }
+  }
+}

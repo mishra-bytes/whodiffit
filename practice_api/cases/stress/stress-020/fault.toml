@@ -1,0 +1,45 @@
+# Misleading obvious cause: the partner app sends the weekday monday with a date that is a Tuesday; for an all-day delivery the shop then finds no possible day, while everyone blames the holiday calendar.
+matters = ["body.delivery.weekday", "body.delivery.slot"]
+
+[customers]
+working = { id = "cust-12001", token = "made-up-token-for-12001" }
+failing = { id = "cust-12002", token = "made-up-token-for-12002" }
+
+[differences]
+"header.accept-language" = ["en-GB", "en-IE"]
+"body.delivery.slot" = ["morning", "all_day"]
+"body.delivery.weekday" = [{ missing = true }, "monday"]
+"header.x-client" = ["shop-app/5.2", "partner-app/2.0"]
+"setting.holiday_calendar" = ["uk", "ie"]
+"setting.data_centre" = ["lon", "dub"]
+"setting.region" = ["uk", "ie"]
+"setting.time_zone" = ["Europe/London", "Europe/Dublin"]
+"setting.webhooks" = [true, false]
+
+[[rules]]
+when = { "body.delivery.weekday" = "monday", "body.delivery.slot" = "all_day" }
+status = 422
+code = "delivery_day_not_possible"
+message = "The delivery could not be booked."
+
+[[rules]]
+when = { "body.delivery.weekday" = "monday" }
+status = 422
+code = "weekday_not_of_date"
+message = "The weekday does not belong to the date."
+
+[[expected]]
+when = { "body.delivery.weekday" = { missing = true }, "body.delivery.slot" = "morning" }
+
+[[expected]]
+when = { "body.delivery.weekday" = { missing = true }, "body.delivery.slot" = "all_day" }
+
+[[expected]]
+when = { "body.delivery.weekday" = "monday", "body.delivery.slot" = "morning" }
+status = 422
+code = "weekday_not_of_date"
+
+[[expected]]
+when = { "body.delivery.weekday" = "monday", "body.delivery.slot" = "all_day" }
+status = 422
+code = "delivery_day_not_possible"

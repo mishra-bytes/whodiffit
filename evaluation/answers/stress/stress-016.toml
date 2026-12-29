@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/settings/collection_timetable"], ["/settings/time_zone"], ["/settings/collection_timetable", "/settings/time_zone"]]
+repairs = [["/settings/collection_timetable", "/settings/time_zone"]]

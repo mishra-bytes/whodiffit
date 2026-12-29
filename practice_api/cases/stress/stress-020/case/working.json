@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "holiday_calendar": "uk",
+    "data_centre": "lon",
+    "region": "uk",
+    "time_zone": "Europe/London",
+    "webhooks": true
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-GB",
+      "x-client": "shop-app/5.2"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "slot": "morning",
+        "date": "2027-01-05"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-12001",
+      "item": "cup"
+    }
+  }
+}

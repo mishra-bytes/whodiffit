@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/settings/price_entry"]]
+repairs = [["/settings/price_entry"], ["/settings/ledger"]]

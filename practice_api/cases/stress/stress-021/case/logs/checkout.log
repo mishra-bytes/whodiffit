@@ -1,0 +1,5 @@
+17:18:42 cust-12101 proof square / charcoal / 1 copy / hide prices true
+17:18:43 cust-12101 POST /orders 201
+17:24:10 cust-12102 proof folded / blue / 1 copy / hide prices true
+17:24:11 cust-12102 POST /orders 422 insert_not_ready
+17:26:09 support note: The folded card has less room. Did the greeting run off the edge?

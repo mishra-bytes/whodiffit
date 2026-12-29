@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "history_beta": "no",
+    "region": "eu",
+    "webhooks": true,
+    "date_style": "iso",
+    "history_kept": "1y",
+    "price_list": "standard"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include_archived": "false",
+      "since": "2026-07-01",
+      "page_size": "20",
+      "sort": "newest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2026-09",
+      "x-client": "shop-app/7.0",
+      "accept-language": "en"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-10701",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

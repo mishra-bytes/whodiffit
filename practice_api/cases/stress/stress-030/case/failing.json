@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "round_plan": "standard"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-booking": "desk"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "notice": "app",
+        "weekend": true,
+        "evening": true,
+        "service": "home",
+        "route": "ridge"
+      },
+      "gift": {
+        "wrap": true
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "round_unavailable",
+      "message": "There is no delivery round for this selection."
+    }
+  }
+}

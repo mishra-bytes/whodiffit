@@ -1,0 +1,36 @@
+{
+  "settings": {
+    "list_engine": "v1",
+    "region": "eu",
+    "cache": "on",
+    "webhooks": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "page_size": "50",
+      "sort": "newest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-time-zone": "+01:00",
+      "x-api-version": "2026-06",
+      "x-client": "shop-app/7.0",
+      "accept-language": "de"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-10901",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

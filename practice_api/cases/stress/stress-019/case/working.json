@@ -1,0 +1,37 @@
+{
+  "settings": {
+    "data_centre": "par",
+    "default_warehouse": "mad-2",
+    "delivery_region": "centre",
+    "webhooks": true
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "es-ES",
+      "x-client": "shop-app/5.2"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "city": "Madrid",
+        "postcode": 28013,
+        "street": "Calle Inventada 12",
+        "country": "ES"
+      },
+      "reference": "M-1180"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-11901",
+      "item": "cup"
+    }
+  }
+}

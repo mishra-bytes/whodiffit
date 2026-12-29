@@ -1,0 +1,4 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/request/query/sort", "/request/query/after"], ["/request/query/sort", "/request/query/after", "/request/query/direction"]]
+repairs = [["/request/query/sort"], ["/request/query/after", "/request/query/direction"], ["/request/query/sort", "/request/query/after", "/request/query/direction"]]

@@ -1,0 +1,41 @@
+{
+  "settings": {
+    "payment_terms": "accepted",
+    "card_on_file": "yes",
+    "privacy_terms": "accepted",
+    "returns_terms": "accepted",
+    "merged_accounts": 0,
+    "account_owner": "user-11",
+    "invoice_copies": 1
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "currency": "EUR"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-client": "shop-app/5.2"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "payment": {
+        "method": "card"
+      },
+      "delivery": {
+        "country": "DE"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-10301",
+      "item": "cup"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "settings": {
+    "number_check": "lenient",
+    "max_items": "50",
+    "tax_exempt": "false",
+    "shop_country": "de",
+    "order_engine": "2"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "notify": "0"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-client": "shop-app/7.0",
+      "x-api-version": "2026-6",
+      "x-compatible": "true"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "quantity": "2",
+      "express": "false",
+      "delivery": {
+        "floor": "0",
+        "pickup_point": ""
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "order_not_accepted",
+      "message": "The order was not accepted."
+    }
+  }
+}

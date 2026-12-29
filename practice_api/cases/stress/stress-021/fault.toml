@@ -1,0 +1,33 @@
+# One cause: The insert printer rejects the text "1" for the copy count but accepts the number 1.
+matters = ["body.gift.print_count"]
+
+[customers]
+working = { id = "cust-12101", token = "made-up-token-for-12101" }
+failing = { id = "cust-12102", token = "made-up-token-for-12102" }
+
+[differences]
+"header.x-client" = ["till-web/8", "till-tablet/8"]
+"body.delivery.speed" = ["regular", "express"]
+"body.delivery.notice" = [false, "false"]
+"body.gift.salutation" = [{ missing = true }, ""]
+"body.gift.card" = ["square", "folded"]
+"body.gift.ink" = ["charcoal", "blue"]
+"body.gift.hide_prices" = [true, "true"]
+"body.gift.wrap" = ["paper", "linen"]
+"body.gift.language" = ["en", "fr"]
+"header.x-preview" = ["inline", "cached"]
+"body.gift.print_count" = [1, "1"]
+
+[[rules]]
+when = { "body.gift.print_count" = "1" }
+status = 422
+code = "insert_not_ready"
+message = "The parcel insert could not be prepared."
+
+[[expected]]
+when = { "body.gift.print_count" = 1 }
+
+[[expected]]
+when = { "body.gift.print_count" = "1" }
+status = 422
+code = "insert_not_ready"

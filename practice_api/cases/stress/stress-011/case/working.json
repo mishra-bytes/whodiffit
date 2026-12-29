@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "invoice_language": "de",
+    "invoice_numbering": "yearly",
+    "payment_terms": "30-days",
+    "electronic_invoice": false,
+    "price_list": "fixed-2026",
+    "tax_rounding": "per_total"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-client": "erp-bridge/4.2",
+      "accept-language": "de-DE"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "reference": "PO-7741",
+      "delivery": {
+        "date": "2026-12-30"
+      },
+      "quantity": 7,
+      "currency": "EUR",
+      "total": "8.25"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-11101",
+      "item": "cup"
+    }
+  }
+}

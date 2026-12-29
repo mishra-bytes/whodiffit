@@ -1,0 +1,4 @@
+kind = "Misleading obvious cause"
+can_be_proven = true
+causes = [["/request/query/min_total", "/settings/numeric_profile"]]
+repairs = [["/request/query/min_total"], ["/settings/numeric_profile"], ["/request/query/min_total", "/settings/numeric_profile"]]

@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "report_plan": "loft"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "days": "7",
+      "layout": "compact",
+      "detail": "counts",
+      "bucket": "day",
+      "page_size": "30",
+      "report": "packing"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-consumer": "dispatch"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-12501",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

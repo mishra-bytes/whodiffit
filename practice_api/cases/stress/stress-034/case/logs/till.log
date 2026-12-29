@@ -1,0 +1,6 @@
+08:06:00 cust-13401 van order POST /orders 201
+08:06:15 cust-13401 test order removed, lookup empty
+08:07:00 cust-13401 next POST /orders 500 internal_error
+08:07:05 cust-13401 till reconciliation found the new order and removed it
+08:12:00 cust-13402 van order POST /orders 409 reservation_unavailable
+08:15:00 cust-13402 operator saw a receipt on one retry, then the warning came back.

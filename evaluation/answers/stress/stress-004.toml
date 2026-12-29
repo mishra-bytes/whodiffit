@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/permissions/api_scope"], ["/request/headers/x-team"], ["/settings/seat"], ["/permissions/api_scope", "/request/headers/x-team", "/settings/seat"]]
+repairs = [["/permissions/api_scope", "/request/headers/x-team", "/settings/seat"]]

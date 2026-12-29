@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "day_rollover": "00:00",
+    "holiday_labels": "local",
+    "week_calendar": "iso"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "route": "all",
+      "page_size": "40",
+      "include_closed": "yes",
+      "group_by": "day",
+      "sort": "order",
+      "dispatch_week": "2026-W53",
+      "view": "dispatch"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-GB",
+      "x-report": "bench"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-12201",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

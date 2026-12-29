@@ -1,0 +1,35 @@
+{
+  "settings": {},
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-client": "van-till/3"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "round": "early",
+        "notice": "text"
+      },
+      "stock": {
+        "min_revision": 214,
+        "allow_split": true,
+        "hold_minutes": 5,
+        "pool": "van",
+        "day": "2026-08-17"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-13401",
+      "item": "cup"
+    }
+  }
+}

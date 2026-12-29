@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "numeric_profile": "decimal-comma"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "max_total": "80",
+      "fees": "gross",
+      "page_size": "50",
+      "settled": "any",
+      "channel": "direct",
+      "sort": "placed",
+      "refunds": "all",
+      "min_total": "1",
+      "view": "settlements"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "fr",
+      "x-sheet": "quarter"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-13501",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

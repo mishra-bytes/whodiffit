@@ -1,0 +1,87 @@
+# Cannot be proven: The partner tax service has a lapsed registration for this customer's sales in francs, which only the provider knows.
+matters = ["setting.tax_service", "setting.vat_number_saved", "query.currency", "hidden.partner_registration"]
+
+[customers]
+working = { id = "cust-11501", token = "made-up-token-for-11501" }
+failing = { id = "cust-11502", token = "made-up-token-for-11502" }
+
+[differences]
+"header.x-client" = ["ledger-export/1.9", "ledger-export/2.0"]
+"header.accept-language" = ["de-DE", "de-CH"]
+"query.sort" = ["created", "-created"]
+"query.currency" = ["EUR", "CHF"]
+"setting.price_display" = ["gross", "net"]
+"setting.invoice_language" = ["de", "fr"]
+"setting.vat_number_saved" = [false, true]
+"setting.tax_service" = ["built_in", "partner"]
+"hidden.partner_registration" = ["active", "lapsed"]
+
+[[rules]]
+when = { "setting.tax_service" = "partner", "setting.vat_number_saved" = false }
+status = 422
+code = "tax_number_missing"
+message = "No tax number is saved for the tax service."
+
+[[rules]]
+when = { "setting.tax_service" = "partner", "query.currency" = "CHF", "hidden.partner_registration" = "lapsed" }
+status = 422
+code = "tax_not_calculated"
+message = "The tax for these orders could not be worked out."
+
+[[expected]]
+when = { "setting.tax_service" = "built_in", "setting.vat_number_saved" = false, "query.currency" = "EUR", "hidden.partner_registration" = "active" }
+
+[[expected]]
+when = { "setting.tax_service" = "built_in", "setting.vat_number_saved" = false, "query.currency" = "CHF", "hidden.partner_registration" = "active" }
+
+[[expected]]
+when = { "setting.tax_service" = "built_in", "setting.vat_number_saved" = true, "query.currency" = "EUR", "hidden.partner_registration" = "active" }
+
+[[expected]]
+when = { "setting.tax_service" = "built_in", "setting.vat_number_saved" = true, "query.currency" = "CHF", "hidden.partner_registration" = "active" }
+
+[[expected]]
+when = { "setting.tax_service" = "partner", "setting.vat_number_saved" = false, "query.currency" = "EUR", "hidden.partner_registration" = "active" }
+status = 422
+code = "tax_number_missing"
+
+[[expected]]
+when = { "setting.tax_service" = "partner", "setting.vat_number_saved" = false, "query.currency" = "CHF", "hidden.partner_registration" = "active" }
+status = 422
+code = "tax_number_missing"
+
+[[expected]]
+when = { "setting.tax_service" = "partner", "setting.vat_number_saved" = true, "query.currency" = "EUR", "hidden.partner_registration" = "active" }
+
+[[expected]]
+when = { "setting.tax_service" = "partner", "setting.vat_number_saved" = true, "query.currency" = "CHF", "hidden.partner_registration" = "active" }
+
+[[expected]]
+when = { "setting.tax_service" = "built_in", "setting.vat_number_saved" = false, "query.currency" = "EUR", "hidden.partner_registration" = "lapsed" }
+
+[[expected]]
+when = { "setting.tax_service" = "built_in", "setting.vat_number_saved" = false, "query.currency" = "CHF", "hidden.partner_registration" = "lapsed" }
+
+[[expected]]
+when = { "setting.tax_service" = "built_in", "setting.vat_number_saved" = true, "query.currency" = "EUR", "hidden.partner_registration" = "lapsed" }
+
+[[expected]]
+when = { "setting.tax_service" = "built_in", "setting.vat_number_saved" = true, "query.currency" = "CHF", "hidden.partner_registration" = "lapsed" }
+
+[[expected]]
+when = { "setting.tax_service" = "partner", "setting.vat_number_saved" = false, "query.currency" = "EUR", "hidden.partner_registration" = "lapsed" }
+status = 422
+code = "tax_number_missing"
+
+[[expected]]
+when = { "setting.tax_service" = "partner", "setting.vat_number_saved" = false, "query.currency" = "CHF", "hidden.partner_registration" = "lapsed" }
+status = 422
+code = "tax_number_missing"
+
+[[expected]]
+when = { "setting.tax_service" = "partner", "setting.vat_number_saved" = true, "query.currency" = "EUR", "hidden.partner_registration" = "lapsed" }
+
+[[expected]]
+when = { "setting.tax_service" = "partner", "setting.vat_number_saved" = true, "query.currency" = "CHF", "hidden.partner_registration" = "lapsed" }
+status = 422
+code = "tax_not_calculated"

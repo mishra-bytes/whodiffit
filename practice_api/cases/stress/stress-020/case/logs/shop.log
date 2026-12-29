@@ -1,0 +1,4 @@
+2026-12-15T17:00:09Z admin   INFO  cust-12002 holiday_calendar: uk -> ie
+2026-12-18T08:30:00Z account INFO  cust-12002 now sends orders with partner-app/2.0
+2026-12-18T10:14:52Z orders  ERROR cust-12002 POST /orders -> 422 delivery_day_not_possible
+2026-12-18T10:15:30Z orders  INFO  cust-12001 POST /orders -> 201

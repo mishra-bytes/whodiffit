@@ -1,0 +1,229 @@
+name = "Listing orders fails for one of two customers"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-10201"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-10202"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 403
+body = { "/code" = "data_not_available" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/view"
+
+[[changes]]
+kind = "server"
+path = "/settings/role"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/role" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/role", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/role", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/role"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/role" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/role", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/role", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/field_team_terms"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/field_team_terms" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set field team terms of this customer to pending."
+how_to_undo = "Open the admin page of the shop and set field team terms of this customer back to accepted."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/field_team_terms"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/field_team_terms" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set field team terms of this customer to accepted."
+how_to_undo = "Open the admin page of the shop and set field team terms of this customer back to pending."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-api-version"
+
+[[changes]]
+kind = "server"
+path = "/settings/data_sharing"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/data_sharing" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/data_sharing", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/data_sharing", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/data_sharing"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/data_sharing" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/data_sharing", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/data_sharing", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/team_count"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/team_count" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/team_count", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/team_count", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/team_count"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/team_count" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/team_count", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/team_count", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_grouping"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_grouping" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_grouping", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_grouping", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_grouping"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_grouping" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_grouping", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_grouping", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/export_delivery"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/export_delivery" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/export_delivery", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/export_delivery", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/export_delivery"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/export_delivery" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/export_delivery", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/export_delivery", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/language"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/language" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/language", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/language", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/language"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/language" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/language", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/language", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/page_size"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"

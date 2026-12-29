@@ -1,0 +1,69 @@
+name = "The quote desk cannot offer the selected speed"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 2
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-13601"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-13602"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 2
+most_checks = 2
+longest_effect_seconds = 1
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 409
+body = { "/code" = "service_unavailable" }
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/speed"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/day"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-quote"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/notice"
+
+[[changes]]
+kind = "request"
+path = "/request/body/gift/ribbon"
+
+[[changes]]
+kind = "request"
+path = "/request/body/gift/box"
+
+[[changes]]
+kind = "request"
+path = "/request/body/gift/receipt"

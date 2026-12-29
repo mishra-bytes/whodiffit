@@ -1,0 +1,27 @@
+{
+  "settings": {},
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "cursor": "row-60",
+      "direction": "incoming",
+      "route": "lake",
+      "page_size": "18",
+      "print": "full",
+      "view": "manifest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-reader": "scanner"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "resume_conflict",
+      "message": "The manifest cannot continue from this position."
+    }
+  }
+}

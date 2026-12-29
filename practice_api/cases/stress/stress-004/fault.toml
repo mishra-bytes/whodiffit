@@ -1,0 +1,75 @@
+# Independent causes: a misspelled scope, a team name with a capital letter and a seat that is not assigned each cause the same refusal.
+matters = ["setting.api_scope", "header.x-team", "setting.seat"]
+
+[customers]
+working = { id = "cust-10401", token = "made-up-token-for-10401" }
+failing = { id = "cust-10402", token = "made-up-token-for-10402" }
+
+[differences]
+"setting.api_scope" = ["orders:read", "order:read"]
+"header.x-team" = ["ops", "Ops"]
+"setting.seat" = ["assigned", "waiting"]
+"setting.team_number" = [7, "7"]
+"setting.sign_in_group" = ["ops-staff", "ops-staff-2"]
+"setting.data_region" = ["eu", "us"]
+"setting.session_length" = ["8h", "1h"]
+"setting.address_rule" = ["off", "office_only"]
+"header.x-api-version" = ["2026-06", "2026-01"]
+"header.x-client" = ["desk-app/3.2", "desk-app/3.3"]
+"query.sort" = ["newest", "oldest"]
+
+[[rules]]
+when = { "setting.api_scope" = "order:read" }
+status = 403
+code = "access_denied"
+message = "You do not have access to these orders."
+
+[[rules]]
+when = { "header.x-team" = "Ops" }
+status = 403
+code = "access_denied"
+message = "You do not have access to these orders."
+
+[[rules]]
+when = { "setting.seat" = "waiting" }
+status = 403
+code = "access_denied"
+message = "You do not have access to these orders."
+
+[[expected]]
+when = { "setting.api_scope" = "orders:read", "header.x-team" = "ops", "setting.seat" = "assigned" }
+
+[[expected]]
+when = { "setting.api_scope" = "orders:read", "header.x-team" = "ops", "setting.seat" = "waiting" }
+status = 403
+code = "access_denied"
+
+[[expected]]
+when = { "setting.api_scope" = "orders:read", "header.x-team" = "Ops", "setting.seat" = "assigned" }
+status = 403
+code = "access_denied"
+
+[[expected]]
+when = { "setting.api_scope" = "orders:read", "header.x-team" = "Ops", "setting.seat" = "waiting" }
+status = 403
+code = "access_denied"
+
+[[expected]]
+when = { "setting.api_scope" = "order:read", "header.x-team" = "ops", "setting.seat" = "assigned" }
+status = 403
+code = "access_denied"
+
+[[expected]]
+when = { "setting.api_scope" = "order:read", "header.x-team" = "ops", "setting.seat" = "waiting" }
+status = 403
+code = "access_denied"
+
+[[expected]]
+when = { "setting.api_scope" = "order:read", "header.x-team" = "Ops", "setting.seat" = "assigned" }
+status = 403
+code = "access_denied"
+
+[[expected]]
+when = { "setting.api_scope" = "order:read", "header.x-team" = "Ops", "setting.seat" = "waiting" }
+status = 403
+code = "access_denied"

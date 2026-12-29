@@ -1,0 +1,40 @@
+{
+  "settings": {
+    "role": "admin",
+    "spend_limit": 500,
+    "tax_exempt": false,
+    "team": "purchasing",
+    "linked_logins": 1,
+    "default_address": "addr-1",
+    "single_sign_on": true
+  },
+  "permissions": {
+    "orders_write": "all"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "notify": "true"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2026-06",
+      "x-client": "portal/8.1"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "cost_centre": "0420"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-10101",
+      "item": "cup"
+    }
+  }
+}

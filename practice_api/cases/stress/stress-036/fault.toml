@@ -1,0 +1,61 @@
+# Misleading obvious cause: Returnable tins need a return leg on this one-way route. A rush booking on Sunday produces the same code with a different status.
+matters = ["body.delivery.speed", "body.delivery.day", "body.gift.box"]
+
+[customers]
+working = { id = "cust-13601", token = "made-up-token-for-13601" }
+failing = { id = "cust-13602", token = "made-up-token-for-13602" }
+
+[differences]
+"body.delivery.speed" = ["regular", "rush"]
+"body.delivery.day" = ["sunday", "tuesday"]
+"header.x-quote" = ["cart", "desk"]
+"body.delivery.notice" = ["app", "mail"]
+"body.gift.ribbon" = ["blue", "white"]
+"body.gift.box" = ["paper", "returnable-tin"]
+"body.gift.receipt" = [true, false]
+
+[[rules]]
+when = { "body.gift.box" = "returnable-tin" }
+status = 409
+code = "service_unavailable"
+message = "No quote is available at the selected speed."
+
+[[rules]]
+when = { "body.delivery.speed" = "rush", "body.delivery.day" = "sunday" }
+status = 422
+code = "service_unavailable"
+message = "That speed is unavailable on the requested day."
+
+[[expected]]
+when = { "body.delivery.speed" = "regular", "body.delivery.day" = "sunday", "body.gift.box" = "paper" }
+
+[[expected]]
+when = { "body.delivery.speed" = "regular", "body.delivery.day" = "sunday", "body.gift.box" = "returnable-tin" }
+status = 409
+code = "service_unavailable"
+
+[[expected]]
+when = { "body.delivery.speed" = "regular", "body.delivery.day" = "tuesday", "body.gift.box" = "paper" }
+
+[[expected]]
+when = { "body.delivery.speed" = "regular", "body.delivery.day" = "tuesday", "body.gift.box" = "returnable-tin" }
+status = 409
+code = "service_unavailable"
+
+[[expected]]
+when = { "body.delivery.speed" = "rush", "body.delivery.day" = "sunday", "body.gift.box" = "paper" }
+status = 422
+code = "service_unavailable"
+
+[[expected]]
+when = { "body.delivery.speed" = "rush", "body.delivery.day" = "sunday", "body.gift.box" = "returnable-tin" }
+status = 409
+code = "service_unavailable"
+
+[[expected]]
+when = { "body.delivery.speed" = "rush", "body.delivery.day" = "tuesday", "body.gift.box" = "paper" }
+
+[[expected]]
+when = { "body.delivery.speed" = "rush", "body.delivery.day" = "tuesday", "body.gift.box" = "returnable-tin" }
+status = 409
+code = "service_unavailable"

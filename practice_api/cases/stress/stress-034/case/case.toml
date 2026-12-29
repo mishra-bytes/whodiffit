@@ -1,0 +1,68 @@
+name = "A mobile till gets conflicting stock reservation results"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 2
+
+[limits]
+requests = 950
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-13401"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-13402"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 2
+most_checks = 2
+longest_effect_seconds = 1
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 409
+body = { "/code" = "reservation_unavailable" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/round"
+
+[[changes]]
+kind = "request"
+path = "/request/body/stock/min_revision"
+
+[[changes]]
+kind = "request"
+path = "/request/body/stock/allow_split"
+
+[[changes]]
+kind = "request"
+path = "/request/body/stock/hold_minutes"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/notice"

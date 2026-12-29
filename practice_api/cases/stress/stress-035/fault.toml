@@ -1,0 +1,39 @@
+# Misleading obvious cause: The point-decimal reader turns the lower bound 1,250 into 1250. Under the comma-decimal reader it means 1.25.
+matters = ["query.min_total", "setting.numeric_profile"]
+
+[customers]
+working = { id = "cust-13501", token = "made-up-token-for-13501" }
+failing = { id = "cust-13502", token = "made-up-token-for-13502" }
+
+[differences]
+"query.max_total" = ["80", "40"]
+"query.fees" = ["gross", "net"]
+"header.accept-language" = ["fr", "en"]
+"query.page_size" = ["50", "25"]
+"query.settled" = ["any", "yes"]
+"header.x-sheet" = ["quarter", "month"]
+"query.channel" = ["direct", "counter"]
+"query.sort" = ["placed", "total"]
+"query.refunds" = ["all", "exclude"]
+"query.min_total" = ["1", "1,250"]
+"setting.numeric_profile" = ["decimal-comma", "decimal-point"]
+
+[[rules]]
+when = { "query.min_total" = "1,250", "setting.numeric_profile" = "decimal-point" }
+status = 422
+code = "upper_bound_too_low"
+message = "The upper amount is below the start of this range."
+
+[[expected]]
+when = { "query.min_total" = "1", "setting.numeric_profile" = "decimal-comma" }
+
+[[expected]]
+when = { "query.min_total" = "1", "setting.numeric_profile" = "decimal-point" }
+
+[[expected]]
+when = { "query.min_total" = "1,250", "setting.numeric_profile" = "decimal-comma" }
+
+[[expected]]
+when = { "query.min_total" = "1,250", "setting.numeric_profile" = "decimal-point" }
+status = 422
+code = "upper_bound_too_low"

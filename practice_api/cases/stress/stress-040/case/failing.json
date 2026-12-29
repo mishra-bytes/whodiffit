@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "calendar_owner": "partner"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-GB"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "date": "03/12/2026",
+        "notice": "app",
+        "schedule": "next-run",
+        "window": "afternoon",
+        "service": "route"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "delivery_date_unresolved",
+      "message": "A delivery date could not be assigned."
+    }
+  }
+}

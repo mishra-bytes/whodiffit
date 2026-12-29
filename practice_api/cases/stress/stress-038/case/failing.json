@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "archive_days": 14,
+    "archive_mode": "compact"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "page_size": "100",
+      "include_voids": "yes",
+      "days": "31",
+      "as_of": "2026-10-31",
+      "view": "history"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-history": "support"
+    }
+  },
+  "response": {
+    "status": 410,
+    "body": {
+      "status": 410,
+      "code": "range_incomplete",
+      "message": "Part of the requested history is no longer available."
+    }
+  }
+}

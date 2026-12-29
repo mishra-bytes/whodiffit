@@ -1,0 +1,35 @@
+{
+  "settings": {},
+  "permissions": {
+    "proof_access": "included"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "carrier": "local",
+      "include": "summary",
+      "page_size": "20",
+      "shipped_on": "2026-11-28",
+      "sort": "placed",
+      "view": "delivery-history"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-dashboard": "routes"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-13301",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

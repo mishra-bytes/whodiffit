@@ -1,0 +1,54 @@
+# Intermittent failure: A refund to the original payment is not possible for a shop with daily payouts.
+matters = ["body.refund_to", "setting.payout_schedule"]
+answers = [
+    { gives = "right", times = 17 },
+    { gives = "unclear" },
+    { gives = "right", times = 9 },
+    { gives = "works", times = 8 },
+    { gives = "right", times = 21 },
+    { gives = "rate limit", seconds = 1 },
+    { gives = "right" },
+]
+writes = [
+    { does = "normal" },
+    { does = "normal" },
+    { does = "normal" },
+    { does = "normal" },
+    { does = "error but done" },
+]
+answers_start_again = false
+
+[customers]
+working = { id = "cust-11301", token = "made-up-token-for-11301" }
+failing = { id = "cust-11302", token = "made-up-token-for-11302" }
+
+[differences]
+"header.x-client" = ["returns-desk/5.1", "returns-desk/5.3"]
+"header.x-request-source" = ["counter", "web"]
+"body.reason" = ["damaged", "wrong-size"]
+"body.restock" = [false, true]
+"body.refund_to" = ["shop_credit", "original_payment"]
+"setting.refund_window" = ["30-days", "14-days"]
+"setting.amount_display" = ["symbol", "code"]
+"setting.receipt_email" = [true, false]
+"setting.payout_schedule" = ["weekly", "daily"]
+
+[[rules]]
+when = { "body.refund_to" = "original_payment", "setting.payout_schedule" = "daily" }
+status = 409
+code = "refund_not_possible"
+message = "The refund could not be made."
+
+[[expected]]
+when = { "body.refund_to" = "shop_credit", "setting.payout_schedule" = "weekly" }
+
+[[expected]]
+when = { "body.refund_to" = "shop_credit", "setting.payout_schedule" = "daily" }
+
+[[expected]]
+when = { "body.refund_to" = "original_payment", "setting.payout_schedule" = "weekly" }
+
+[[expected]]
+when = { "body.refund_to" = "original_payment", "setting.payout_schedule" = "daily" }
+status = 409
+code = "refund_not_possible"

@@ -1,0 +1,4 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/request/body/express", "/request/body/delivery/pickup_point"]]
+repairs = [["/request/body/express"], ["/request/body/delivery/pickup_point"], ["/request/body/express", "/request/body/delivery/pickup_point"]]

@@ -1,0 +1,65 @@
+# Independent causes: The journal lacks August history, and the reed adapter also lacks the returns stream even within September.
+matters = ["query.since", "setting.partner_adapter", "query.stream"]
+
+[customers]
+working = { id = "cust-12801", token = "made-up-token-for-12801" }
+failing = { id = "cust-12802", token = "made-up-token-for-12802" }
+
+[differences]
+"header.x-reader" = ["ledger", "kiosk"]
+"query.batch" = ["10", "20"]
+"query.ack" = ["defer", "page"]
+"query.include_voids" = ["no", "yes"]
+"header.x-checkpoint" = ["daily", "shift"]
+"query.sort" = ["sequence", "created"]
+"query.detail" = ["brief", "full"]
+"query.labels" = ["short", "long"]
+"query.stream" = ["sales", "returns"]
+"query.since" = ["2026-09-10", "2026-08-25"]
+"setting.partner_adapter" = ["loom", "reed"]
+
+[[rules]]
+when = { "query.since" = "2026-08-25" }
+status = 409
+code = "replay_incomplete"
+message = "The partner replay could not cover the requested interval."
+
+[[rules]]
+when = { "setting.partner_adapter" = "reed", "query.stream" = "returns" }
+status = 409
+code = "replay_incomplete"
+message = "The partner replay could not cover the requested interval."
+
+[[expected]]
+when = { "query.since" = "2026-09-10", "setting.partner_adapter" = "loom", "query.stream" = "sales" }
+
+[[expected]]
+when = { "query.since" = "2026-09-10", "setting.partner_adapter" = "loom", "query.stream" = "returns" }
+
+[[expected]]
+when = { "query.since" = "2026-09-10", "setting.partner_adapter" = "reed", "query.stream" = "sales" }
+
+[[expected]]
+when = { "query.since" = "2026-09-10", "setting.partner_adapter" = "reed", "query.stream" = "returns" }
+status = 409
+code = "replay_incomplete"
+
+[[expected]]
+when = { "query.since" = "2026-08-25", "setting.partner_adapter" = "loom", "query.stream" = "sales" }
+status = 409
+code = "replay_incomplete"
+
+[[expected]]
+when = { "query.since" = "2026-08-25", "setting.partner_adapter" = "loom", "query.stream" = "returns" }
+status = 409
+code = "replay_incomplete"
+
+[[expected]]
+when = { "query.since" = "2026-08-25", "setting.partner_adapter" = "reed", "query.stream" = "sales" }
+status = 409
+code = "replay_incomplete"
+
+[[expected]]
+when = { "query.since" = "2026-08-25", "setting.partner_adapter" = "reed", "query.stream" = "returns" }
+status = 409
+code = "replay_incomplete"

@@ -1,0 +1,4 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/request/query/page_size", "/request/query/cursor"]]
+repairs = [["/request/query/page_size"], ["/request/query/cursor"], ["/request/query/page_size", "/request/query/cursor"]]

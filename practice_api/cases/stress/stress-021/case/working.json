@@ -1,0 +1,39 @@
+{
+  "settings": {},
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-client": "till-web/8",
+      "x-preview": "inline"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "speed": "regular",
+        "notice": false
+      },
+      "gift": {
+        "card": "square",
+        "ink": "charcoal",
+        "hide_prices": true,
+        "wrap": "paper",
+        "language": "en",
+        "print_count": 1,
+        "message": "For your new desk",
+        "insert": "receipt"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-12101",
+      "item": "cup"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+2026-11-30T17:00:00Z report INFO  cust-10502 GET /orders?history=all -> 200
+2026-12-03T07:00:00Z report INFO  cust-10501 GET /orders?history=12-months -> 200
+2026-12-03T07:00:04Z report ERROR cust-10502 GET /orders?history=all -> 403 history_not_available
+2026-12-03T07:05:11Z report INFO  cust-10502 GET /orders?history=12-months -> 200

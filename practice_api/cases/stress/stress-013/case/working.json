@@ -1,0 +1,36 @@
+{
+  "settings": {
+    "refund_window": "30-days",
+    "amount_display": "symbol",
+    "receipt_email": true,
+    "payout_schedule": "weekly"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-client": "returns-desk/5.1",
+      "x-request-source": "counter"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "reason": "damaged",
+      "restock": false,
+      "refund_to": "shop_credit",
+      "kind": "refund",
+      "original_order": "ord-1",
+      "currency": "EUR"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-11301",
+      "item": "cup"
+    }
+  }
+}

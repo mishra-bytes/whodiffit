@@ -1,0 +1,5 @@
+2026-12-10T03:00:00Z status  INFO  a release of the list service starts today, one server after another
+2026-12-10T05:12:44Z courier ERROR cust-10902 GET /orders -> 500 list_incomplete "The list of orders could not be put together."
+2026-12-10T05:12:44Z list    INFO  cust-10902 list engine v2 (beta)
+2026-12-10T05:20:02Z courier ERROR cust-10902 GET /orders -> 500 list_incomplete
+2026-12-10T05:21:10Z shop    INFO  cust-10901 GET /orders -> 200

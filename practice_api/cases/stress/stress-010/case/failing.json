@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "checkout_beta": "yes",
+    "region": "us",
+    "stock_source": "snapshot",
+    "webhooks": false
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "notify": "false"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2026-09",
+      "x-client": "shop-app/8.0"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "address_from": "saved",
+        "country": "AT"
+      },
+      "payment": "card",
+      "quantity": 3
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "order_not_completed",
+      "message": "The order could not be completed."
+    }
+  }
+}

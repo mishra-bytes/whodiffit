@@ -1,0 +1,54 @@
+name = "The manifest reader sometimes loses the next page"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[limits]
+requests = 800
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-13201"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-13202"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 409
+body = { "/code" = "resume_conflict" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-reader"
+
+[[changes]]
+kind = "request"
+path = "/request/query/cursor"
+
+[[changes]]
+kind = "request"
+path = "/request/query/direction"
+
+[[changes]]
+kind = "request"
+path = "/request/query/route"
+
+[[changes]]
+kind = "request"
+path = "/request/query/page_size"
+
+[[changes]]
+kind = "request"
+path = "/request/query/print"

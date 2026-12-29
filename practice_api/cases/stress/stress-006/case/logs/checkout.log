@@ -1,0 +1,7 @@
+2026-12-14T07:55:00Z app     INFO  cust-10602 new build shop-app/7.0 is in use, made for order engine 2
+2026-12-14T08:05:40Z orders  ERROR cust-10602 POST /orders -> 400 invalid_quantity "The quantity must be a whole number."
+2026-12-14T08:05:41Z app     WARN  cust-10602 quantity was sent as the text "2". The old build sent a number.
+2026-12-14T09:10:03Z orders  INFO  cust-10601 POST /orders -> 201
+2026-12-14T11:30:02Z account INFO  cust-10602 number_check set to "lenient" by support
+2026-12-14T11:31:15Z orders  ERROR cust-10602 POST /orders -> 422 order_not_accepted "The order was not accepted."
+2026-12-14T11:31:16Z app     WARN  cust-10602 quantity was sent as the text "2"

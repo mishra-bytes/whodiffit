@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "pick_feed": "stream"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "group": "aisle",
+      "returns": "posted",
+      "page_size": "25",
+      "stock_at": "10:12",
+      "pick_cutoff": "10:10",
+      "view": "reconcile",
+      "day": "2026-09-16"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-desk": "packing"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-12601",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

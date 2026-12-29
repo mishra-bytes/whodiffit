@@ -1,0 +1,63 @@
+# One setting hiding another: Either special window alone misses the regular round. Selecting both opens a combined weekend evening round only on the extended plan.
+matters = ["body.delivery.weekend", "body.delivery.evening", "setting.round_plan"]
+
+[customers]
+working = { id = "cust-13001", token = "made-up-token-for-13001" }
+failing = { id = "cust-13002", token = "made-up-token-for-13002" }
+
+[differences]
+"body.delivery.notice" = ["paper", "app"]
+"body.delivery.weekend" = [false, true]
+"body.gift.wrap" = [false, true]
+"setting.round_plan" = ["extended", "standard"]
+"body.delivery.evening" = [false, true]
+"header.x-booking" = ["web", "desk"]
+
+[[rules]]
+when = { "body.delivery.weekend" = true, "body.delivery.evening" = true, "setting.round_plan" = "extended" }
+
+[[rules]]
+when = { "body.delivery.weekend" = true }
+status = 409
+code = "round_unavailable"
+message = "There is no delivery round for this selection."
+
+[[rules]]
+when = { "body.delivery.evening" = true }
+status = 409
+code = "round_unavailable"
+message = "There is no delivery round for this selection."
+
+[[expected]]
+when = { "body.delivery.weekend" = false, "body.delivery.evening" = false, "setting.round_plan" = "extended" }
+
+[[expected]]
+when = { "body.delivery.weekend" = false, "body.delivery.evening" = false, "setting.round_plan" = "standard" }
+
+[[expected]]
+when = { "body.delivery.weekend" = false, "body.delivery.evening" = true, "setting.round_plan" = "extended" }
+status = 409
+code = "round_unavailable"
+
+[[expected]]
+when = { "body.delivery.weekend" = false, "body.delivery.evening" = true, "setting.round_plan" = "standard" }
+status = 409
+code = "round_unavailable"
+
+[[expected]]
+when = { "body.delivery.weekend" = true, "body.delivery.evening" = false, "setting.round_plan" = "extended" }
+status = 409
+code = "round_unavailable"
+
+[[expected]]
+when = { "body.delivery.weekend" = true, "body.delivery.evening" = false, "setting.round_plan" = "standard" }
+status = 409
+code = "round_unavailable"
+
+[[expected]]
+when = { "body.delivery.weekend" = true, "body.delivery.evening" = true, "setting.round_plan" = "extended" }
+
+[[expected]]
+when = { "body.delivery.weekend" = true, "body.delivery.evening" = true, "setting.round_plan" = "standard" }
+status = 409
+code = "round_unavailable"

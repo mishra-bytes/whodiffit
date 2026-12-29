@@ -1,0 +1,70 @@
+# Independent causes: A duplicate lid and a numeric substitution flag each invalidate the pick list. Correcting both exposes an unavailable foil sleeve.
+matters = ["body.bundle.extras", "body.bundle.allow_swap", "body.bundle.sleeve"]
+
+[customers]
+working = { id = "cust-12701", token = "made-up-token-for-12701" }
+failing = { id = "cust-12702", token = "made-up-token-for-12702" }
+
+[differences]
+"body.gift.tag" = ["small", "large"]
+"body.bundle.extras" = [["lid"], ["lid", "lid"]]
+"body.gift.note" = [{ missing = true }, ""]
+"body.bundle.sleeve" = ["paper", "foil"]
+"body.bundle.allow_swap" = [true, 1]
+"header.x-cart" = ["builder", "quick-add"]
+
+[[rules]]
+when = { "body.bundle.extras" = ["lid", "lid"] }
+status = 422
+code = "pack_spec_invalid"
+message = "The packing list could not be validated."
+
+[[rules]]
+when = { "body.bundle.allow_swap" = 1 }
+status = 422
+code = "pack_spec_invalid"
+message = "The packing list could not be validated."
+
+[[rules]]
+when = { "body.bundle.sleeve" = "foil" }
+status = 422
+code = "material_unavailable"
+message = "The selected sleeve is out of stock."
+
+[[expected]]
+when = { "body.bundle.extras" = ["lid"], "body.bundle.allow_swap" = true, "body.bundle.sleeve" = "paper" }
+
+[[expected]]
+when = { "body.bundle.extras" = ["lid"], "body.bundle.allow_swap" = true, "body.bundle.sleeve" = "foil" }
+status = 422
+code = "material_unavailable"
+
+[[expected]]
+when = { "body.bundle.extras" = ["lid"], "body.bundle.allow_swap" = 1, "body.bundle.sleeve" = "paper" }
+status = 422
+code = "pack_spec_invalid"
+
+[[expected]]
+when = { "body.bundle.extras" = ["lid"], "body.bundle.allow_swap" = 1, "body.bundle.sleeve" = "foil" }
+status = 422
+code = "pack_spec_invalid"
+
+[[expected]]
+when = { "body.bundle.extras" = ["lid", "lid"], "body.bundle.allow_swap" = true, "body.bundle.sleeve" = "paper" }
+status = 422
+code = "pack_spec_invalid"
+
+[[expected]]
+when = { "body.bundle.extras" = ["lid", "lid"], "body.bundle.allow_swap" = true, "body.bundle.sleeve" = "foil" }
+status = 422
+code = "pack_spec_invalid"
+
+[[expected]]
+when = { "body.bundle.extras" = ["lid", "lid"], "body.bundle.allow_swap" = 1, "body.bundle.sleeve" = "paper" }
+status = 422
+code = "pack_spec_invalid"
+
+[[expected]]
+when = { "body.bundle.extras" = ["lid", "lid"], "body.bundle.allow_swap" = 1, "body.bundle.sleeve" = "foil" }
+status = 422
+code = "pack_spec_invalid"

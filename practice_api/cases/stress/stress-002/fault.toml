@@ -1,0 +1,86 @@
+# Combined causes: a viewer asks for the orders of all teams while the terms of the new field team are not accepted; only the three together fail.
+matters = ["query.view", "setting.role", "setting.field_team_terms", "header.x-api-version"]
+
+[customers]
+working = { id = "cust-10201", token = "made-up-token-for-10201" }
+failing = { id = "cust-10202", token = "made-up-token-for-10202" }
+
+[differences]
+"query.view" = ["own_team", "all_teams"]
+"setting.role" = ["admin", "viewer"]
+"setting.field_team_terms" = ["accepted", "pending"]
+"header.x-api-version" = ["2026-06", "2025-12"]
+"setting.data_sharing" = ["on", "off"]
+"setting.team_count" = [2, 3]
+"setting.invoice_grouping" = ["per_order", "per_team"]
+"setting.export_delivery" = ["download", "email"]
+"setting.language" = ["en", "fr"]
+"query.sort" = ["newest", "oldest"]
+"query.page_size" = ["50", "100"]
+"header.x-client" = ["desk-app/3.2", "desk-app/3.0"]
+
+[[rules]]
+when = { "query.view" = "all_teams", "setting.role" = "viewer", "setting.field_team_terms" = "pending" }
+status = 403
+code = "data_not_available"
+message = "Some orders in this list cannot be shown to you."
+
+[[rules]]
+when = { "query.view" = "all_teams", "setting.role" = "admin", "setting.field_team_terms" = "pending", "header.x-api-version" = "2025-12" }
+status = 409
+code = "notice_not_supported"
+message = "A notice is waiting for you, and this API version cannot show it."
+
+[[expected]]
+when = { "query.view" = "own_team", "setting.role" = "admin", "setting.field_team_terms" = "accepted", "header.x-api-version" = "2026-06" }
+
+[[expected]]
+when = { "query.view" = "own_team", "setting.role" = "admin", "setting.field_team_terms" = "accepted", "header.x-api-version" = "2025-12" }
+
+[[expected]]
+when = { "query.view" = "own_team", "setting.role" = "admin", "setting.field_team_terms" = "pending", "header.x-api-version" = "2026-06" }
+
+[[expected]]
+when = { "query.view" = "own_team", "setting.role" = "admin", "setting.field_team_terms" = "pending", "header.x-api-version" = "2025-12" }
+
+[[expected]]
+when = { "query.view" = "own_team", "setting.role" = "viewer", "setting.field_team_terms" = "accepted", "header.x-api-version" = "2026-06" }
+
+[[expected]]
+when = { "query.view" = "own_team", "setting.role" = "viewer", "setting.field_team_terms" = "accepted", "header.x-api-version" = "2025-12" }
+
+[[expected]]
+when = { "query.view" = "own_team", "setting.role" = "viewer", "setting.field_team_terms" = "pending", "header.x-api-version" = "2026-06" }
+
+[[expected]]
+when = { "query.view" = "own_team", "setting.role" = "viewer", "setting.field_team_terms" = "pending", "header.x-api-version" = "2025-12" }
+
+[[expected]]
+when = { "query.view" = "all_teams", "setting.role" = "admin", "setting.field_team_terms" = "accepted", "header.x-api-version" = "2026-06" }
+
+[[expected]]
+when = { "query.view" = "all_teams", "setting.role" = "admin", "setting.field_team_terms" = "accepted", "header.x-api-version" = "2025-12" }
+
+[[expected]]
+when = { "query.view" = "all_teams", "setting.role" = "admin", "setting.field_team_terms" = "pending", "header.x-api-version" = "2026-06" }
+
+[[expected]]
+when = { "query.view" = "all_teams", "setting.role" = "admin", "setting.field_team_terms" = "pending", "header.x-api-version" = "2025-12" }
+status = 409
+code = "notice_not_supported"
+
+[[expected]]
+when = { "query.view" = "all_teams", "setting.role" = "viewer", "setting.field_team_terms" = "accepted", "header.x-api-version" = "2026-06" }
+
+[[expected]]
+when = { "query.view" = "all_teams", "setting.role" = "viewer", "setting.field_team_terms" = "accepted", "header.x-api-version" = "2025-12" }
+
+[[expected]]
+when = { "query.view" = "all_teams", "setting.role" = "viewer", "setting.field_team_terms" = "pending", "header.x-api-version" = "2026-06" }
+status = 403
+code = "data_not_available"
+
+[[expected]]
+when = { "query.view" = "all_teams", "setting.role" = "viewer", "setting.field_team_terms" = "pending", "header.x-api-version" = "2025-12" }
+status = 403
+code = "data_not_available"

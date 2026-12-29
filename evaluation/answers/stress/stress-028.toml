@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/request/query/since"], ["/settings/partner_adapter", "/request/query/stream"], ["/request/query/since", "/settings/partner_adapter"], ["/request/query/since", "/request/query/stream"], ["/request/query/since", "/settings/partner_adapter", "/request/query/stream"]]
+repairs = [["/request/query/since", "/settings/partner_adapter"], ["/request/query/since", "/request/query/stream"], ["/request/query/since", "/settings/partner_adapter", "/request/query/stream"]]

@@ -1,0 +1,4 @@
+13:42 cust-13601 regular booking POST /orders 201
+13:45 cust-13602 rush booking POST /orders 409 service_unavailable
+13:50 cust-13601 desk tried rush with all other fields unchanged -> 422 service_unavailable
+13:52 dispatcher: Same code from both tills. My guess is that rush has been withdrawn.

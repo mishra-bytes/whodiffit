@@ -1,0 +1,30 @@
+{
+  "settings": {
+    "catalogue_feed": "delta",
+    "data_home": "eu-2",
+    "head_office_lookup": true,
+    "feed_hour": "04",
+    "image_size": "small",
+    "webhooks": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "oldest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "nl-BE",
+      "x-client": "shop-app/5.3"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "item_unknown",
+      "message": "An order in this list has an item that the catalogue of this shop does not have."
+    }
+  }
+}

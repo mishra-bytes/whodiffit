@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "history_beta": "yes",
+    "region": "us",
+    "webhooks": false,
+    "date_style": "day_first",
+    "history_kept": "3y",
+    "price_list": "wholesale"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include_archived": "true",
+      "since": "2024-01-01",
+      "page_size": "100",
+      "sort": "oldest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2025-11",
+      "x-client": "office-report/3.2",
+      "accept-language": "nl"
+    }
+  },
+  "response": {
+    "status": 500,
+    "body": {
+      "status": 500,
+      "code": "history_failed",
+      "message": "The order history could not be read."
+    }
+  }
+}

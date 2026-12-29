@@ -1,0 +1,4 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/request/query/days", "/request/query/detail", "/settings/report_plan"], ["/request/query/days", "/request/query/detail", "/request/query/bucket"], ["/request/query/days", "/request/query/detail", "/settings/report_plan", "/request/query/bucket"]]
+repairs = [["/request/query/days"], ["/request/query/detail"], ["/settings/report_plan", "/request/query/bucket"], ["/request/query/days", "/request/query/detail", "/settings/report_plan"], ["/request/query/days", "/request/query/detail", "/request/query/bucket"], ["/request/query/days", "/request/query/detail", "/settings/report_plan", "/request/query/bucket"]]

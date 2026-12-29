@@ -1,0 +1,4 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/settings/hook_time", "/settings/hook_field_names", "/request/headers/accept-language"]]
+repairs = [["/settings/hook_time"], ["/settings/hook_field_names"], ["/request/headers/accept-language"], ["/settings/hook_time", "/settings/hook_field_names", "/request/headers/accept-language"]]

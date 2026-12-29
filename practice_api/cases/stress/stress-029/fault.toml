@@ -1,0 +1,90 @@
+# One setting hiding another: The placed index starts after March. Selecting the closed index hides this, but its March partition is missing only at the failing shop.
+matters = ["query.placed_from", "query.index", "hidden.close_partition_gap", "query.closed_from"]
+
+[customers]
+working = { id = "cust-12901", token = "made-up-token-for-12901" }
+failing = { id = "cust-12902", token = "made-up-token-for-12902" }
+
+[differences]
+"query.group" = ["week", "month"]
+"query.closed_from" = ["2026-04-12", "2026-03-19"]
+"header.x-archive-reader" = ["desk", "scheduled"]
+"query.index" = ["placed", "closed"]
+"query.include_void" = ["no", "yes"]
+"query.placed_from" = ["2026-04-01", "2026-03-01"]
+"hidden.close_partition_gap" = [false, true]
+
+[[rules]]
+when = { "query.index" = "closed", "hidden.close_partition_gap" = true, "query.closed_from" = "2026-03-19" }
+status = 410
+code = "history_out_of_range"
+message = "The selected history does not cover the start of this report."
+
+[[rules]]
+when = { "query.index" = "closed" }
+
+[[rules]]
+when = { "query.placed_from" = "2026-03-01" }
+status = 410
+code = "history_out_of_range"
+message = "The selected history does not cover the start of this report."
+
+[[expected]]
+when = { "query.placed_from" = "2026-04-01", "query.index" = "placed", "hidden.close_partition_gap" = false, "query.closed_from" = "2026-04-12" }
+
+[[expected]]
+when = { "query.placed_from" = "2026-04-01", "query.index" = "placed", "hidden.close_partition_gap" = false, "query.closed_from" = "2026-03-19" }
+
+[[expected]]
+when = { "query.placed_from" = "2026-04-01", "query.index" = "placed", "hidden.close_partition_gap" = true, "query.closed_from" = "2026-04-12" }
+
+[[expected]]
+when = { "query.placed_from" = "2026-04-01", "query.index" = "placed", "hidden.close_partition_gap" = true, "query.closed_from" = "2026-03-19" }
+
+[[expected]]
+when = { "query.placed_from" = "2026-04-01", "query.index" = "closed", "hidden.close_partition_gap" = false, "query.closed_from" = "2026-04-12" }
+
+[[expected]]
+when = { "query.placed_from" = "2026-04-01", "query.index" = "closed", "hidden.close_partition_gap" = false, "query.closed_from" = "2026-03-19" }
+
+[[expected]]
+when = { "query.placed_from" = "2026-04-01", "query.index" = "closed", "hidden.close_partition_gap" = true, "query.closed_from" = "2026-04-12" }
+
+[[expected]]
+when = { "query.placed_from" = "2026-04-01", "query.index" = "closed", "hidden.close_partition_gap" = true, "query.closed_from" = "2026-03-19" }
+status = 410
+code = "history_out_of_range"
+
+[[expected]]
+when = { "query.placed_from" = "2026-03-01", "query.index" = "placed", "hidden.close_partition_gap" = false, "query.closed_from" = "2026-04-12" }
+status = 410
+code = "history_out_of_range"
+
+[[expected]]
+when = { "query.placed_from" = "2026-03-01", "query.index" = "placed", "hidden.close_partition_gap" = false, "query.closed_from" = "2026-03-19" }
+status = 410
+code = "history_out_of_range"
+
+[[expected]]
+when = { "query.placed_from" = "2026-03-01", "query.index" = "placed", "hidden.close_partition_gap" = true, "query.closed_from" = "2026-04-12" }
+status = 410
+code = "history_out_of_range"
+
+[[expected]]
+when = { "query.placed_from" = "2026-03-01", "query.index" = "placed", "hidden.close_partition_gap" = true, "query.closed_from" = "2026-03-19" }
+status = 410
+code = "history_out_of_range"
+
+[[expected]]
+when = { "query.placed_from" = "2026-03-01", "query.index" = "closed", "hidden.close_partition_gap" = false, "query.closed_from" = "2026-04-12" }
+
+[[expected]]
+when = { "query.placed_from" = "2026-03-01", "query.index" = "closed", "hidden.close_partition_gap" = false, "query.closed_from" = "2026-03-19" }
+
+[[expected]]
+when = { "query.placed_from" = "2026-03-01", "query.index" = "closed", "hidden.close_partition_gap" = true, "query.closed_from" = "2026-04-12" }
+
+[[expected]]
+when = { "query.placed_from" = "2026-03-01", "query.index" = "closed", "hidden.close_partition_gap" = true, "query.closed_from" = "2026-03-19" }
+status = 410
+code = "history_out_of_range"

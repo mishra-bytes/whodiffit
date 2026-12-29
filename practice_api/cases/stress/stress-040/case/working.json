@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "calendar_owner": "shop"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-CA"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "date": "2026-12-03",
+        "notice": "mail",
+        "schedule": "fixed",
+        "window": "morning",
+        "service": "route"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-14001",
+      "item": "cup"
+    }
+  }
+}

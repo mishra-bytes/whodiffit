@@ -1,0 +1,4 @@
+2026-12-01T03:00:09Z merge   INFO  an older shop account was merged into cust-10302
+2026-12-01T03:00:10Z merge   INFO  account owner of cust-10302 is now user-94
+2026-12-02T06:00:00Z privacy WARN  cust-10302 has not accepted the new privacy notice, reminder 1 of 3
+2026-12-05T06:00:00Z privacy WARN  cust-10302 has not accepted the new privacy notice, reminder 2 of 3

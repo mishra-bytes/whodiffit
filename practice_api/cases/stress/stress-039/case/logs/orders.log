@@ -1,0 +1,4 @@
+13:50 cust-13901 till handoff 201
+13:51 cust-13902 catalogue handoff 409 handoff_incomplete
+13:53 cust-13902 replay with compact format only -> 409 handoff_incomplete
+13:56 checkout lead: We moved catalogue submissions to the afternoon run today. The preview still looks fine.

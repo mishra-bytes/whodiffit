@@ -1,0 +1,77 @@
+name = "A packing report exceeds its allowance"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-12501"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-12502"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 422
+body = { "/code" = "report_too_wide" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/days"
+
+[[changes]]
+kind = "request"
+path = "/request/query/layout"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-consumer"
+
+[[changes]]
+kind = "request"
+path = "/request/query/detail"
+
+[[changes]]
+kind = "manual"
+path = "/settings/report_plan"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/report_plan" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set report plan of this customer to bench."
+how_to_undo = "Open the admin page of the shop and set report plan of this customer back to loft."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/report_plan"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/report_plan" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set report plan of this customer to loft."
+how_to_undo = "Open the admin page of the shop and set report plan of this customer back to bench."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/query/bucket"
+
+[[changes]]
+kind = "request"
+path = "/request/query/page_size"

@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/request/query/stock_at"], ["/settings/pick_feed"], ["/request/query/returns"], ["/request/query/stock_at", "/settings/pick_feed", "/request/query/returns"]]
+repairs = [["/request/query/stock_at", "/settings/pick_feed", "/request/query/returns"]]

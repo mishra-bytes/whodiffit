@@ -1,0 +1,59 @@
+# Cannot be proven: The shop calendar rejects slash dates in fixed mode, while the partner calendar accepts either date format but cannot choose the next run. Ownership is pinned.
+matters = ["body.delivery.date", "body.delivery.schedule", "setting.calendar_owner"]
+
+[customers]
+working = { id = "cust-14001", token = "made-up-token-for-14001" }
+failing = { id = "cust-14002", token = "made-up-token-for-14002" }
+
+[differences]
+"header.accept-language" = ["en-CA", "en-GB"]
+"body.delivery.date" = ["2026-12-03", "03/12/2026"]
+"body.delivery.notice" = ["mail", "app"]
+"setting.calendar_owner" = ["shop", "partner"]
+"body.delivery.schedule" = ["fixed", "next-run"]
+"body.delivery.window" = ["morning", "afternoon"]
+
+[[rules]]
+when = { "setting.calendar_owner" = "partner", "body.delivery.schedule" = "next-run" }
+status = 422
+code = "delivery_date_unresolved"
+message = "A delivery date could not be assigned."
+
+[[rules]]
+when = { "body.delivery.schedule" = "next-run" }
+
+[[rules]]
+when = { "setting.calendar_owner" = "shop", "body.delivery.date" = "03/12/2026" }
+status = 422
+code = "delivery_date_unresolved"
+message = "A delivery date could not be assigned."
+
+[[expected]]
+when = { "body.delivery.date" = "2026-12-03", "body.delivery.schedule" = "fixed", "setting.calendar_owner" = "shop" }
+
+[[expected]]
+when = { "body.delivery.date" = "2026-12-03", "body.delivery.schedule" = "fixed", "setting.calendar_owner" = "partner" }
+
+[[expected]]
+when = { "body.delivery.date" = "2026-12-03", "body.delivery.schedule" = "next-run", "setting.calendar_owner" = "shop" }
+
+[[expected]]
+when = { "body.delivery.date" = "2026-12-03", "body.delivery.schedule" = "next-run", "setting.calendar_owner" = "partner" }
+status = 422
+code = "delivery_date_unresolved"
+
+[[expected]]
+when = { "body.delivery.date" = "03/12/2026", "body.delivery.schedule" = "fixed", "setting.calendar_owner" = "shop" }
+status = 422
+code = "delivery_date_unresolved"
+
+[[expected]]
+when = { "body.delivery.date" = "03/12/2026", "body.delivery.schedule" = "fixed", "setting.calendar_owner" = "partner" }
+
+[[expected]]
+when = { "body.delivery.date" = "03/12/2026", "body.delivery.schedule" = "next-run", "setting.calendar_owner" = "shop" }
+
+[[expected]]
+when = { "body.delivery.date" = "03/12/2026", "body.delivery.schedule" = "next-run", "setting.calendar_owner" = "partner" }
+status = 422
+code = "delivery_date_unresolved"

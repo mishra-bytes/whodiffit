@@ -1,0 +1,213 @@
+name = "New orders of one customer are put on hold"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 2
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-10301"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-10302"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 2
+most_checks = 2
+longest_effect_seconds = 1
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 409
+body = { "/code" = "order_on_hold" }
+
+[[changes]]
+kind = "request"
+path = "/request/body/payment/method"
+
+[[changes]]
+kind = "manual"
+path = "/settings/payment_terms"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/payment_terms" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set payment terms of this customer to open."
+how_to_undo = "Open the admin page of the shop and set payment terms of this customer back to accepted."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/payment_terms"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/payment_terms" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set payment terms of this customer to accepted."
+how_to_undo = "Open the admin page of the shop and set payment terms of this customer back to open."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/card_on_file"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/card_on_file" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/card_on_file", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/card_on_file", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/card_on_file"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/card_on_file" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/card_on_file", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/card_on_file", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/privacy_terms"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/privacy_terms" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set privacy terms of this customer to open."
+how_to_undo = "Open the admin page of the shop and set privacy terms of this customer back to accepted."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/privacy_terms"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/privacy_terms" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set privacy terms of this customer to accepted."
+how_to_undo = "Open the admin page of the shop and set privacy terms of this customer back to open."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/returns_terms"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/returns_terms" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set returns terms of this customer to open."
+how_to_undo = "Open the admin page of the shop and set returns terms of this customer back to accepted."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/returns_terms"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/returns_terms" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set returns terms of this customer to accepted."
+how_to_undo = "Open the admin page of the shop and set returns terms of this customer back to open."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/merged_accounts"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/merged_accounts" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/merged_accounts", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/merged_accounts", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/merged_accounts"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/merged_accounts" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/merged_accounts", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/merged_accounts", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_copies"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_copies" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_copies", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_copies", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_copies"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_copies" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_copies", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_copies", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/country"
+
+[[changes]]
+kind = "request"
+path = "/request/query/currency"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"

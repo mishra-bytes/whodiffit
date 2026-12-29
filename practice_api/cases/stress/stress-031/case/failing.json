@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "default_feed": "legacy",
+    "show_labels": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "batch": "late",
+      "reference": "partner",
+      "page_size": "35",
+      "view": "matched"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-feed": "daily"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "match_incomplete",
+      "message": "The selected batch could not be matched against this feed."
+    }
+  }
+}

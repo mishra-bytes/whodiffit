@@ -1,0 +1,97 @@
+# One setting hiding another: Prices stored with tax included break the tax lines; asking for minor amounts hides this on the new ledger, which cannot be changed.
+matters = ["setting.price_entry", "query.amounts", "setting.ledger", "header.x-rounding"]
+
+[customers]
+working = { id = "cust-11201", token = "made-up-token-for-11201" }
+failing = { id = "cust-11202", token = "made-up-token-for-11202" }
+
+[differences]
+"header.x-client" = ["books-sync/2.8", "books-sync/3.0"]
+"query.sort" = ["created", "-created"]
+"query.page_size" = ["25", "100"]
+"query.amounts" = ["decimal", "minor"]
+"header.x-rounding" = ["half-up", "half-even"]
+"setting.fiscal_year_start" = ["january", "april"]
+"setting.tax_rate_table" = ["de-standard", "de-small-business"]
+"setting.export_email" = [true, false]
+"setting.ledger" = ["ledger-2", "ledger-1"]
+"setting.price_entry" = ["net", "gross"]
+
+[[rules]]
+when = { "setting.ledger" = "ledger-1", "header.x-rounding" = "half-up" }
+status = 400
+code = "rounding_not_supported"
+message = "This rounding method is not available for this account."
+
+[[rules]]
+when = { "setting.price_entry" = "gross", "query.amounts" = "minor", "setting.ledger" = "ledger-2" }
+
+[[rules]]
+when = { "setting.price_entry" = "gross" }
+status = 422
+code = "tax_breakdown_failed"
+message = "The tax lines could not be made."
+
+[[expected]]
+when = { "setting.price_entry" = "net", "query.amounts" = "decimal", "setting.ledger" = "ledger-2", "header.x-rounding" = "half-up" }
+
+[[expected]]
+when = { "setting.price_entry" = "net", "query.amounts" = "decimal", "setting.ledger" = "ledger-2", "header.x-rounding" = "half-even" }
+
+[[expected]]
+when = { "setting.price_entry" = "net", "query.amounts" = "decimal", "setting.ledger" = "ledger-1", "header.x-rounding" = "half-up" }
+status = 400
+code = "rounding_not_supported"
+
+[[expected]]
+when = { "setting.price_entry" = "net", "query.amounts" = "decimal", "setting.ledger" = "ledger-1", "header.x-rounding" = "half-even" }
+
+[[expected]]
+when = { "setting.price_entry" = "net", "query.amounts" = "minor", "setting.ledger" = "ledger-2", "header.x-rounding" = "half-up" }
+
+[[expected]]
+when = { "setting.price_entry" = "net", "query.amounts" = "minor", "setting.ledger" = "ledger-2", "header.x-rounding" = "half-even" }
+
+[[expected]]
+when = { "setting.price_entry" = "net", "query.amounts" = "minor", "setting.ledger" = "ledger-1", "header.x-rounding" = "half-up" }
+status = 400
+code = "rounding_not_supported"
+
+[[expected]]
+when = { "setting.price_entry" = "net", "query.amounts" = "minor", "setting.ledger" = "ledger-1", "header.x-rounding" = "half-even" }
+
+[[expected]]
+when = { "setting.price_entry" = "gross", "query.amounts" = "decimal", "setting.ledger" = "ledger-2", "header.x-rounding" = "half-up" }
+status = 422
+code = "tax_breakdown_failed"
+
+[[expected]]
+when = { "setting.price_entry" = "gross", "query.amounts" = "decimal", "setting.ledger" = "ledger-2", "header.x-rounding" = "half-even" }
+status = 422
+code = "tax_breakdown_failed"
+
+[[expected]]
+when = { "setting.price_entry" = "gross", "query.amounts" = "decimal", "setting.ledger" = "ledger-1", "header.x-rounding" = "half-up" }
+status = 400
+code = "rounding_not_supported"
+
+[[expected]]
+when = { "setting.price_entry" = "gross", "query.amounts" = "decimal", "setting.ledger" = "ledger-1", "header.x-rounding" = "half-even" }
+status = 422
+code = "tax_breakdown_failed"
+
+[[expected]]
+when = { "setting.price_entry" = "gross", "query.amounts" = "minor", "setting.ledger" = "ledger-2", "header.x-rounding" = "half-up" }
+
+[[expected]]
+when = { "setting.price_entry" = "gross", "query.amounts" = "minor", "setting.ledger" = "ledger-2", "header.x-rounding" = "half-even" }
+
+[[expected]]
+when = { "setting.price_entry" = "gross", "query.amounts" = "minor", "setting.ledger" = "ledger-1", "header.x-rounding" = "half-up" }
+status = 400
+code = "rounding_not_supported"
+
+[[expected]]
+when = { "setting.price_entry" = "gross", "query.amounts" = "minor", "setting.ledger" = "ledger-1", "header.x-rounding" = "half-even" }
+status = 422
+code = "tax_breakdown_failed"

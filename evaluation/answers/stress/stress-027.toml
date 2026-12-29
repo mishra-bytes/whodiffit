@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/request/body/bundle/extras"], ["/request/body/bundle/allow_swap"], ["/request/body/bundle/extras", "/request/body/bundle/allow_swap", "/request/body/bundle/sleeve"]]
+repairs = [["/request/body/bundle/extras", "/request/body/bundle/allow_swap", "/request/body/bundle/sleeve"]]

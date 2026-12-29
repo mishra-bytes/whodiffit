@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "partner_adapter": "loom"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "batch": "10",
+      "ack": "defer",
+      "include_voids": "no",
+      "sort": "sequence",
+      "detail": "brief",
+      "labels": "short",
+      "stream": "sales",
+      "since": "2026-09-10",
+      "until": "2026-09-15",
+      "mode": "replay"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-reader": "ledger",
+      "x-checkpoint": "daily"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-12801",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

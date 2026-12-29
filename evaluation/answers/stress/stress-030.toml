@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/request/body/delivery/weekend"], ["/request/body/delivery/evening"], ["/request/body/delivery/weekend", "/request/body/delivery/evening", "/settings/round_plan"]]
+repairs = [["/settings/round_plan"], ["/request/body/delivery/weekend", "/request/body/delivery/evening"], ["/request/body/delivery/weekend", "/request/body/delivery/evening", "/settings/round_plan"]]

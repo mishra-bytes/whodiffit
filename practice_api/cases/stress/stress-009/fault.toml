@@ -1,0 +1,48 @@
+# Intermittent failure: the list service fails for the time zone +05:45; during the investigation a new release reaches the servers one by one and the failure goes away.
+matters = ["header.x-time-zone"]
+answers = [
+    { gives = "right", times = 27 },
+    { gives = "works" },
+    { gives = "right", times = 15 },
+    { gives = "works" },
+    { gives = "right", times = 10 },
+    { gives = "works" },
+    { gives = "right", times = 6 },
+    { gives = "works", times = 2 },
+    { gives = "right", times = 3 },
+    { gives = "works", times = 2 },
+    { gives = "right" },
+    { gives = "works" },
+]
+answers_start_again = false
+
+[customers]
+working = { id = "cust-10901", token = "made-up-token-for-10901" }
+failing = { id = "cust-10902", token = "made-up-token-for-10902" }
+
+[differences]
+"header.x-time-zone" = ["+01:00", "+05:45"]
+"setting.list_engine" = ["v1", "v2"]
+"setting.region" = ["eu", "ap"]
+"setting.cache" = ["on", "off"]
+"setting.webhooks" = [false, true]
+"header.x-api-version" = ["2026-06", "2026-09"]
+"header.x-client" = ["shop-app/7.0", "courier-app/1.8"]
+"header.accept-language" = ["de", "en"]
+"query.page_size" = ["50", "100"]
+"query.sort" = ["newest", "oldest"]
+"query.fields" = [{ missing = true }, "short"]
+
+[[rules]]
+when = { "header.x-time-zone" = "+05:45" }
+status = 500
+code = "list_incomplete"
+message = "The list of orders could not be put together."
+
+[[expected]]
+when = { "header.x-time-zone" = "+01:00" }
+
+[[expected]]
+when = { "header.x-time-zone" = "+05:45" }
+status = 500
+code = "list_incomplete"

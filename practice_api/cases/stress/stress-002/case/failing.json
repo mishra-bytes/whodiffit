@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "role": "viewer",
+    "field_team_terms": "pending",
+    "data_sharing": "off",
+    "team_count": 3,
+    "invoice_grouping": "per_team",
+    "export_delivery": "email",
+    "language": "fr"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "view": "all_teams",
+      "sort": "oldest",
+      "page_size": "100"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2025-12",
+      "x-client": "desk-app/3.0"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "data_not_available",
+      "message": "Some orders in this list cannot be shown to you."
+    }
+  }
+}

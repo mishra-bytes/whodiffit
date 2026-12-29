@@ -1,0 +1,4 @@
+11:12 cust-13001 ridge web checkout 201
+11:30 cust-13002 ridge desk checkout 409 round_unavailable
+11:35 cust-13002 retry without gift wrap -> 409 round_unavailable
+11:40 route desk: The booking screen still shows the usual weekday run.

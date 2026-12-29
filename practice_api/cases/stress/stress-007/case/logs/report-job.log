@@ -1,0 +1,5 @@
+2026-12-01T10:14:00Z account    INFO  cust-10702 joined the beta of the new history engine
+2026-12-07T07:00:00Z report-job INFO  cust-10702 office-report/3.2 starts, since=2024-01-01
+2026-12-07T07:00:03Z history    WARN  cust-10702 long period asked for: more than 1000 days
+2026-12-07T07:00:09Z report-job ERROR cust-10702 GET /orders -> 500 history_failed "The order history could not be read."
+2026-12-07T07:30:00Z shop-app   INFO  cust-10701 GET /orders since=2026-07-01 -> 200

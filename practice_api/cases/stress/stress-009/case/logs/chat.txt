@@ -1,0 +1,3 @@
+2026-12-10 06:00 support: cust-10902 is in the beta of list engine v2, cust-10901 is not. I am fairly sure it is v2.
+2026-12-10 06:04 support: I tried it with sort=newest -> 500 again. Not the sorting.
+2026-12-10 06:09 colleague: or region ap. New releases often reach that region first.

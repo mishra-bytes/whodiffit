@@ -1,0 +1,33 @@
+{
+  "settings": {},
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "group": "week",
+      "closed_from": "2026-04-12",
+      "index": "placed",
+      "include_void": "no",
+      "placed_from": "2026-04-01",
+      "until": "2026-05-31",
+      "view": "ledger"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-archive-reader": "desk"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-12901",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

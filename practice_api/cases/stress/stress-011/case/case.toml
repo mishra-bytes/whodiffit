@@ -1,0 +1,216 @@
+name = "New orders are refused because the total does not match"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 2
+
+[limits]
+requests = 1000
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-11101"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-11102"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 2
+most_checks = 2
+longest_effect_seconds = 1
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 422
+body = { "/code" = "total_mismatch" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "request"
+path = "/request/body/reference"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/date"
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_language"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_language" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_language", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_language", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_language"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_language" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_language", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_language", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_numbering"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_numbering" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_numbering", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_numbering", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_numbering"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_numbering" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_numbering", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_numbering", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/payment_terms"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/payment_terms" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/payment_terms", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/payment_terms", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/payment_terms"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/payment_terms" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/payment_terms", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/payment_terms", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/electronic_invoice"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/electronic_invoice" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/electronic_invoice", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/electronic_invoice", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/electronic_invoice"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/electronic_invoice" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/electronic_invoice", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/electronic_invoice", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/price_list"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/price_list" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/price_list", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/price_list", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/price_list"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/price_list" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/price_list", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/price_list", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/tax_rounding"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/tax_rounding" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_rounding", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_rounding", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/tax_rounding"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/tax_rounding" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_rounding", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_rounding", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

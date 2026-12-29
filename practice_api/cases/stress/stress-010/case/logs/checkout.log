@@ -1,0 +1,5 @@
+2026-12-04T13:22:10Z checkout ERROR cust-11001 POST /orders -> 409 order_not_completed
+2026-12-04T13:22:40Z checkout INFO  cust-11001 POST /orders -> 201, same order sent again
+2026-12-08T09:00:00Z account  INFO  cust-11002 joined the checkout beta
+2026-12-11T09:00:02Z checkout ERROR cust-11002 POST /orders -> 409 order_not_completed "The order could not be completed." (beta checkout)
+2026-12-11T09:03:40Z checkout ERROR cust-11002 POST /orders -> 409 order_not_completed (beta checkout)

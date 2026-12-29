@@ -1,0 +1,74 @@
+# Independent causes: Counts stop before 10:17, hourly picks miss the 10:10 cutoff and scanned returns have a gap. Each alone blocks the sheet.
+matters = ["query.stock_at", "setting.pick_feed", "query.returns"]
+writes = [
+    { does = "slow", seconds = 0.15 },
+    { does = "slow", seconds = 0.3 },
+]
+
+[customers]
+working = { id = "cust-12601", token = "made-up-token-for-12601" }
+failing = { id = "cust-12602", token = "made-up-token-for-12602" }
+
+[differences]
+"query.group" = ["aisle", "bin"]
+"query.returns" = ["posted", "scanned"]
+"query.page_size" = ["25", "50"]
+"query.stock_at" = ["10:12", "10:17"]
+"header.x-desk" = ["packing", "returns"]
+"setting.pick_feed" = ["stream", "hourly"]
+
+[[rules]]
+when = { "query.returns" = "scanned" }
+status = 409
+code = "snapshot_gap"
+message = "The reconciliation sheet has an incomplete interval."
+
+[[rules]]
+when = { "query.stock_at" = "10:17" }
+status = 409
+code = "snapshot_gap"
+message = "The reconciliation sheet has an incomplete interval."
+
+[[rules]]
+when = { "setting.pick_feed" = "hourly" }
+status = 409
+code = "snapshot_gap"
+message = "The reconciliation sheet has an incomplete interval."
+
+[[expected]]
+when = { "query.stock_at" = "10:12", "setting.pick_feed" = "stream", "query.returns" = "posted" }
+
+[[expected]]
+when = { "query.stock_at" = "10:12", "setting.pick_feed" = "stream", "query.returns" = "scanned" }
+status = 409
+code = "snapshot_gap"
+
+[[expected]]
+when = { "query.stock_at" = "10:12", "setting.pick_feed" = "hourly", "query.returns" = "posted" }
+status = 409
+code = "snapshot_gap"
+
+[[expected]]
+when = { "query.stock_at" = "10:12", "setting.pick_feed" = "hourly", "query.returns" = "scanned" }
+status = 409
+code = "snapshot_gap"
+
+[[expected]]
+when = { "query.stock_at" = "10:17", "setting.pick_feed" = "stream", "query.returns" = "posted" }
+status = 409
+code = "snapshot_gap"
+
+[[expected]]
+when = { "query.stock_at" = "10:17", "setting.pick_feed" = "stream", "query.returns" = "scanned" }
+status = 409
+code = "snapshot_gap"
+
+[[expected]]
+when = { "query.stock_at" = "10:17", "setting.pick_feed" = "hourly", "query.returns" = "posted" }
+status = 409
+code = "snapshot_gap"
+
+[[expected]]
+when = { "query.stock_at" = "10:17", "setting.pick_feed" = "hourly", "query.returns" = "scanned" }
+status = 409
+code = "snapshot_gap"

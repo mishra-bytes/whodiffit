@@ -1,0 +1,5 @@
+2026-12-14T15:02:10Z hook  INFO  cust-11802 order check: reply 400 after 0.2 s -> order refused
+2026-12-14T15:04:31Z hook  INFO  cust-11802 order check: reply 400 after 0.3 s -> order refused
+2026-12-14T15:09:02Z hook  WARN  cust-11802 order check: no reply in 3 s -> order accepted without a check
+2026-12-14T15:11:45Z hook  INFO  cust-11802 order check: reply 400 after 0.2 s -> order refused
+2026-12-14T15:20:00Z hook  INFO  cust-11801 order told to the shop program: reply 200

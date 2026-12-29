@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/request/query/placed_from"], ["/request/query/placed_from", "/request/query/closed_from"]]
+repairs = [["/request/query/closed_from"], ["/request/query/placed_from", "/request/query/index"], ["/request/query/placed_from", "/request/query/closed_from"]]

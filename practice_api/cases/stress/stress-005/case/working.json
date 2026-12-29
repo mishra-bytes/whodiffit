@@ -1,0 +1,37 @@
+{
+  "settings": {
+    "account_state": "single",
+    "export_allowed": true,
+    "number_style": "local",
+    "region": "eu",
+    "webhooks": true
+  },
+  "permissions": {
+    "archive_access": "full"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "history": "12-months",
+      "sort": "newest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2026-06"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-10501",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

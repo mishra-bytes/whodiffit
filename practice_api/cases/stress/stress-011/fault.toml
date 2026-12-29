@@ -1,0 +1,64 @@
+# Independent causes: Tax rounded per unit gives a total one cent off; separately, the dated price list with a January delivery date has a new price.
+matters = ["setting.tax_rounding", "setting.price_list", "body.delivery.date"]
+
+[customers]
+working = { id = "cust-11101", token = "made-up-token-for-11101" }
+failing = { id = "cust-11102", token = "made-up-token-for-11102" }
+
+[differences]
+"header.x-client" = ["erp-bridge/4.2", "erp-bridge/4.4"]
+"header.accept-language" = ["de-DE", "en-GB"]
+"body.reference" = ["PO-7741", "PO-1180"]
+"body.delivery.date" = ["2026-12-30", "2027-01-05"]
+"setting.invoice_language" = ["de", "en"]
+"setting.invoice_numbering" = ["yearly", "continuous"]
+"setting.payment_terms" = ["30-days", "14-days"]
+"setting.electronic_invoice" = [false, true]
+"setting.price_list" = ["fixed-2026", "dated"]
+"setting.tax_rounding" = ["per_total", "per_unit"]
+
+[[rules]]
+when = { "setting.tax_rounding" = "per_unit" }
+status = 422
+code = "total_mismatch"
+message = "The total in the request is not the total of the order."
+
+[[rules]]
+when = { "setting.price_list" = "dated", "body.delivery.date" = "2027-01-05" }
+status = 422
+code = "total_mismatch"
+message = "The total in the request is not the total of the order."
+
+[[expected]]
+when = { "setting.tax_rounding" = "per_total", "setting.price_list" = "fixed-2026", "body.delivery.date" = "2026-12-30" }
+
+[[expected]]
+when = { "setting.tax_rounding" = "per_total", "setting.price_list" = "fixed-2026", "body.delivery.date" = "2027-01-05" }
+
+[[expected]]
+when = { "setting.tax_rounding" = "per_total", "setting.price_list" = "dated", "body.delivery.date" = "2026-12-30" }
+
+[[expected]]
+when = { "setting.tax_rounding" = "per_total", "setting.price_list" = "dated", "body.delivery.date" = "2027-01-05" }
+status = 422
+code = "total_mismatch"
+
+[[expected]]
+when = { "setting.tax_rounding" = "per_unit", "setting.price_list" = "fixed-2026", "body.delivery.date" = "2026-12-30" }
+status = 422
+code = "total_mismatch"
+
+[[expected]]
+when = { "setting.tax_rounding" = "per_unit", "setting.price_list" = "fixed-2026", "body.delivery.date" = "2027-01-05" }
+status = 422
+code = "total_mismatch"
+
+[[expected]]
+when = { "setting.tax_rounding" = "per_unit", "setting.price_list" = "dated", "body.delivery.date" = "2026-12-30" }
+status = 422
+code = "total_mismatch"
+
+[[expected]]
+when = { "setting.tax_rounding" = "per_unit", "setting.price_list" = "dated", "body.delivery.date" = "2027-01-05" }
+status = 422
+code = "total_mismatch"

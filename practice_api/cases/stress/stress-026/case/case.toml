@@ -1,0 +1,76 @@
+name = "The mid-shift reconciliation sheet has a gap"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[limits]
+requests = 800
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-12601"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-12602"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 409
+body = { "/code" = "snapshot_gap" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/group"
+
+[[changes]]
+kind = "request"
+path = "/request/query/returns"
+
+[[changes]]
+kind = "request"
+path = "/request/query/page_size"
+
+[[changes]]
+kind = "request"
+path = "/request/query/stock_at"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-desk"
+
+[[changes]]
+kind = "server"
+path = "/settings/pick_feed"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/pick_feed" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/pick_feed", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/pick_feed", body = { value = "{value}" } }
+wait_seconds = 0.5
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/pick_feed"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/pick_feed" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/pick_feed", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/pick_feed", body = { value = "{value}" } }
+wait_seconds = 0.5
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "price_display": "gross",
+    "invoice_language": "de",
+    "vat_number_saved": false,
+    "tax_service": "built_in"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "created",
+      "currency": "EUR",
+      "include": "tax"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-client": "ledger-export/1.9",
+      "accept-language": "de-DE"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-11501",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

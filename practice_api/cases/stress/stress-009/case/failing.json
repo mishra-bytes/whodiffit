@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "list_engine": "v2",
+    "region": "ap",
+    "cache": "off",
+    "webhooks": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "page_size": "100",
+      "sort": "oldest",
+      "fields": "short"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-time-zone": "+05:45",
+      "x-api-version": "2026-09",
+      "x-client": "courier-app/1.8",
+      "accept-language": "en"
+    }
+  },
+  "response": {
+    "status": 500,
+    "body": {
+      "status": 500,
+      "code": "list_incomplete",
+      "message": "The list of orders could not be put together."
+    }
+  }
+}

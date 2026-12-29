@@ -1,0 +1,4 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/request/body/payment/method", "/settings/payment_terms"]]
+repairs = [["/settings/payment_terms"], ["/request/body/payment/method", "/settings/card_on_file"], ["/request/body/payment/method", "/settings/payment_terms"]]

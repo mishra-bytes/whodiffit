@@ -1,0 +1,6 @@
+2026-11-30T21:04:11Z import    INFO  settings of cust-11602 written from the file of the old till system
+2026-12-01T02:10:00Z move      INFO  data of cust-11602 moved from "fra" to "dub"
+2026-12-01T16:05:22Z orders    ERROR cust-11602 POST /orders collect today 17:30+01:00 -> 409 collection_not_possible
+2026-12-01T16:06:40Z orders    INFO  cust-11601 POST /orders collect today 17:30+01:00 -> 201
+2026-12-03T08:00:12Z gate      INFO  goods gate and shop counter have different opening times (all sites)
+2026-12-03T16:12:09Z orders    ERROR cust-11602 POST /orders collect today 17:30+01:00 -> 409 collection_not_possible

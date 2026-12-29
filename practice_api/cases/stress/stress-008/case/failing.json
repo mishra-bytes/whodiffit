@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "rounding": "to_five",
+    "price_data": "engine-2",
+    "region": "ch",
+    "invoice_layout": "long",
+    "webhooks": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "expand": "totals",
+      "currency": "CHF",
+      "sort": "oldest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-compatibility": "engine-1",
+      "x-api-version": "2026-03",
+      "x-client": "till-app/2.4",
+      "accept-language": "fr"
+    }
+  },
+  "response": {
+    "status": 500,
+    "body": {
+      "status": 500,
+      "code": "request_not_completed",
+      "message": "The request could not be completed."
+    }
+  }
+}
