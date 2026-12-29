@@ -24,6 +24,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check
       - run: uv run ruff format --check
+      - name: The package works in an empty environment
+        run: sh tests/check_install.sh
       - name: Keep the files of the tests in memory, because every save waits for the disk
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then
