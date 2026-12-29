@@ -342,7 +342,7 @@ def percent(value: Value) -> str:
 
 
 def plain(value: float) -> str:
-    return f"{value:,.2f}"
+    return f"{value:,.2f}" if not value or abs(value) >= 0.1 else f"{value:.5f}"
 
 
 def table(names: list[str], rows: list[list[Any]]) -> str:
