@@ -19,7 +19,6 @@ from stop_by_force import ROOT, stop_by_force
 from practice_api.launcher import PracticeApi
 from whodiffit.case import load_case
 from whodiffit.db import open_database
-from whodiffit.limits import elapsed
 from whodiffit.runner.changes import check_restored, leftovers
 
 COMMAND = Path(sys.executable).with_name("whodiffit")
@@ -146,11 +145,12 @@ def test_a_run_that_crashed_while_settings_were_changed(api, folder, function, w
         refused = run(folder)
         assert refused.returncode == 1 and "whodiffit restore 1" in refused.stderr
         assert len(api.requests()) == sent
+        # The test chooses every moment. By the real clock, a slow computer could settle a change.
+        last_sent = max(change["updated_clock"] for change in left)
         if changed:
-            assert set(restored(folder)) != {True}  # nothing was put back yet
+            assert set(restored(folder, clock=last_sent + 1)) != {True}  # nothing was put back yet
         for (customer, name), value in changed.items():
             api.change_setting(customer, name, value)
-        last_sent = max(change["updated_clock"] for change in left)
         if any(change["state"] == "unknown" for change in left):
             # A request could still arrive late, however long this test took.
             assert set(restored(folder, clock=last_sent + 1)) != {True}
@@ -158,14 +158,13 @@ def test_a_run_that_crashed_while_settings_were_changed(api, folder, function, w
     assert_solved(run(folder), api)
 
 
-def restored(folder, clock: float | None = None) -> list[bool]:
-    """What `whodiffit restore` finds, now or at a moment that the test chooses."""
+def restored(folder, clock: float) -> list[bool]:
+    """What `whodiffit restore` finds at a moment that the test chooses."""
     with open_database() as database:
         yes, nothing_known = (lambda _: True), (lambda _: "")
-        chosen = {"clock": lambda: elapsed() if clock is None else clock}
         return [
             *check_restored(
-                load_case(folder), 1, database, TOKENS, yes, nothing_known, **chosen
+                load_case(folder), 1, database, TOKENS, yes, nothing_known, clock=lambda: clock
             ).values()
         ]
 
