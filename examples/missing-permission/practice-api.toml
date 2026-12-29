@@ -1,0 +1,25 @@
+# How the practice API behaves in this sample. The failing customer may not read orders.
+matters = ["setting.orders_read"]
+
+[customers]
+working = { id = "cust-7001", token = "made-up-token-for-7001" }
+failing = { id = "cust-7002", token = "made-up-token-for-7002" }
+
+[differences]
+"setting.orders_read" = [true, false]
+"setting.region" = ["eu", "us"]
+"query.currency" = ["EUR", "USD"]
+
+[[rules]]
+when = { "setting.orders_read" = false }
+status = 403
+code = "permission_missing"
+message = "This customer may not read orders."
+
+[[expected]]
+when = { "setting.orders_read" = true }
+
+[[expected]]
+when = { "setting.orders_read" = false }
+status = 403
+code = "permission_missing"

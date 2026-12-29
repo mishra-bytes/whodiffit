@@ -44,7 +44,7 @@ The agent cannot approve its own answer. A separate test runner labels each find
 - [ ] Local web page
 - [x] Practice API with planted faults
 
-## Try it with a practice case
+## Try it with a sample case
 
 You need [uv](https://docs.astral.sh/uv/) and macOS or Linux. Nothing here leaves your computer, and every credential is made up.
 
@@ -53,25 +53,25 @@ You need [uv](https://docs.astral.sh/uv/) and macOS or Linux. Nothing here leave
    ```bash
    uv sync --locked
    mkdir -p my-cases
-   uv run python -m practice_api practice_api/cases/development/case-012/fault.toml my-cases/requests.jsonl
+   uv run python -m practice_api examples/missing-permission/practice-api.toml my-cases/requests.jsonl
    ```
 
-2. In a second terminal, copy the case. Then open `my-cases/case-012/case.toml` and replace `8000` in both addresses with the port from step 1.
+2. In a second terminal, copy the case. Then open `my-cases/first-case/case.toml` and replace `8000` in both addresses with the port from step 1.
 
    ```bash
-   cp -R practice_api/cases/development/case-012/case my-cases/case-012
+   cp -R examples/missing-permission/case my-cases/first-case
    ```
 
 3. Give the two made-up credentials, look at what would happen, and run the case. `whodiffit` asks before it sends anything.
 
    ```bash
-   export CUSTOMER_A_TOKEN=made-up-token-for-12001
-   export CUSTOMER_B_TOKEN=made-up-token-for-12002
-   uv run whodiffit check my-cases/case-012
-   uv run whodiffit run my-cases/case-012 --no-ai
+   export CUSTOMER_A_TOKEN=made-up-token-for-7001
+   export CUSTOMER_B_TOKEN=made-up-token-for-7002
+   uv run whodiffit check my-cases/first-case
+   uv run whodiffit run my-cases/first-case --no-ai
    ```
 
-`uv run whodiffit report 1` shows the report of case 1 again. Cases are saved in `~/.whodiffit`. If a run is cut off while something is changed, `uv run whodiffit restore 1` shows you what to put back and then checks it.
+`uv run whodiffit report 1` shows the report of case 1 again. Cases are saved in `~/.whodiffit`. [`examples/`](examples/README.md) has the sample cases and says how to write your own. If a run is cut off while something is changed, `uv run whodiffit restore 1` shows you what to put back and then checks it.
 
 ### With the AI agent
 

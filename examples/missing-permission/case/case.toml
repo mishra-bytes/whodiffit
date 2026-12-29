@@ -1,0 +1,97 @@
+name = "Customer 7002 cannot list orders"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+
+# What the tested request does: "nothing" changes no data. So it can be repeated without harm.
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+# Where each setup is. whodiffit sends requests only to these addresses.
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-7001"
+ignores_capitals = false
+# The name of an environment variable. Never write the credential itself into this file.
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-7002"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+# A reply is a pass only if all of this is true.
+[pass]
+status = 200
+exists = ["/orders"]
+
+# Exactly the failure that you are looking for. Any other reply is "unclear" and proves nothing.
+[failure]
+status = 403
+body = { "/code" = "permission_missing" }
+
+# What may be changed, and how. A difference that is not listed here is shown but cannot be tested.
+
+# In the request itself. Nothing has to be undone.
+[[changes]]
+kind = "request"
+path = "/request/query/currency"
+
+# On the server. Each setup needs its own entry, because each is another customer.
+[[changes]]
+kind = "server"
+path = "/permissions/orders_read"
+setup = "working"
+# This reads the value, before and after each change.
+check = { method = "GET", path = "/v1/customers/{customer}/settings/orders_read" }
+value_at = "/value"
+# This makes the change, and this puts the old value back.
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/orders_read", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/orders_read", body = { value = "{value}" } }
+# How long to wait before the value is read again, and how often.
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+# If a reply is lost, the change could still happen this many seconds later.
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/orders_read"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/orders_read" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/orders_read", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/orders_read", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/region"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/region" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/region", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/region", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/region"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/region" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/region", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/region", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

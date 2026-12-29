@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "region": "eu"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "currency": "EUR"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2026-06"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-8001",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}
