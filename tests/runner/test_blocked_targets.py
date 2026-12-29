@@ -153,7 +153,11 @@ def test_no_case_can_choose_another_database(tmp_path, start, monkeypatch):
         for line in ('database = "other.db"', 'home = "."'):
             with pytest.raises(CaseError):
                 start(api.address, change=lambda text, line=line: f"{line}\n{text}")
-    assert list(inspect.signature(open_database).parameters) == ["confirm_new_start"]
+    # One asks a question and one shows a message. Neither can name a file.
+    assert list(inspect.signature(open_database).parameters) == [
+        "confirm_new_start",
+        "tell_of_upgrade",
+    ]
 
 
 # --- `whodiffit restore`
