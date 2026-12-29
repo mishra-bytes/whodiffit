@@ -110,7 +110,7 @@ tests = [
 
 [[part]]
 name = "Web page"
-done = false
+done = true
 tests = [
     "SE-55", "SE-56", "SE-57",
 ]
