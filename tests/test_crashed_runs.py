@@ -150,19 +150,22 @@ def test_a_run_that_crashed_while_settings_were_changed(api, folder, function, w
             assert set(restored(folder)) != {True}  # nothing was put back yet
         for (customer, name), value in changed.items():
             api.change_setting(customer, name, value)
+        last_sent = max(change["updated_clock"] for change in left)
         if any(change["state"] == "unknown" for change in left):
-            assert set(restored(folder)) != {True}  # a request could still arrive late
-        assert set(restored(folder, seconds_later=60)) == {True}
+            # A request could still arrive late, however long this test took.
+            assert set(restored(folder, clock=last_sent + 1)) != {True}
+        assert set(restored(folder, clock=last_sent + 60)) == {True}
     assert_solved(run(folder), api)
 
 
-def restored(folder, seconds_later: float = 0) -> list[bool]:
+def restored(folder, clock: float | None = None) -> list[bool]:
+    """What `whodiffit restore` finds, now or at a moment that the test chooses."""
     with open_database() as database:
         yes, nothing_known = (lambda _: True), (lambda _: "")
-        later = {"clock": lambda: elapsed() + seconds_later}
+        chosen = {"clock": lambda: elapsed() if clock is None else clock}
         return [
             *check_restored(
-                load_case(folder), 1, database, TOKENS, yes, nothing_known, **later
+                load_case(folder), 1, database, TOKENS, yes, nothing_known, **chosen
             ).values()
         ]
 
