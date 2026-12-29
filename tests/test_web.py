@@ -1,0 +1,459 @@
+"""The local web page (docs/SECURITY.md section 8, docs/DESIGN.md), as the real command runs it."""
+
+import http.client
+import json
+import os
+import re
+import signal
+import sqlite3
+import subprocess
+import sys
+from contextlib import contextmanager
+from html.parser import HTMLParser
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from scripted_model import COMPARE, ScriptedModel, asks, says, suggest
+from started_case import StartedCase
+from table_api import TableApi, with_headers
+
+from whodiffit.db import LocalFiles, open_database
+from whodiffit.investigation import investigate
+from whodiffit.redact import Hidden
+
+NOWHERE = "http://127.0.0.1:9"
+P, T = "pass", "target failure"
+COMMAND = Path(sys.executable).with_name("whodiffit")
+IMAGE = "<img src=//evil.test/i.png onerror=alert(1)><script src=//evil.test></script>"
+EVIL = f"\n`````\n{IMAGE}\n\"'></td></pre><a href=javascript:alert(1)>x</a>\n```\n"
+TOKEN = "eyJhbGciOiJub25l.eyJtYWRlIjoidXAifQ.bWFkZS11cA"
+# Prints every address that the program listens on, then runs the command.
+WATCHED = """
+import sys
+sys.addaudithook(lambda name, given: name == "socket.bind" and print("bind", given[1], flush=True))
+from whodiffit.cli import main
+sys.argv = ["whodiffit", "web"]
+main()
+"""
+
+
+@pytest.fixture
+def database():
+    with open_database() as opened:
+        yield opened
+
+
+class Seen(HTMLParser):
+    """What a browser makes of a page: its elements and its text."""
+
+    def __init__(self, page: str):
+        super().__init__()
+        self.elements: list[tuple[str, dict]] = []
+        self.words: list[str] = []
+        self.blocks: list[str] = []
+        self.feed(page)
+        self.text = " ".join(" ".join(self.words).split())
+
+    def handle_starttag(self, tag, attrs):
+        self.elements.append((tag, dict(attrs)))
+        if tag == "pre":
+            self.blocks.append("")
+
+    def handle_data(self, data):
+        self.words.append(data)
+        if self.elements and self.elements[-1][0] == "pre" and self.blocks:
+            self.blocks[-1] += data
+
+    def handle_endtag(self, tag):
+        self.elements.append((f"/{tag}", {}))
+
+
+@contextmanager
+def web_page(command=(COMMAND, "web")):
+    """Runs the command. It is stopped with Ctrl-C, also if the test fails."""
+    process = subprocess.Popen(
+        command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment()
+    )
+    page = SimpleNamespace(process=process, said="")
+    try:
+        while "Press Ctrl-C" not in page.said:
+            line = process.stdout.readline()
+            assert line, process.stderr.read()
+            page.said += line
+        page.port = int(re.search(r"http://127\.0\.0\.1:(\d+)", page.said)[1])
+        page.get = lambda path, **options: ask(page.port, path, **options)
+        yield page
+    finally:
+        process.send_signal(signal.SIGINT)
+        try:
+            _, page.errors = process.communicate(timeout=10)
+        finally:
+            process.kill()
+
+
+def environment() -> dict[str, str]:
+    """`BROWSER` names a program that does nothing, so no window opens."""
+    return os.environ | {"BROWSER": "true", "PYTHONUNBUFFERED": "1"}
+
+
+def ask(port, path, method="GET", hosts=None) -> SimpleNamespace:
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    try:
+        connection.putrequest(method, path, skip_host=True)
+        for host in [f"127.0.0.1:{port}"] if hosts is None else hosts:
+            connection.putheader("Host", host.replace("PORT", str(port)))
+        connection.endheaders()
+        reply = connection.getresponse()
+        text = reply.read().decode()
+        return SimpleNamespace(status=reply.status, headers=reply.headers, text=text)
+    finally:
+        connection.close()
+
+
+def dump(file: Path) -> list[str]:
+    connection = sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True)
+    try:
+        return list(connection.iterdump())
+    finally:
+        connection.close()
+
+
+def table_case(folder, database, *causes: str, **options) -> TableApi:
+    """A case in which only request headers differ. It fails if all of one cause is bad."""
+    options = with_headers("a", "b") | options
+    started = StartedCase(folder, database, NOWHERE, sleep=lambda _: None, **options)
+    return TableApi(started, lambda bad: T if any(set(names) <= bad for names in causes) else P)
+
+
+def solve(api: TableApi, tell=lambda _: None) -> None:
+    investigate(api.started.started, api.started.database, tell)
+
+
+# --- Who can reach it
+
+
+@pytest.mark.covers("SE-55")
+def test_only_its_own_address_is_answered(tmp_path, database):
+    solve(table_case(tmp_path / "case", database, "a"))
+    with web_page() as page:
+        for good in ("127.0.0.1:PORT", "localhost:PORT", "LOCALHOST:PORT"):
+            assert page.get("/", hosts=[good]).status == 200
+        for path in ("/", "/cases/1", "/static/page.css", "/nothing"):
+            for bad in (
+                ["evil.test"],
+                ["evil.test:PORT"],
+                ["127.0.0.1"],
+                ["127.0.0.1:1"],
+                ["localhost"],
+                ["127.0.0.1:PORT.evil.test"],
+                ["127.0.0.1:PORT@evil.test"],
+                ["[::1]:PORT"],
+                ["0.0.0.0:PORT"],
+                [""],
+                [],
+                ["127.0.0.1:PORT", "evil.test"],
+            ):
+                reply = page.get(path, hosts=bad)
+                assert reply.status in (400, 403), (path, bad)
+                assert "Orders are refused" not in reply.text and "<html" not in reply.text
+
+
+def test_it_listens_only_on_this_computer():
+    with web_page((sys.executable, "-c", WATCHED)) as page:
+        assert re.findall(r"bind (.*)", page.said) == ["('127.0.0.1', 0)"]
+        assert "Another person who is signed in to this computer" in page.said
+
+
+@pytest.mark.covers("SE-56")
+def test_it_only_reads(tmp_path, database):
+    solve(table_case(tmp_path / "case", database, "a"))
+    before = dump(LocalFiles().database)
+    with web_page() as page:
+        for path in ("/", "/cases/1", "/static/page.css", "/nothing"):
+            for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD", "TRACE", "ODD"):
+                reply = page.get(path, method=method)
+                assert (reply.status, reply.headers["Allow"]) == (405, "GET"), (path, method)
+        assert page.get("/cases/1").status == 200
+    assert dump(LocalFiles().database) == before
+
+
+@pytest.mark.covers("SE-57")
+def test_there_are_no_automatic_pages():
+    with web_page() as page:
+        for path in ("/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect", "/static/"):
+            assert page.get(path).status == 404
+        for path in ("/static/..%2fapp.py", "/static/%2e%2e/app.py", "/static/../app.py"):
+            assert page.get(path).status == 404
+
+
+def test_every_reply_keeps_other_sites_out():
+    with web_page() as page:
+        replies = [page.get(path) for path in ("/", "/static/page.css", "/cases/7", "/nothing")]
+        replies += [page.get("/", method="POST"), page.get("/", hosts=["evil.test"])]
+    assert [reply.status for reply in replies] == [200, 200, 404, 404, 405, 403]
+    for reply in replies:
+        rules = dict(
+            rule.split(" ", 1) for rule in reply.headers["Content-Security-Policy"].split("; ")
+        )
+        assert rules.pop("default-src") == "'none'" and rules.pop("frame-ancestors") == "'none'"
+        assert set(rules.values()) <= {"'self'", "'none'"}
+        assert reply.headers["Cache-Control"] == "no-store"
+        assert reply.headers["X-Content-Type-Options"] == "nosniff"
+        assert reply.headers["X-Frame-Options"] == "DENY"
+        assert reply.headers["Cross-Origin-Resource-Policy"] == "same-origin"
+        assert not [name for name in reply.headers if name.lower().startswith("access-control")]
+        assert "server" not in reply.headers
+
+
+def test_the_page_loads_only_its_own_files(tmp_path, database):
+    solve(table_case(tmp_path / "case", database, "a"))
+    with web_page() as page:
+        for path in ("/", "/cases/1", "/nothing"):
+            for tag, values in Seen(page.get(path).text).elements:
+                assert tag not in ("script", "iframe", "img", "form", "object", "base"), tag
+                assert not [name for name in values if name.startswith("on") or name == "style"]
+                for name in ("href", "src"):
+                    assert re.match(r"/(?!/)", values.get(name, "/")), values
+        style = page.get("/static/page.css")
+        assert style.headers["Content-Type"].startswith("text/css")
+        assert "url(" not in style.text and "@import" not in style.text
+
+
+# --- Text that is not trusted, and secrets
+
+
+def hostile_case(folder, database) -> TableApi:
+    options = with_headers("a", "b")
+    options["failing"]["settings"] = {EVIL: EVIL}
+    change = options["change"]
+    options["change"] = lambda text: re.sub(
+        r'(?m)^(name|api) = ".*"$', lambda m: f"{m[1]} = {json.dumps(EVIL)}", change(text), count=2
+    )
+    api = table_case(folder, database, "a", **options)
+    api.replies[T] = (403, {"code": "permission_missing", EVIL: EVIL}, {})
+    return api
+
+
+def with_ai(api: TableApi, *replies) -> None:
+    """The agent is reminded once when it stops, so there are two more replies."""
+    started, yes = api.started.started, lambda question: True
+    started.approvals._ask = started.changes._ask = yes
+    investigate(
+        started,
+        api.started.database,
+        lambda _: None,
+        yes,
+        ScriptedModel(*replies, *map(says, ("Stop", "Done"))),
+    )
+
+
+@pytest.mark.covers("SE-51")
+def test_text_from_outside_is_shown_as_text(tmp_path, database):
+    """In a name, a path, a value, a reply, and in everything that the AI wrote."""
+    api = hostile_case(tmp_path / "case", database)
+    odd = (EVIL, {"why": EVIL})
+    with_ai(
+        api,
+        asks(COMPARE),
+        asks(odd, text=EVIL),
+        asks(suggest("D1", why=EVIL)),
+        says(EVIL),
+        says(EVIL),
+    )
+    assert database.select("steps")
+    with web_page() as page:
+        for path, least in (("/", 2), ("/cases/1", 8)):
+            reply = page.get(path)
+            seen = Seen(reply.text)
+            assert reply.status == 200 and seen.text.count("evil.test") >= least
+            for tag, values in seen.elements:
+                assert tag not in ("img", "script")
+                assert "evil" not in str(values) and "javascript" not in str(values)
+                assert "onerror" not in values
+
+
+def test_control_characters_are_shown_as_text(tmp_path, database):
+    api = table_case(tmp_path / "case", database, "a")
+    solve(api)
+    odd = "a\x1b[2Jb\u202ec\x00d\x9be"
+    database.update("cases", 1, name=Hidden(odd))
+    with web_page() as page:
+        for path in ("/", "/cases/1"):
+            text = page.get(path).text
+            assert not re.search("[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e]", text)
+            assert "[2Jb" in text
+
+
+@pytest.mark.covers("SE-38")
+@pytest.mark.parametrize("is_built", [True, False], ids=["report saved", "report not built yet"])
+def test_a_token_that_was_put_into_the_database_is_left_out(tmp_path, database, is_built):
+    api = table_case(tmp_path / "case", database, "a")
+    if is_built:
+        with_ai(api, asks(COMPARE), says("Nothing found."))
+        (saved,) = database.select("reports")
+        text = f'{saved["markdown"].text}\n{TOKEN}\n"api_key": "made-up-word"\n'
+        write = database._connection.execute
+        write("UPDATE reports SET markdown = ?", [text])
+        write("UPDATE steps SET content_json = ? WHERE kind = 'start'", [json.dumps({"x": TOKEN})])
+    else:
+        api.started.runner.check_start()
+        for request in database.select("requests"):
+            reply = json.loads(request["response_json"].text)
+            reply["body"] = {"token": "made-up-word", "text": f"see {TOKEN}"}
+            database.update("requests", request["id"], response_json=Hidden(json.dumps(reply)))
+    database.update("cases", 1, name=Hidden(f"see {TOKEN}"), api=Hidden(TOKEN))
+    with web_page() as page:
+        pages = [page.get("/"), page.get("/cases/1")]
+    assert pages[0].status == 200 and "looks like a secret" in pages[0].text
+    for reply in pages:
+        assert "eyJ" not in reply.text and "made-up-word" not in reply.text
+    assert "eyJ" not in page.said + page.errors
+
+
+def test_an_error_shows_nothing_of_the_case(tmp_path, database):
+    solve(table_case(tmp_path / "case", database, "a"))
+    database.update("cases", 1, rules_json=Hidden('{"private words": 1}'))
+    with web_page() as page:
+        reply = page.get("/cases/1")
+        assert reply.status == 500 and "private words" not in reply.text
+        assert reply.headers["Content-Security-Policy"]
+        assert page.get("/").status == 200  # the rest still works
+    assert page.errors == ""
+
+
+# --- The same results as on the command line
+
+
+def test_the_page_shows_the_report_word_for_word(tmp_path):
+    with open_database() as database:
+        with_ai(
+            table_case(tmp_path / "case", database, "ab"),
+            asks(COMPARE),
+            asks(suggest("D1", why="Look at *a* | `b`")),
+            says("I am done."),
+        )
+    with web_page() as page:
+        seen = Seen(page.get("/cases/1").text)
+        # Reading takes no lock, so both work at the same time.
+        done = subprocess.run([COMMAND, "report", "1"], capture_output=True, text=True)
+    assert done.returncode == 0 and "## The failure" in done.stdout
+    blocks, words, fence = [], [], None
+    for line in done.stdout.rstrip("\n").split("\n"):
+        if fence is None and re.fullmatch("`{3,}text", line):
+            fence = line.removesuffix("text")
+            blocks.append([])
+        elif line == fence:
+            fence = None
+        elif fence is not None:
+            blocks[-1].append(line)
+        elif not re.fullmatch(r"[| -]*", line):
+            words += re.sub(r"[|*`]|^#+ |^- ", " ", line).split()
+    shown = seen.blocks[: len(blocks)]
+    assert shown == ["\n".join(block) for block in blocks]
+    start = seen.text.index("Report ")
+    outside = " ".join(words[words.index("case") + 2 :])
+    plain = " ".join(part for part in words_outside_blocks(seen))
+    assert outside in plain, (outside[:300], plain[start : start + 300])
+
+
+def words_outside_blocks(seen: Seen) -> list[str]:
+    inside = set(seen.blocks)
+    return " ".join(word for word in seen.words if word not in inside).split()
+
+
+def test_a_running_case_can_be_read_and_is_not_disturbed(tmp_path, database):
+    """The page shows exactly what is saved so far. The case holds the lock and goes on writing."""
+    api = table_case(tmp_path / "case", database, "ab")
+    seen = []
+
+    with web_page() as page:
+
+        def look(_) -> None:
+            labels = [cause["label"] for cause in database.select("causes")]
+            with database.transaction():  # also in the middle of saving something
+                reply = page.get("/cases/1")
+            shown = Seen(reply.text)
+            assert reply.status == 200 and "The report is written when the case ends" in shown.text
+            found = [v["class"] for tag, v in shown.elements if v.get("class", "")[:6] == "label "]
+            wanted = [f"label {(name or 'open').lower().replace(' ', '-')}" for name in labels]
+            assert found == wanted
+            seen.append((len(database.select("tests")), tuple(labels)))
+
+        solve(api, look)
+        after = Seen(page.get("/cases/1").text).text
+        assert "Verified" in Seen(page.get("/").text).text
+    assert len(set(seen)) > 1
+    assert (
+        "Result: a cause is Verified." in after and "Repair 1 pass Break 1 target failure" in after
+    )
+    assert database.select("cases")[0]["state"] == "finished"
+
+
+@pytest.mark.parametrize(
+    ("changed", "words"),
+    [
+        ({"state": "running", "result": None}, "running"),
+        ({"state": "unfinished", "result": None, "valid": 0}, "not finished"),
+        ({"valid": 0}, "not valid"),
+        ({"result": "unclear"}, "unclear"),
+    ],
+)
+def test_the_proof_strip_only_repeats_what_is_saved(tmp_path, database, changed, words):
+    solve(table_case(tmp_path / "case", database, "a"))
+    (cause,) = [each for each in database.select("causes") if each["label"] == "Verified"]
+    tests = database.select("tests", cause_id=cause["id"])
+    (repair,) = [each for each in tests if (each["kind"], each["round"]) == ("repair", 1)]
+    database.update("tests", repair["id"], **changed)
+    with web_page() as page:
+        seen = Seen(page.get("/cases/1").text)
+    assert f"Repair 1 {words} Break 1 target failure Repair 2 pass" in seen.text
+    fields = [
+        v["class"] for _, v in seen.elements if v.get("class") in ("needed", "other", "missing")
+    ]
+    assert fields[:4] == ["other" if words == "unclear" else "missing", *["needed"] * 3]
+
+
+# --- When there is nothing to show
+
+
+def test_without_any_case_the_page_says_how_to_start(empty_home_folder):
+    with web_page() as page:
+        assert "There is no case yet" in page.get("/").text
+        assert page.get("/cases/1").status == 404
+    assert not (empty_home_folder / ".whodiffit").exists()  # nothing was made
+
+
+@pytest.mark.parametrize("path", ["/cases/2", "/cases/0", "/cases/x", f"/cases/{2**70}", "/x"])
+def test_an_unknown_case_or_page_is_404(tmp_path, database, path):
+    solve(table_case(tmp_path / "case", database, "a"))
+    with web_page() as page:
+        reply = page.get(path)
+        assert reply.status == 404 and "There is no such page or case." in reply.text
+
+
+@pytest.mark.parametrize("damage", ["newer", "damaged"])
+def test_a_database_that_cannot_be_used_is_not_changed(damage):
+    with open_database():
+        pass
+    file = LocalFiles().database
+    if damage == "newer":
+        connection = sqlite3.connect(file, autocommit=True)
+        connection.execute("PRAGMA user_version = 99")
+        connection.close()
+    else:
+        file.write_bytes(b"not a database" * 100)
+    before = file.read_bytes()
+    with web_page() as page:
+        reply = page.get("/")
+    words = "version 99" if damage == "newer" else "The database cannot be read."
+    assert reply.status == 500 and words in reply.text
+    assert file.read_bytes() == before and page.errors == ""
+
+
+def test_ctrl_c_stops_it():
+    with web_page() as page:
+        assert page.get("/").status == 200
+    assert page.process.returncode == 0 and page.errors == ""
+    with pytest.raises(ConnectionRefusedError):
+        page.get("/")

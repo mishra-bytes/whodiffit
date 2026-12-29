@@ -1,0 +1,24 @@
+{% macro label(name) %}<span class="label {{ (name or "open") | lower | replace(" ", "-") }}">{{ name or "Not labelled yet" }}</span>{% endmacro %}
+
+{% macro words(pieces) %}{% for kind, text in pieces %}{% if kind == "strong" %}<strong>{{ text }}</strong>{% elif kind == "code" %}<code>{{ text }}</code>{% else %}{{ text }}{% endif %}{% endfor %}{% endmacro %}
+
+{% macro report(parts) %}
+{% for part in parts %}
+{% if part.kind == "heading" %}
+<h3>{{ part.text }}</h3>
+{% elif part.kind == "code" %}
+<pre tabindex="0">{{ part.text }}</pre>
+{% elif part.kind == "list" %}
+<ul>{% for item in part["items"] %}<li>{{ words(item) }}</li>{% endfor %}</ul>
+{% elif part.kind == "table" %}
+<div class="wide" tabindex="0" role="region" aria-label="{{ part.names | join(", ") }}">
+<table>
+<thead><tr>{% for name in part.names %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in part.rows %}<tr>{% for cell in row %}<td>{{ words(cell) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table>
+</div>
+{% else %}
+<p>{{ words(part.words) }}</p>
+{% endif %}
+{% endfor %}
+{% endmacro %}

@@ -10,6 +10,7 @@ import termios
 import traceback
 import unicodedata
 import warnings
+import webbrowser
 from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated
@@ -283,6 +284,22 @@ def restore(case_id: Annotated[int, typer.Argument(help="The number of the case.
         if not all(results.values()):
             screen.show("The target stays blocked. Put it back, then run this command again.")
             raise typer.Exit(1)
+
+
+@app.command()
+def web() -> None:
+    """Opens a local web page with all cases and reports. It only reads."""
+    from whodiffit.web.app import serve  # only here, because loading it takes a moment
+
+    def say_address(address: str) -> None:
+        screen.show(
+            f"The page is at {address}\nAnother person who is signed in to this computer at the "
+            "same time could open it too. On a shared computer, use `whodiffit report` instead.\n"
+            "Press Ctrl-C to stop it."
+        )
+        webbrowser.open(address)
+
+    serve(say_address)
 
 
 # Their messages are written by our own code and hold no value from a case.

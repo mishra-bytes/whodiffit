@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "parts.html" import label, report as shown_report %}
+{% block title %}Case {{ case.id }}{% endblock %}
+{% block main %}
+<p class="soft">Case {{ case.id }}</p>
+<h1{% if case.name %} class="data"{% endif %}>{{ case.name or "Case " ~ case.id }}</h1>
+<dl>
+{% if case.api %}<div><dt>API</dt><dd class="data">{{ case.api }}</dd></div>{% endif %}
+{% if case.endpoint %}<div><dt>Endpoint</dt><dd class="data">{{ case.endpoint }}</dd></div>{% endif %}
+<div><dt>State</dt><dd>{{ case.state }}</dd></div>
+<div><dt>Started</dt><dd>{{ case.started_at | moment }}</dd></div>
+</dl>
+{% if case.state == "running" %}<p>Load this page again to see what is new.</p>{% endif %}
+{% if case.stop_reason %}<p class="alarm">{% if case.state != "refused" %}The case stopped early. {% endif %}{{ case.stop_reason }}</p>{% endif %}
+
+<section aria-labelledby="causes">
+<h2 id="causes">Causes</h2>
+{% if causes %}
+<p>A cause is Verified only if all four tests give the result that is needed, in two rounds.</p>
+<ol class="causes">
+{% for cause in causes %}
+<li>
+<div class="cause">
+<p>{{ label(cause.label) }} Cause {{ cause.id }}</p>
+{% for setting in cause.settings %}<p class="data">{{ setting }}</p>{% endfor %}
+{% if cause.reason %}<p class="soft">{{ cause.reason }}</p>{% endif %}
+</div>
+<dl class="proof">
+{% for field in cause.proof %}
+<div class="{{ field.is }}"><dt>{{ field.name }}</dt><dd>{{ field.result }}</dd></div>
+{% endfor %}
+</dl>
+</li>
+{% endfor %}
+</ol>
+{% else %}
+<p>No cause was suspected{{ " yet" if case.state == "running" else "" }}.</p>
+{% endif %}
+</section>
+
+{% if report is none and tests %}
+<section aria-labelledby="tests">
+<h2 id="tests">Tests</h2>
+<div class="wide" tabindex="0" role="region" aria-label="Every test, in order">
+<table>
+<thead><tr>
+<th scope="col">Test</th><th scope="col">Kind</th><th scope="col">Setup</th>
+<th scope="col">Changed differences</th><th scope="col">State</th><th scope="col">Result</th>
+</tr></thead>
+<tbody>
+{% for test in tests %}
+<tr>
+<td>{{ test.id }}</td>
+<td>{{ test.kind }}{% if test.round %}, round {{ test.round }}{% endif %}</td>
+<td>{{ test.setup }}</td>
+<td>{{ test.differences | join(", ") or "nothing" }}</td>
+<td>{{ test.state }}{% if test.reason %}: {{ test.reason }}{% endif %}</td>
+<td>{{ test.result or "none" }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+{% endif %}
+
+<section aria-labelledby="report">
+<h2 id="report">Report</h2>
+{% if report is not none %}
+{{ shown_report(report) }}
+{% elif case.state == "refused" %}
+<p>The case was refused before it started, so there is no report.</p>
+{% elif case.state == "running" %}
+<p>The report is written when the case ends. If whodiffit is no longer running in the terminal, the case was cut off. Then this command writes the report:</p>
+<pre>whodiffit report {{ case.id }}</pre>
+{% else %}
+<p>The case ended before its report was written. This command writes it:</p>
+<pre>whodiffit report {{ case.id }}</pre>
+{% endif %}
+</section>
+
+{% if steps %}
+<section aria-labelledby="steps">
+<h2 id="steps">Steps of the AI agent</h2>
+<p>What the AI wrote is not checked and proves nothing.</p>
+<ol class="steps">
+{% for step in steps %}
+<li>
+<details>
+<summary>{{ step.number }}. {{ step.title }}{% if step.tools %}: <span class="data">{{ step.tools }}</span>{% endif %}</summary>
+<pre tabindex="0">{{ step.text }}</pre>
+</details>
+</li>
+{% endfor %}
+</ol>
+</section>
+{% endif %}
+{% endblock %}

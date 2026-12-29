@@ -508,6 +508,27 @@ def copy_database(own: LocalFiles, copy: Path) -> None:
         os.fsync(written.fileno())
 
 
+@contextmanager
+def open_to_read() -> Iterator[Database | None]:
+    """The saved cases for the web page, all from the same moment. None if there are none yet.
+
+    It cannot change anything, so it takes no lock and also works while a case is running.
+    """
+    file = LocalFiles().database
+    if not file.exists():
+        yield None
+        return
+    connection = sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, autocommit=True)
+    try:
+        refuse_another_version(number_of(connection))
+        # The credentials are not known here, so text is checked by field name and shape.
+        database = Database(connection, Hider([]))
+        connection.execute("BEGIN")
+        yield database
+    finally:
+        connection.close()
+
+
 def start_a_new_record(own: LocalFiles) -> None:
     """Keep what is left under a new name, so that it can still be examined."""
     now = datetime.now(UTC).strftime("%Y-%m-%d-%H%M%S-%f")
