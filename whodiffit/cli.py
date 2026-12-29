@@ -13,6 +13,7 @@ import warnings
 import webbrowser
 from importlib.metadata import version
 from pathlib import Path
+from threading import Thread
 from typing import Annotated
 
 import typer
@@ -297,7 +298,8 @@ def web() -> None:
             "same time could open it too. On a shared computer, use `whodiffit report` instead.\n"
             "Press Ctrl-C to stop it."
         )
-        webbrowser.open(address)
+        # A browser in the terminal keeps this waiting, and the page must answer meanwhile.
+        Thread(target=webbrowser.open, args=(address,), daemon=True).start()
 
     serve(say_address)
 

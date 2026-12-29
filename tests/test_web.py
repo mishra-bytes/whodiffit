@@ -8,6 +8,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import time
 from contextlib import contextmanager
 from html.parser import HTMLParser
 from pathlib import Path
@@ -70,10 +71,14 @@ class Seen(HTMLParser):
 
 
 @contextmanager
-def web_page(command=(COMMAND, "web")):
-    """Runs the command. It is stopped with Ctrl-C, also if the test fails."""
+def web_page(command=(COMMAND, "web"), browser="true"):
+    """Runs the command. It is stopped with Ctrl-C, also if the test fails.
+
+    `browser` is a program that does nothing, so no window opens.
+    """
+    settings = os.environ | {"BROWSER": str(browser), "PYTHONUNBUFFERED": "1"}
     process = subprocess.Popen(
-        command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment()
+        command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=settings
     )
     page = SimpleNamespace(process=process, said="")
     try:
@@ -90,11 +95,6 @@ def web_page(command=(COMMAND, "web")):
             _, page.errors = process.communicate(timeout=10)
         finally:
             process.kill()
-
-
-def environment() -> dict[str, str]:
-    """`BROWSER` names a program that does nothing, so no window opens."""
-    return os.environ | {"BROWSER": "true", "PYTHONUNBUFFERED": "1"}
 
 
 def ask(port, path, method="GET", hosts=None) -> SimpleNamespace:
@@ -432,6 +432,23 @@ def test_an_unknown_case_or_page_is_404(tmp_path, database, path):
     with web_page() as page:
         reply = page.get(path)
         assert reply.status == 404 and "There is no such page or case." in reply.text
+
+
+def test_a_browser_in_the_terminal_gets_the_page(tmp_path):
+    """Such a browser keeps the command that opened it waiting until it is closed."""
+    browser, found = tmp_path / "browser", tmp_path / "found"
+    browser.write_text(
+        f"#!{sys.executable}\nimport pathlib, sys, urllib.request\n"
+        f"text = urllib.request.urlopen(sys.argv[1], timeout=5).read()\n"
+        f"pathlib.Path({str(found)!r}).write_bytes(text)\n"
+    )
+    browser.chmod(0o700)
+    with web_page(browser=browser):
+        for _ in range(100):
+            if found.exists() and "</html>" in found.read_text():
+                break
+            time.sleep(0.1)
+    assert "There is no case yet" in found.read_text()
 
 
 @pytest.mark.parametrize("damage", ["newer", "damaged", "empty"])
