@@ -1,6 +1,31 @@
 # What's new
 
-The AI agent is not proven with a real AI model yet. Until it is, use `--no-ai`.
+The AI agent works with the real AI model, but it is not shown to be better than the search without AI yet. If in doubt, use `--no-ai`.
+
+## 0.1.4
+
+**New**
+
+- **The page of a running case shows new results by itself.** New tests, labels and steps of the AI agent appear within a few seconds, and the report when the case ends. If whodiffit stops, the page says that it is no longer up to date.
+- **The saved cases as JSON**, for your own scripts: the addresses are in `docs/ARCHITECTURE.md` section 14.
+- **40 harder practice cases** for the scoring program, next to the first 14. How whodiffit does on them is not measured yet.
+
+**Corrected**
+
+- **The AI agent stopped too early in some cases.** It asked for a test before it had saved the cause, and the answer did not say what was missing. Now it does. This is tested only with prepared replies so far.
+- **A password with a quotation mark or a backslash in it could stay visible**, if a log contained it escaped more than once, such as JSON inside JSON. It is now hidden. This was possible in every earlier version.
+
+**First check with the real AI model** (version 0.1.3, 14 made-up cases, three runs each)
+
+| | One AI prompt | Search without AI | AI agent |
+| --- | --- | --- | --- |
+| Right cause named | 36 of 42 | 39 of 42 | 36 of 42 |
+| Wrong cause named | 6 of 42 | 0 of 42 | 0 of 42 |
+| Wrongly labelled Verified | cannot verify | 0 | 0 |
+
+The agent is not shown to be better than the search without AI. These cases were used while whodiffit was built, so they say nothing about failures of real APIs.
+
+**Reviews.** Reading logs and documents, the loop of the AI agent, and past cases had fresh internal reviews, and what they found is corrected. They had no external independent review.
 
 ## 0.1.3
 

@@ -4,7 +4,7 @@
 
 `whodiffit` is an open-source AI agent that finds why an API integration works in one setup but fails in another.
 
-> **Status:** Early development. The search without AI works from the command line. The AI agent is connected to Claude Haiku 5.5, but so far it was tested only with prepared replies, never with the real model. A local web page shows the saved cases, but does not update itself yet. [What's new](CHANGELOG.md) lists the changes of each version.
+> **Status:** Early development. The search without AI works from the command line. The AI agent uses Claude Haiku 5.5. In a first check with 14 made-up cases, it named the right cause in 36 of 42 runs, and the search without AI in 39 of 42. No cause was wrongly labelled Verified. This does not show yet that the agent is better than the search without AI, and says nothing about failures of real APIs. A local web page shows the saved cases and follows a running one. [What's new](CHANGELOG.md) lists the changes of each version.
 
 ## The problem
 
@@ -33,7 +33,7 @@ The agent cannot approve its own answer. A separate test runner labels each find
 
 ## What is built
 
-- [ ] AI agent that runs the investigation (built, but not tried with a real AI model yet)
+- [ ] AI agent that runs the investigation (works with the real model, but is not shown to be better than the search without AI yet)
 - [x] Loader for working and failing setups
 - [x] Comparison of their differences
 - [x] Safe test runner, and a search without AI
@@ -96,7 +96,7 @@ Copy `examples/missing-permission/case` into `my-cases/`, which Git ignores, and
 
 ## With the AI agent
 
-This part was not tried with a real AI model yet. It costs money, at most $2 for each case. Set `ANTHROPIC_API_KEY` to a key of the Anthropic API and leave out `--no-ai`. Before anything is sent to the AI model, `whodiffit` hides the secrets, shows you what it would send, and asks you.
+This part costs money, at most $2 for each case. In the first check with made-up cases, a case cost less than one cent. Set `ANTHROPIC_API_KEY` to a key of the Anthropic API and leave out `--no-ai`. Before anything is sent to the AI model, `whodiffit` hides the secrets, shows you what it would send, and asks you.
 
 If you have finished cases with the same API, endpoint, status and error code, `whodiffit` asks whether the agent may see them. This is off unless you say yes, because an old case can hold data of another customer. You see the newest five by name and date, can read what would be sent, and choose each one. An old case is only a hint. It never proves anything.
 
