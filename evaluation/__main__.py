@@ -1,18 +1,32 @@
 """The commands of the scoring program. Only the owner uses them."""
 
+import json
 import os
 import sys
+from dataclasses import replace
+from datetime import date
 from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from functools import partial
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
 from evaluation.approval import ScoringFailed
+from evaluation.details import details_of
 from evaluation.one_run import VERSION_NAMES, Record, run_once
 from evaluation.practice_cases import names_of
-from evaluation.schedule import Budget, Plan, confirm_cost, named_records_in, run_all
+from evaluation.schedule import (
+    SETTINGS,
+    Budget,
+    Plan,
+    confirm_cost,
+    named_records_in,
+    records_in,
+    run_all,
+)
+from evaluation.summary import markdown_of, summary_of
+from whodiffit.agent.loop import Model
 from whodiffit.agent.provider import KEY_NAME, CannotUseModel
 from whodiffit.cli import screen
 from whodiffit.db import CannotStart, nothing_saved
@@ -63,16 +77,74 @@ def pilot(
         f"starts nothing that could take longer than {PILOT.seconds // 60} minutes in all. Start?"
     ):
         raise ScoringFailed("Nothing was started.")
-    key = screen.ask_secret("Type or paste the API key of the AI provider. It is never saved.")
-    if not key:
-        raise ScoringFailed("No key was typed, so nothing was started.")
-    with nothing_saved() as database:
-        model = ai_model({KEY_NAME: key}, database)
+    model, key = model_and_key()
     plan = Plan("development", (case,), (1, 3), 1, PILOT)
     ended = run_all(plan, model, results, partial(run_once, ai_key=key))
     for name, record in named_records_in(results):
         screen.show(measured(name, record))
     screen.show(ended or "Both runs are finished.")
+
+
+@app.command("check")
+def check(
+    results: Annotated[Path, typer.Argument(help="The folder for the results.")],
+    dollars: Annotated[int, typer.Option(min=1, help="The most that all runs may cost together.")],
+    minutes: Annotated[int, typer.Option(min=1, help="The longest that all runs may take.")],
+) -> None:
+    """Runs the development and the stress cases three times with each version. This costs money.
+
+    The same command goes on after a stop. Both limits are for all starts together.
+    """
+    os.environ.pop(KEY_NAME, None)  # the practice API is another program, and would get it too
+    budget = Budget(cost=dollars * 1_000_000, seconds=minutes * 60)
+    groups = {each: tuple(names_of(each)) for each in ("development", "stress")}
+    plan = Plan("development", sum(groups.values(), ()), (1, 2, 3), 3, budget)
+    every, before = len(plan.slots()), records_in(results)
+    done = sum(each.state == "finished" for each in before)
+    used = sum(each.cost for each in before) / 1_000_000
+    if done < every:
+        if not screen.ask(
+            f"This makes paid calls to the AI provider. {done} of {every} runs are finished, and "
+            f"${used:.6f} is used. It stops before the total can be more than ${dollars}.00, and "
+            f"starts nothing that could take longer than {minutes} minutes in all. Start?"
+        ):
+            raise ScoringFailed("Nothing was started.")
+        model, key = model_and_key()
+
+        def run(*given: Any) -> Record:
+            nonlocal done
+            record = run_once(*given, ai_key=key)
+            done += 1
+            screen.show(
+                f"{done} of {every}: {record.case}, version {record.version}, repeat "
+                f"{record.repeat}, {record.seconds:.0f} s, ${record.cost / 1_000_000:.6f}"
+            )
+            return record
+
+        try:
+            ended = run_all(plan, model, results, run)
+        except KeyboardInterrupt:
+            ended = "It was stopped by hand. The same command goes on with the missing runs."
+    else:
+        ended = None
+    screen.show(ended or "All runs are finished.")
+    if records := records_in(results):
+        name = json.loads((results / SETTINGS).read_text("utf-8"))["model"][1]
+        for group, cases in groups.items():  # never one average of easy and difficult cases
+            part = replace(plan, case_set=group, cases=cases)
+            own = [each for each in records if each.case in cases]
+            text = markdown_of(part, summary_of(part, own, ended), name, str(date.today()))
+            file = results / f"report-{group}.md"
+            file.write_text(f"{text}\n{details_of(part, own)}", "utf-8")
+            screen.show(f"The report on the {group} cases is in {file}")
+
+
+def model_and_key() -> tuple[Model, str]:
+    key = screen.ask_secret("Type or paste the API key of the AI provider. It is never saved.")
+    if not key:
+        raise ScoringFailed("No key was typed, so nothing was started.")
+    with nothing_saved() as database:
+        return ai_model({KEY_NAME: key}, database), key
 
 
 def measured(name: str, record: Record) -> str:

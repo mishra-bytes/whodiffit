@@ -5,13 +5,14 @@ from typing import Any
 
 import httpcore2
 import pytest
-from practice_runs import answer, case_named
+import scripted_model
+from practice_runs import Player, answer, case_named
 from provider_network import KEY, TEXT, Network, contents, message, use
 
 from evaluation import __main__ as commands
 from evaluation import one_run
 from evaluation.approval import ScoringFailed
-from evaluation.schedule import records_in
+from evaluation.schedule import named_records_in, records_in
 from whodiffit import investigation
 from whodiffit.agent.provider import KEY_NAME, CannotUseModel
 from whodiffit.case import load_case
@@ -115,3 +116,92 @@ def test_the_pilot_takes_only_development_cases(tmp_path, pilot, monkeypatch):
     monkeypatch.setattr("test_pilot.CASE", "case-999")
     with pytest.raises(ScoringFailed, match="no development case"):
         pilot()
+
+
+# --- The check of all development and stress cases
+
+
+@pytest.fixture
+def check(tmp_path, monkeypatch):
+    """One case in each group. `stops_at` is the run in which the user presses Ctrl-C."""
+    player = Player(lambda practice: practice.name == "case-001")
+    monkeypatch.setattr(
+        commands, "names_of", {"development": ["case-001"], "stress": ["case-012"]}.get
+    )
+    monkeypatch.setattr(commands, "ai_model", lambda given, _: player)
+
+    def start(dollars=10, minutes=1_000, stops_at=None, says_yes=True, cost=300) -> str:
+        shown, started = [], []
+
+        def ask(question: str) -> bool:
+            shown.append(question)
+            return says_yes
+
+        def run(practice, version, repeat, model, folder, ai_key):
+            assert ai_key == KEY
+            started.append(practice.name)
+            if len(started) == stops_at:
+                raise KeyboardInterrupt
+            return player.run(practice, version, repeat, model, folder)
+
+        monkeypatch.setattr(scripted_model, "CENTS_5", cost)
+        monkeypatch.setattr(commands, "run_once", run)
+        monkeypatch.setattr(commands.screen, "ask", ask)
+        monkeypatch.setattr(commands.screen, "ask_secret", lambda _: KEY)
+        monkeypatch.setattr(commands.screen, "show", shown.append)
+        commands.check(tmp_path / "results", dollars, minutes)
+        start.runs = len(started)
+        return "\n".join(shown)
+
+    return start
+
+
+def test_the_check_goes_on_after_a_stop_without_repeating_a_run(tmp_path, check):
+    results = tmp_path / "results"
+    seen = check(stops_at=8)  # version 2 of case 1 in the second repeat, so no AI call
+    assert "0 of 18 runs are finished, and $0.000000 is used" in seen
+    assert "It was stopped by hand" in seen and "7 of 18: case-001, version 1, repeat 2" in seen
+    assert "**Unfinished.**" in (results / "report-stress.md").read_text()
+    kept = {name: record for name, record in named_records_in(results) if record.state != "started"}
+    assert len(kept) == 7
+
+    seen = check()
+    assert "7 of 18 runs are finished" in seen and "All runs are finished." in seen
+    assert check.runs == 11
+    after = dict(named_records_in(results))
+    assert all(after[name] == record for name, record in kept.items())
+    # Two reports, so that easy and difficult cases are never in one average.
+    for group, own, other, correct in (
+        ("development", "case-001", "case-012", "| Correct | 3 of 3 | 3 of 3 | 3 of 3 |"),
+        ("stress", "case-012", "case-001", "| Correct | 0 of 3 | 3 of 3 | 3 of 3 |"),
+    ):
+        report = (results / f"report-{group}.md").read_text()
+        assert f"# Result of the {group} cases" in report and "## Comparison" in report
+        assert correct in report and own in report and other not in report
+        assert "AI model: PC-7." in report
+
+    seen = check()  # nothing is left, so it neither asks nor calls
+    assert check.runs == 0 and "Start?" not in seen
+    assert not any(KEY in text for text in contents(results).values())
+
+
+def test_the_check_does_not_go_on_after_an_ai_run_was_cut_off(tmp_path, check):
+    check(stops_at=3)
+    seen = check()
+    assert check.runs == 0
+    assert "The final cost of 1-case-001-version-3-1 is not known" in seen
+
+
+def test_the_limits_of_the_check_are_for_all_starts_together(tmp_path, check):
+    seen = check(dollars=2, cost=400_000)
+    assert check.runs == 2 and "money that is left is not enough" in seen
+    seen = check(dollars=2, cost=400_000)
+    assert check.runs == 0 and "$0.400000 is used" in seen
+    with pytest.raises(ScoringFailed, match="budget"):
+        check(dollars=9)
+
+
+def test_the_check_starts_nothing_without_a_yes(tmp_path, check):
+    with pytest.raises(ScoringFailed, match="Nothing was started"):
+        check(says_yes=False)
+    assert not (tmp_path / "results").exists()
