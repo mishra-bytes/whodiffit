@@ -41,8 +41,8 @@ If there is no report, the page says why:
 | State | What the page says |
 |---|---|
 | Running | The report is written when the case ends. If whodiffit is no longer running in the terminal, the case was cut off, and `whodiffit report {id}` writes the report. |
-| Stopped | `whodiffit report {id}` writes the report. |
-| Refused | The case was refused before it started, so there is no report. |
+| Finished or stopped | The report is not saved yet. If whodiffit is still running in the terminal, it writes the report soon. If not, `whodiffit report {id}` writes it. |
+| Not started | Either the case was refused, or whodiffit is waiting for the user's answer in the terminal. Both are saved as `refused`, so the page cannot tell them apart. |
 
 ### The proof strip
 
@@ -57,7 +57,7 @@ A field with the result that is needed is filled. A field with another result is
 
 ## 4. While a case is running
 
-The page asks for new steps every two seconds, and updates the causes and the tests at the same time. New steps are added at the end. The page never scrolls by itself. When the case ends, the page loads once more, now with the report.
+The page asks for new steps every two seconds, and updates the causes and the tests at the same time. New steps are added at the end. The page never scrolls by itself. When the state of the case changes, or its report is saved, the page loads again.
 
 If whodiffit does not answer, a line at the top says that the page is no longer up to date, and the page keeps trying.
 
