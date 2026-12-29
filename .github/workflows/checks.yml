@@ -13,7 +13,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:  # Linux has only two cores, so its tests need two machines
+          - {os: ubuntu-latest, tests: runner agent}
+          - {os: ubuntu-latest, tests: slow others}
+          - {os: macos-latest, tests: runner agent slow others}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -34,14 +37,16 @@ jobs:
           else
             echo "TMPDIR=/dev/shm" >> "$GITHUB_ENV"
           fi
-      - name: All tests, in four parts at the same time
+      - name: The tests of this machine, in parts at the same time
         run: |
+          runner="tests/runner tests/test_redact.py"
+          agent="tests/agent tests/evaluation"
           slow="tests/test_crashed_runs.py tests/test_crashes.py tests/test_stress_cases.py tests/test_web.py"
-          others=""
-          for path in tests/runner tests/agent tests/evaluation $slow; do others="$others --ignore=$path"; done
+          others="tests"
+          for path in $runner $agent $slow; do others="$others --ignore=$path"; done
           parts=()
-          for part in "tests/runner" "tests/agent tests/evaluation" "$slow" "tests $others"; do
-            uv run pytest $part &
+          for part in ${{ matrix.tests }}; do
+            uv run pytest ${!part} &
             parts+=($!)
           done
           failed=0
