@@ -504,7 +504,7 @@ class Runner:
                     "changes had to be undone before you were asked about it."
                 )
             if self._reset is not None and not sent.reply.is_success():
-                self._wait(self._reset.longest_effect_seconds)  # it may still do something
+                self.wait(self._reset.longest_effect_seconds)  # it may still do something
             reading = classify(sent.reply, *self._checks)
             if is_rate_limit(sent.reply, *self._checks):
                 if waits == MOST_WAITS:
@@ -527,9 +527,9 @@ class Runner:
         )
         if not sent.reply.is_success():
             raise CaseStopped("A reset did not work, so readings could not start the same way.")
-        self._wait(self._reset.wait_seconds)
+        self.wait(self._reset.wait_seconds)
 
-    def _wait(self, seconds: float) -> None:
+    def wait(self, seconds: float) -> None:
         self._limits.check_time(seconds)  # without the time held back for undoing
         self._sleep(seconds)
 
@@ -538,7 +538,7 @@ class Runner:
         if seconds is None:
             raise CaseStopped("The API limited the rate, but did not say how long to wait.")
         try:
-            self._wait(seconds)
+            self.wait(seconds)
         except LimitReached:
             raise CaseStopped(
                 "The API limited the rate, and asked to wait longer than the time that was left."

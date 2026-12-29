@@ -90,6 +90,9 @@ class Investigation:
 def case(tmp_path, database):
     """Only `version` decides, unless `answer` says something else."""
 
+    def nothing(seconds: float) -> None:
+        """The waits before another try are tested in `test_provider.py`."""
+
     def start(answer=None, *, limits: str = "", files: dict[str, str] | None = None, **options):
         made = with_headers("version", "zone")
         change = made["change"]
@@ -98,7 +101,7 @@ def case(tmp_path, database):
             (tmp_path / "case" / name).write_text(text)
         started = StartedCase(
             tmp_path / "case", database, NOWHERE, mode="ai",
-            **made | {"change": lambda text: change(text) + limits} | options,
+            **made | {"change": lambda text: change(text) + limits, "sleep": nothing} | options,
         )  # fmt: skip
         found = Investigation(started)
         found.api = TableApi(started, answer or (lambda bad: F if "version" in bad else P))
@@ -626,6 +629,16 @@ def test_a_value_that_becomes_secret_later_is_not_sent_again(case):
         found.run(ScriptedModel(later))
     assert found.used() == (16, 1, 0.05)
     assert found.case["state"] == "stopped"
+
+
+def test_the_mcp_library_prints_nothing(case, caplog):
+    """It would warn after the search, because the tools are no longer offered then."""
+    found, token = case(), TOKENS["CUSTOMER_A_TOKEN"]
+    found.run(
+        ScriptedModel(asks((f"look_up_{token}", {"why": "Look"})), asks(SEARCH), says("Done"))
+    )
+    assert caplog.text == ""  # a warning in it would also be printed
+    assert token not in found.started.everything_saved()
 
 
 def test_a_secret_in_the_id_of_a_call_is_not_sent(case):

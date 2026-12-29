@@ -110,6 +110,7 @@ class Record:
     requests: int = 0
     ai_calls: int = 0
     calls_without_usage: int = 0  # their highest cost is in `cost`, and `tokens` has nothing
+    refusals: int = 0  # replies that the provider itself refused to finish
     tokens: dict[str, int] = field(default_factory=dict)
     end: str | None = None  # how the case ended
     stop_reason: str | None = None
@@ -185,6 +186,7 @@ def run_once(
             requests=requests,
             ai_calls=calls,
             calls_without_usage=calls - sum(bool(each.get("usage")) for each in replies),
+            refusals=sum(each.get("stop", "").startswith("refusal") for each in replies),
             tokens=dict(sum((Counter(each.get("usage", {})) for each in replies), Counter())),
             end=case["state"],
             stop_reason=case["stop_reason"],

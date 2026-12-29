@@ -63,6 +63,9 @@ class ScriptedModel:
     def highest(self, request: Request) -> Highest | None:
         return self._highest(len(self.requests) + 1)
 
+    def text_of(self, request: Request) -> str:
+        return "\n".join([request.instructions, *(each.description for each in request.tools)])
+
     def reply(self, request: Request, seconds: float) -> Reply:
         assert seconds == 180
         self.requests.append(request)

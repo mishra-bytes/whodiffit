@@ -126,6 +126,15 @@ class Answer:
 # --- The tools
 
 
+def described(names: Iterable[str]) -> list[types.Tool]:
+    """These tools as the agent is told about them."""
+    return [
+        types.Tool(name=name, description=words, input_schema=inputs.model_json_schema())
+        for name in names
+        for inputs, words in [TOOLS[name]]
+    ]
+
+
 class Tools:
     """The tools of one case. One call at a time."""
 
@@ -175,11 +184,7 @@ class Tools:
 
     def offered(self) -> list[types.Tool]:
         """Nothing once the investigation has ended."""
-        return [
-            types.Tool(name=name, description=words, input_schema=inputs.model_json_schema())
-            for name, (inputs, words) in TOOLS.items()
-            if name in self._names and self.ended is None
-        ]
+        return described(self._names) if self.ended is None else []
 
     def end(self, reason: str) -> None:
         """No call can do anything after this."""

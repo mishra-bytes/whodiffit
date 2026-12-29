@@ -152,10 +152,12 @@ class Limits:
                 raise LimitReached("The limit of agent steps is reached.")
             if cost + highest_cost > self._values.ai_cost:
                 raise LimitReached("The next AI call might not fit in the spending limit.")
-            return self._database.insert(
+            row = self._database.insert(
                 "steps",
                 case_id=self._case_id,
                 number=self._database.next_number("steps", "number", self._case_id),
                 kind="reply",
                 cost=highest_cost,
             )
+        self.check_time(longest_seconds)  # again, because the computer could have slept
+        return row

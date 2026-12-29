@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from whodiffit.agent.loop import Loop, Model
+from whodiffit.agent.loop import Loop, Model, check_fixed_text
 from whodiffit.agent.tools import Tools
 from whodiffit.case import ROLES, Case, Role, read_evidence
 from whodiffit.compare import (
@@ -338,6 +338,8 @@ def investigate(
     case_id, runner = started.case_id, started.runner
     show(f"This is case {case_id}. First, both setups must give their expected results.")
     try:
+        if model is not None:
+            check_fixed_text(model, started.access.hider)
         runner.check_start()
         show("They do.")
         tools = None
@@ -345,7 +347,7 @@ def investigate(
             tools = tools_with_consent(started, database, show, ask, model)
         if tools is not None:
             show("Now the AI agent looks for the cause. This can take a while.")
-            Loop(tools, model, started.limits, database, case_id).run()
+            Loop(tools, model, started.limits, database, case_id, runner.wait).run()
         else:
             show("Now whodiffit searches for the cause. This can take a while.")
             files = read_evidence(started.case.folder)

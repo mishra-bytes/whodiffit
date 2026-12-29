@@ -22,6 +22,8 @@ from whodiffit.agent.loop import (
     Request,
     TemporaryError,
     Told,
+    last_check,
+    wait_to_ask_again,
     whole,
 )
 from whodiffit.case import ROLES, read_evidence
@@ -91,10 +93,8 @@ def request_for(started: Started, database: Database, results: Results) -> Reque
         f"=== The file {hider.hide(name).text}\n{hider.hide_lines(text).text}"
         for name, text in read_evidence(started.case.folder)
     ]
-    message = "\n\n".join(parts)
-    hider.second_check(message)
     prompt = files("evaluation").joinpath(PROMPT).read_text("utf-8")
-    return Request(prompt, (), (Told(message),))
+    return Request(prompt, (), (Told("\n\n".join(parts)),))
 
 
 def results_of(started: Started, database: Database) -> Results:
@@ -124,8 +124,9 @@ def ask_single_prompt(
     request = request_for(started, database, results_of(started, database))
     paths = [each.path for each in started.differences]
     hider = started.access.hider
-    for _ in range(MOST_CALLS):
+    for number in range(1, MOST_CALLS + 1):
         highest = check_it_fits(request, model, name)
+        last_check(model, request, hider)
         try:
             row = started.limits.reserve_ai_call(highest, LONGEST_CALL)
         except LimitReached:
@@ -133,13 +134,20 @@ def ask_single_prompt(
         try:
             reply = model.reply(request, LONGEST_CALL)
         except (TemporaryError, ProviderFailed) as problem:
-            save(database, row, {"problem": PROVIDER_ERROR})
-            if isinstance(problem, ProviderFailed):
+            save(database, row, {"problem": PROVIDER_ERROR, "status": problem.status})
+            if isinstance(problem, ProviderFailed) or number == MOST_CALLS:
+                break
+            try:
+                wait_to_ask_again(problem, number, started.limits, started.runner.wait)
+            except LimitReached:
                 break
             continue
         cost = highest if reply.cost is None else reply.cost
+        if cost > highest:  # first, because the reply could have something that stops the case
+            save(database, row, {"problem": COST_TOO_HIGH}, cost)
         given = answer_in(reply, len(paths))
-        content = {"text": whole(hider.hide_ai(reply.text).text), "usage": reply.usage}
+        text = whole(hider.hide_ai(reply.text).text)
+        content = {"text": text, "stop": reply.stop, "usage": reply.usage}
         if cost > highest:
             save(database, row, content | {"problem": COST_TOO_HIGH}, cost)
             break

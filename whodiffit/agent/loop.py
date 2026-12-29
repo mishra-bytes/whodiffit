@@ -5,27 +5,34 @@ Everything it writes is hidden before it is saved or sent back, and only the too
 """
 
 import json
+import logging
 import re
 from asyncio import Runner
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from importlib.resources import files
 from signal import SIGINT, signal
 from typing import Any, Protocol
 
+from mcp import types
 from mcp.client import Client
 from mcp.shared.exceptions import MCPError
 
-from whodiffit.agent.tools import Tools, server_of
+from whodiffit.agent.tools import TOOLS, Tools, described, server_of
 from whodiffit.db import Database
 from whodiffit.limits import LimitReached, Limits
-from whodiffit.redact import Hidden
+from whodiffit.redact import Hidden, Hider, SecretFound, UnsafeValue
+
+# The user never sees a library's own text, such as its warning after the last tool of a case.
+for name in ("mcp", "client"):  # the second is that of `mcp.client.session`
+    logging.getLogger(name).setLevel(logging.CRITICAL + 1)
 
 INSTRUCTIONS = "revision-1.txt"  # a change is a new file, because each case saves this name
 MOST_OUTPUT = 8_000  # tokens of one reply, with any hidden reasoning
 LONGEST_CALL = 180  # seconds
 MOST_FAILED = 3  # replies in a row
+FIRST_WAIT = 2  # seconds before another try, if the provider does not say how long
 MOST_ERRORS = 3  # of the provider in a row: one call, and at most two more tries
 MOST_WORDS = 300  # in the closing note
 MOST_LEVELS = 100  # of nested arguments. The MCP library fails at about 250.
@@ -74,6 +81,7 @@ class Reply:
     # In millionths of a US dollar, rounded up. None if the provider returned no token count.
     cost: int | None = None
     usage: dict[str, int] = field(default_factory=dict)
+    stop: str = ""  # why it ended, in one of the words that `provider.py` knows
     # What the provider needs back, such as its own reasoning. It is never saved or shown.
     private: Any = field(default=None, repr=False)
 
@@ -94,6 +102,8 @@ class Request:
     tools: tuple[Tool, ...]
     messages: tuple[Told | Reply, ...]
     most_output: int = MOST_OUTPUT
+    # Without `tools`: those of the earlier calls. The model may not use them any more.
+    offered_before: tuple[Tool, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -104,11 +114,23 @@ class Highest:
     cost: int  # in millionths of a US dollar
 
 
-class TemporaryError(Exception):
-    """The provider may answer if it is asked again."""
+class ProviderError(Exception):
+    """Its text is never saved or shown, but `status` is: the HTTP status, if there was one."""
+
+    def __init__(self, text: str = "", status: int | None = None):
+        super().__init__(text)
+        self.status = status
 
 
-class ProviderFailed(Exception):
+class TemporaryError(ProviderError):
+    """The provider may answer if it is asked again, after `wait` seconds if it said how long."""
+
+    def __init__(self, text: str = "", status: int | None = None, wait: float | None = None):
+        super().__init__(text, status)
+        self.wait = wait
+
+
+class ProviderFailed(ProviderError):
     """Asking again does not help."""
 
 
@@ -122,8 +144,51 @@ class Model(Protocol):
     def highest(self, request: Request) -> Highest | None:
         """None if it cannot be worked out. Then nothing is sent."""
 
+    def text_of(self, request: Request) -> str:
+        """Everything that `reply` would send, except its key."""
+
     def reply(self, request: Request, seconds: float) -> Reply:
         """One call without a retry of its own. It raises one of the two errors above."""
+
+
+type Wait = Callable[[float], None]
+
+
+def last_check(model: Model, request: Request, hider: Hider) -> None:
+    """Of the complete text, just before it is sent (docs/SECURITY.md section 4.4)."""
+    for text in texts_of(request.messages):
+        hider.second_check(text)
+    hider.second_check(model.text_of(request))
+
+
+def check_fixed_text(model: Model, hider: Hider) -> None:
+    """Nothing can be hidden in what every call has in it, so it must hold no known value."""
+    request = Request(instructions(), tuple(map(tool_of, described(TOOLS))), ())
+    about = [model.provider, model.name, model.settings]
+    try:
+        hider.second_check(json.dumps(about))
+        hider.second_check(model.text_of(request))
+    except SecretFound:
+        raise UnsafeValue(
+            "A credential, an ID or a value in `hidden_values` is also a word that whodiffit sends "
+            "to the AI model in every call. Use a different test value, or add --no-ai to search "
+            "without AI."
+        ) from None
+
+
+def instructions() -> str:
+    return files("whodiffit.agent").joinpath("instructions", INSTRUCTIONS).read_text("utf-8")
+
+
+def tool_of(listed: types.Tool) -> Tool:
+    return Tool(listed.name, listed.description or "", listed.input_schema)
+
+
+def wait_to_ask_again(problem: TemporaryError, failed: int, limits: Limits, wait: Wait) -> None:
+    """As long as the provider says, or else longer each time. `LimitReached` if it is too long."""
+    seconds = FIRST_WAIT * 2 ** (failed - 1) if problem.wait is None else problem.wait
+    limits.check_time(seconds + LONGEST_CALL)
+    wait(seconds)
 
 
 # --- The loop
@@ -148,17 +213,24 @@ class Loop:
     """The investigation of one case by the agent."""
 
     def __init__(
-        self, tools: Tools, model: Model, limits: Limits, database: Database, case_id: int
+        self,
+        tools: Tools,
+        model: Model,
+        limits: Limits,
+        database: Database,
+        case_id: int,
+        wait: Wait,
     ):
         self._tools = tools
         self._model = model
         self._limits = limits
         self._database = database
         self._case_id = case_id
+        self._wait = wait
         self._hider = database.hider
-        folder = files("whodiffit.agent").joinpath("instructions")
-        self._instructions = folder.joinpath(INSTRUCTIONS).read_text("utf-8")
+        self._instructions = instructions()
         self._messages: list[Told | Reply] = []  # it is only added to
+        self._offered: tuple[Tool, ...] = ()
 
     def run(self) -> None:
         """Until the investigation has ended, and then the closing note if there may be one."""
@@ -185,12 +257,12 @@ class Loop:
     def _investigate(self) -> bool:
         """True if the agent stopped by itself. Its last reply is then the closing note."""
         listed = self._over_mcp(lambda client: client.list_tools()).tools
-        offered = tuple(Tool(each.name, each.description, each.input_schema) for each in listed)
+        self._offered = tuple(map(tool_of, listed))
         failed, is_reminded = 0, False
         last_words = None  # the reply that got a reminder, until the next one comes
         while self._tools.ended is None:
             try:
-                received = self._next_reply(offered)
+                received = self._next_reply()
             except LimitReached:
                 if last_words is None:
                     raise
@@ -231,39 +303,47 @@ class Loop:
         reply = received.hidden
         if reply.calls:
             problem = COST_TOO_HIGH if received.was_too_expensive else NOT_A_NOTE
-            self._update(received.row, {"problem": problem, "usage": reply.usage}, received.cost)
+            content = {"problem": problem, "usage": reply.usage, "stop": reply.stop}
+            self._update(received.row, content, received.cost)
         else:
             self._save_reply(received, is_note=reply.is_complete)
 
     # --- AI calls
 
-    def _next_reply(self, offered: tuple[Tool, ...]) -> Received:
-        for _ in range(MOST_ERRORS):
+    def _next_reply(self) -> Received:
+        status = None
+        for failed in range(1, MOST_ERRORS + 1):
             try:
-                return self._call(offered)
-            except TemporaryError:
-                continue  # a new step, with its own reservation
-            except ProviderFailed:
+                return self._call(self._offered)
+            except TemporaryError as problem:
+                status = problem.status  # the next try is a new step, with its own reservation
+                if failed < MOST_ERRORS:
+                    wait_to_ask_again(problem, failed, self._limits, self._wait)
+            except ProviderFailed as problem:
+                status = problem.status
                 break
-        raise CannotGoOn(PROVIDER_FAILED)
+        answered = "" if status is None else f" Its last answer had the HTTP status {status}."
+        raise CannotGoOn(PROVIDER_FAILED + answered)
 
     def _call(self, offered: tuple[Tool, ...]) -> Received:
-        request = Request(self._instructions, offered, tuple(self._messages))
+        before = () if offered else self._offered
+        request = Request(self._instructions, offered, tuple(self._messages), offered_before=before)
         highest = self._model.highest(request)
         if highest is None:
             raise CannotGoOn(NO_HIGHEST_COST)
         if highest.input_tokens + request.most_output > self._model.context:
             raise CannotGoOn(TOO_LONG)
-        for text in texts_of(self._messages):
-            self._hider.second_check(text)
+        last_check(self._model, request, self._hider)
         row = self._limits.reserve_ai_call(highest.cost, LONGEST_CALL)  # `LimitReached` if not
         try:
             raw = self._model.reply(request, LONGEST_CALL)
-        except TemporaryError, ProviderFailed:
+        except (TemporaryError, ProviderFailed) as problem:
             # Nobody knows what it cost, so the whole reservation counts as spent.
-            self._update(row, {"problem": PROVIDER_ERROR})
+            self._update(row, {"problem": PROVIDER_ERROR, "status": problem.status})
             raise
         cost = highest.cost if raw.cost is None else raw.cost
+        if cost > highest.cost:  # first, because the reply could have something that stops the case
+            self._update(row, {"problem": COST_TOO_HIGH}, cost)
         return Received(row, raw, self._hidden(raw), cost, cost > highest.cost)
 
     def _hidden(self, raw: Reply) -> Reply:
@@ -339,6 +419,7 @@ class Loop:
             "text": text,
             "calls": [{"tool": each.name, "arguments": each.arguments} for each in reply.calls],
             "is_complete": reply.is_complete,
+            "stop": reply.stop,
             "usage": reply.usage,
             "is_closing_note": is_note,
             "words_left_out": words_left_out,
@@ -400,7 +481,7 @@ class CtrlC:
             self._is_in_a_tool = False
 
 
-def texts_of(messages: list[Told | Reply]) -> Iterator[str]:
+def texts_of(messages: Iterable[Told | Reply]) -> Iterator[str]:
     for message in messages:
         if isinstance(message, Reply):
             yield message.text
