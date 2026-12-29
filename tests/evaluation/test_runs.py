@@ -14,6 +14,7 @@ from terminal import at_a_terminal
 
 from evaluation import one_run, schedule
 from evaluation.approval import ScoringFailed
+from evaluation.details import details_of, outcome
 from evaluation.one_run import Record, own_database, run_once
 from evaluation.practice_cases import ROOT
 from evaluation.schedule import (
@@ -603,6 +604,67 @@ def test_false_findings_and_different_searches_are_in_the_report():
     assert "**To explain before this is published:**" in text and "case-007" in text
     assert "Version 2 stopped early at case-007, repeat 2: The time limit" in text
     assert "impossible" not in text
+
+
+@pytest.mark.parametrize(
+    ("version", "is_correct", "named", "expected"),
+    [
+        (1, True, ["/a"], "correct"),
+        (1, True, [], "correct"),  # the cause is hidden at the provider
+        (1, False, ["/a"], "wrong"),
+        (1, False, [], "wrong"),  # it says that no difference is the cause
+        (1, False, None, "unavailable"),
+        (2, True, [], "correct"),
+        (2, False, [], "unavailable"),
+        (3, False, [], "unavailable"),
+        (3, False, ["/a"], "wrong"),
+    ],
+)
+def test_a_diagnosis_is_correct_wrong_or_unavailable(version, is_correct, named, expected):
+    run = scored_run("case-001", version, 1, correct_diagnosis=is_correct)
+    run.answer = {"diagnosis": named, "repair": None, "is_firm": False}
+    assert outcome(run) == expected
+
+
+def test_the_details_count_every_run_of_every_case():
+    records = []
+    for each in all_runs(TWO):
+        each.answer = {"diagnosis": ["/a"], "repair": ["/a"], "is_firm": True}
+        each.requests, each.experiment_requests = 50, 0 if each.version == 1 else 34
+        records.append(each)
+    first, second = [r for r in records if (r.version, r.case) == (3, "case-007")][:2]
+    first.score |= {"correct_diagnosis": False, "is_firm": False, "correct_no_firm_answer": True,
+                    "verified": 2, "false_verified": 1, "has_correct_verified": None}  # fmt: skip
+    first.tokens, first.ai_calls, first.refusals = {"input": 4, "reused": 1_000, "output": 7}, 5, 1
+    first.tools, first.cost = {"compare_setups": 1, "search_evidence": 2, "run_test": 3}, 1_234
+    second.end = "stopped"
+    lost = records.pop()  # version 3 of case 7, the last repeat
+    records.append(replace(lost, state="failed", score=None))
+    text = details_of(TWO, records)
+    for line in (
+        "| Correct | 6 of 6 | 6 of 6 | 4 of 5 |",
+        "| Wrong | 0 of 6 | 0 of 6 | 1 of 5 |",
+        "| Unavailable | 0 of 6 | 0 of 6 | 0 of 5 |",
+        "| Not firm | 0 of 6 | 0 of 6 | 1 of 5 |",
+        "| Rightly not firm, of cases without proof | not applicable | not applicable | 1 of 1 |",
+        "| Causes labelled Verified | not applicable | 6 | 6 |",
+        "| Falsely Verified | not applicable | 0 of 6 | 1 of 6 |",
+        "| Runs with a correct one, of provable cases | not applicable | 6 of 6 | 4 of 4 |",
+        "| Runs still missing | 0 | 0 | 1 |",
+        "| Attempts that failed | 0 | 0 | 1 |",
+        "| Stopped early | 0 | 0 | 1 |",
+        "| AI calls | 0 | 0 | 5 |",
+        "| Refused by the provider | 0 | 0 | 1 |",
+        "| Tokens: reused | 0 | 0 | 1,000 |",
+        "| Requests in starting checks | 300 | 96 | 80 |",
+        "| Requests in experiments | 0 | 204 | 170 |",
+        "| Agent looked something up | 0 | 0 | 3 |",
+        "| Agent asked for a test | 0 | 0 | 3 |",
+        "| case-007 | One cause | 3 | 2 | 1 | 1 | 0 | 1 | 3 | 1 | 1 | 1 | 5 | 1,004 | 7 | 32 | 68 "
+        "| $0.001234 | 2 |",
+    ):
+        assert line in text, line
+    assert "no validation with real failures of real APIs" in text
 
 
 def test_the_result_of_the_scoring_cases_says_what_they_cannot_show():
