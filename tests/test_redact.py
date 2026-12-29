@@ -378,6 +378,32 @@ def test_a_known_value_is_found_however_its_letters_are_written_as_codes(value, 
             hider.second_check(raw)
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        'orchid-"made-732',
+        "orchid-\\made-732",
+        '"made-orchid"',
+        'or\\"chid\\made\\',
+        'a/"b\\\\cd/ef"',
+    ],
+)
+@pytest.mark.parametrize("times", [1, 2, 3, 4])
+@pytest.mark.parametrize("around", [("msg ", " here"), ("", ""), ("x='", "'"), ("sent ", ", ok")])
+def test_a_password_is_hidden_however_often_it_was_escaped(value, times, around):
+    """As in JSON inside JSON in a plain line of a log. Nothing else there has a code in it."""
+    known = Known(value, "CUSTOMER_A_TOKEN", is_credential=True)
+    written = value
+    for _ in range(times):
+        written = json.dumps(written)[1:-1]
+    raw = written.join(around)
+    hidden = Hider([known]).hide(raw).text
+    assert re.fullmatch(r"[^\[]*\[[\w:-]+\][^\[]*", hidden)
+    assert not re.search("made|orchid|chid|732|cd|ef", hidden)
+    with pytest.raises(SecretFound):
+        Hider([known]).second_check(raw)
+
+
 @pytest.mark.parametrize("name", ["name", "key", "Name"])
 @pytest.mark.parametrize("in_order", [True, False])
 def test_a_value_beside_the_name_of_a_secret_field_is_hidden(name, in_order):

@@ -394,7 +394,7 @@ class Hider:
         return stretches
 
     def _with_codes(self, text: str) -> Iterator[re.Match]:
-        if "%" in text or "+" in text or "\\u" in text:
+        if "%" in text or "+" in text or "\\" in text:
             for value in self._in_codes:
                 start = 0
                 while match := value.search(text, start):
