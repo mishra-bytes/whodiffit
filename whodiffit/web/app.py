@@ -66,8 +66,8 @@ def cases_of(database: Database | None) -> list[dict[str, Any]]:
     if database is None:
         return []
     return [
-        {name: row[name] for name in ("id", "mode", "state", "stop_reason", "started_at")}
-        | {"finished_at": row["finished_at"]}
+        {name: row[name] for name in ("id", "mode", "state", "started_at", "finished_at")}
+        | {"stop_reason": checked(row["stop_reason"])}
         | {
             name: None if row[name] is None else without_secrets(row[name].text)
             for name in ("name", "api", "endpoint")
@@ -75,6 +75,11 @@ def cases_of(database: Database | None) -> list[dict[str, Any]]:
         | {"result": best_label(database.select("causes", case_id=row["id"]))}
         for row in reversed(database.select("cases"))
     ]
+
+
+def checked(reason: str | None) -> str | None:
+    """Our own words, but somebody could have changed the database."""
+    return None if reason is None else without_secrets(reason)
 
 
 def best_label(causes: list[dict[str, Any]]) -> str | None:
@@ -95,7 +100,10 @@ def saved_content(database: Database, case: dict[str, Any]) -> dict[str, Any] | 
     if case["state"] == "refused":
         return None
     content = content_of(database, case["id"])
-    return json.loads(json.dumps(content, default=lambda hidden: hidden.text))
+    content = json.loads(json.dumps(content, default=lambda hidden: hidden.text))
+    for each in [*content["causes"], *content["tests"]]:
+        each["reason"] = checked(each["reason"])
+    return content
 
 
 def report_of(database: Database, case_id: int) -> str | None:

@@ -292,8 +292,9 @@ def test_control_characters_are_shown_as_text(tmp_path, database):
 def test_a_token_that_was_put_into_the_database_is_left_out(tmp_path, database, is_built):
     api = table_case(tmp_path / "case", database, "a")
     if is_built:
-        with_ai(api, asks(COMPARE), says("Nothing found."))
+        with_ai(api, asks(COMPARE), asks(suggest("D1")), says("Nothing found."))
         (saved,) = database.select("reports")
+        assert database.select("causes")
         text = f'{saved["markdown"].text}\n{TOKEN}\n"api_key": "made-up-word"\n'
         write = database._connection.execute
         write("UPDATE reports SET markdown = ?", [text])
@@ -305,6 +306,9 @@ def test_a_token_that_was_put_into_the_database_is_left_out(tmp_path, database, 
             reply["body"] = {"token": "made-up-word", "text": f"see {TOKEN}"}
             database.update("requests", request["id"], response_json=Hidden(json.dumps(reply)))
     database.update("cases", 1, name=Hidden(f"see {TOKEN}"), api=Hidden(TOKEN))
+    for table, column in (("cases", "stop_reason"), ("causes", "label_reason"),
+                          ("tests", "invalid_reason")):  # fmt: skip
+        database._connection.execute(f"UPDATE {table} SET {column} = ?", [f"see {TOKEN}"])
     with web_page() as page:
         pages = [page.get("/"), page.get("/cases/1")]
     assert pages[0].status == 200 and "looks like a secret" in pages[0].text
