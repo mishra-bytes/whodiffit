@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from typing import Literal
 
+from evaluation.averages import draw_cases, mean, percentile
 from evaluation.one_run import VERSION_NAMES, Record
 from evaluation.schedule import Plan
 from evaluation.summary import NOT_APPLICABLE, table
@@ -100,6 +101,11 @@ def details_of(plan: Plan, records: Runs) -> str:
                 ),
             ],
         ),
+        "## Requests for the same result",
+        "Only cases in which the search without AI and whodiffit both proved a right cause, and "
+        "only the runs that did. A run that proves nothing can be short, so it is no saving. The "
+        "runs of a case are averaged first.",
+        same_result(finished),
         "## Every case",
         "Each line holds all finished runs of one case with one version.",
         table(
@@ -134,6 +140,30 @@ def case_row(runs: Runs) -> list[object]:
         *(sum(map(checks, runs)), sum(r.experiment_requests for r in runs)),
         *(dollars(sum(r.cost for r in runs)), f"{sum(r.seconds for r in runs):.0f}"),
     ]
+
+
+def same_result(finished: Runs) -> str:
+    proved: dict[str, dict[int, list[float]]] = {}
+    for run in finished:
+        if run.version != 1 and run.score["has_correct_verified"]:
+            proved.setdefault(run.case, {}).setdefault(run.version, []).append(run.requests)
+    both = {case: (mean(runs[2]), mean(runs[3])) for case, runs in proved.items() if len(runs) == 2}
+    if not both:
+        return "There is no such case."
+
+    def saved(cases: Sequence[str]) -> float:
+        search, agent = (sum(both[case][place] for case in cases) for place in (0, 1))
+        return 1 - agent / search
+
+    kinds = {run.case: run.kind for run in finished if run.case in both}
+    drawn = sorted(map(saved, draw_cases(kinds)))
+    low, high = (f"{percentile(drawn, each) * 100:.1f}%" for each in (0.025, 0.975))
+    rows = [[case, *(f"{each:.1f}" for each in both[case])] for case in sorted(both)]
+    return (
+        table(["Case", "Requests of the search", "Requests of whodiffit"], rows)
+        + f"\n\nIn these {len(both)} cases together, whodiffit sent {saved([*both]) * 100:.1f}% "
+        f"fewer requests (95% range: {low} to {high}). Below zero means more requests."
+    )
 
 
 def share(runs: Runs, is_so: Callable[[Record], bool]) -> str:

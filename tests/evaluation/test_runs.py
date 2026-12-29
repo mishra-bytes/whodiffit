@@ -14,7 +14,7 @@ from terminal import at_a_terminal
 
 from evaluation import one_run, schedule
 from evaluation.approval import ScoringFailed
-from evaluation.details import details_of, outcome
+from evaluation.details import details_of, outcome, same_result
 from evaluation.one_run import Record, own_database, run_once
 from evaluation.practice_cases import ROOT
 from evaluation.schedule import (
@@ -665,6 +665,21 @@ def test_the_details_count_every_run_of_every_case():
     ):
         assert line in text, line
     assert "no validation with real failures of real APIs" in text
+
+
+def test_requests_are_compared_only_where_both_proved_a_right_cause():
+    """A run that stops early sends less. That is no saving."""
+    records = [replace(each, requests=100) for each in all_runs(TWO) if each.version != 3]
+    for repeat, requests, proved in ((1, 60, True), (2, 90, True), (3, 5, False)):
+        run = scored_run("case-001", 3, repeat)
+        score = run.score | {"has_correct_verified": proved}
+        records.append(replace(run, requests=requests, score=score))
+    nothing = scored_run("case-007", 3, 1)
+    records.append(replace(nothing, score=nothing.score | {"has_correct_verified": False}))
+    text = same_result(records)
+    assert "| case-001 | 100.0 | 75.0 |" in text and "case-007" not in text
+    assert "In these 1 cases together, whodiffit sent 25.0% fewer requests" in text
+    assert same_result(records[:3]) == "There is no such case."
 
 
 def test_the_result_of_the_scoring_cases_says_what_they_cannot_show():
