@@ -25,7 +25,8 @@ KINDS = (
     "Cannot be proven",
 )
 
-type CaseSet = Literal["development", "scoring"]
+# The stress cases are development cases too: difficult ones, in a folder of their own.
+type CaseSet = Literal["development", "stress", "scoring"]
 type Paths = frozenset[str]
 
 
@@ -82,7 +83,13 @@ def names_of(case_set: CaseSet) -> list[str]:
     return sorted(each.name for each in folder.iterdir() if each.is_dir())
 
 
+def set_of(case_set: CaseSet, name: str) -> CaseSet:
+    """Stress cases can be in one plan with the development cases, under one budget."""
+    return "stress" if name.startswith("stress-") else case_set
+
+
 def load_practice_case(case_set: CaseSet, name: str) -> PracticeCase:
+    case_set = set_of(case_set, name)
     folder = ROOT / "practice_api" / "cases" / case_set / name
     answer_file = ROOT / "evaluation" / "answers" / case_set / f"{name}.toml"
     read = AnswerFile.model_validate(tomllib.loads(answer_file.read_text("utf-8")))

@@ -25,7 +25,7 @@ from evaluation.one_run import (
     own_database,
     run_once,
 )
-from evaluation.practice_cases import ROOT, CaseSet, PracticeCase, load_practice_case
+from evaluation.practice_cases import ROOT, CaseSet, PracticeCase, load_practice_case, set_of
 from evaluation.single_prompt import PROMPT
 from whodiffit.agent.loop import INSTRUCTIONS, Model
 
@@ -221,18 +221,18 @@ def settings_of(plan: Plan, model: Model | None) -> dict[str, Any]:
         "model": ai,
         "instructions": INSTRUCTIONS,
         "prompt": PROMPT,
-        "files": fingerprint(files_used(plan.case_set)),
+        "files": fingerprint(files_used(*{set_of(plan.case_set, each) for each in plan.cases})),
     }
 
 
-def files_used(case_set: CaseSet) -> list[Path]:
-    """The program, the scoring rules, and the cases of this set. Never those of the other set."""
+def files_used(*case_sets: CaseSet) -> list[Path]:
+    """The program, the scoring rules, and the cases of these sets. Never those of another set."""
     folders: Sequence[tuple[str, str]] = (
         ("whodiffit", "**/*"),
         ("practice_api", "*"),
         ("evaluation", "*"),
-        (f"practice_api/cases/{case_set}", "**/*"),
-        (f"evaluation/answers/{case_set}", "*"),
+        *((f"practice_api/cases/{each}", "**/*") for each in case_sets),
+        *((f"evaluation/answers/{each}", "*") for each in case_sets),
     )
     found = [file for folder, pattern in folders for file in (ROOT / folder).glob(pattern)]
     found += [ROOT / "uv.lock"]

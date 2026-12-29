@@ -16,7 +16,7 @@ from evaluation import one_run, schedule
 from evaluation.approval import ScoringFailed
 from evaluation.details import details_of, outcome, same_result
 from evaluation.one_run import Record, own_database, run_once
-from evaluation.practice_cases import ROOT
+from evaluation.practice_cases import ROOT, load_practice_case
 from evaluation.schedule import (
     SPARE_SECONDS,
     Budget,
@@ -480,6 +480,15 @@ def test_the_saved_settings_depend_on_every_file_that_decides_a_result():
         "evaluation/answers/development/case-001.toml",
     }  # fmt: skip
     assert not any("scoring" in file.split("/") for file in files)
+
+
+def test_the_saved_settings_depend_on_the_stress_cases_only_if_they_run():
+    def used(*sets):
+        return {str(file.relative_to(ROOT)) for file in files_used(*sets)}
+
+    case = "practice_api/cases/stress/stress-001/fault.toml"
+    assert case in used("development", "stress") and case not in used("development")
+    assert load_practice_case("development", "stress-001").fault_file == ROOT / case
 
 
 def test_a_change_between_two_runs_stops_the_scoring(tmp_path, no_check, monkeypatch):
