@@ -331,12 +331,13 @@ The highest cost must include all of these:
 | Price steps | If the price rises above a certain size, the higher price is used |
 | Other charges | Any charge per call or per tool |
 
-**Counting the input.** A provider's own token count may be only an estimate. There are two ways to get a safe number:
+**Counting the input.** A provider's own token count may be only an estimate. There are three ways to get a safe number:
 
 1. **The whole request in bytes.** This is safe if the provider's documents confirm that a token is never smaller than one byte. It is usually far too high, so the agent would stop early.
 2. **The last call's real input and output counts, plus the bytes added since.** This is much closer. The first call still uses the first way. It is allowed only if the provider's documents confirm that earlier messages are counted the same way when they are sent again.
+3. **The model's largest possible input.** This is allowed if the provider's documents say that larger requests are refused. It is the highest number of the three.
 
-The adapter records which way it uses and the provider page that supports it. If neither can be confirmed, that model is refused.
+The adapter records which way it uses and the provider page that supports it. If none can be confirmed, that model is refused.
 
 **After the call**
 
@@ -367,7 +368,7 @@ The provider is not chosen yet. The model must have all of these:
 - a hard limit on output that includes hidden reasoning
 - a documented context size, and a way to tell a complete reply from a cut-off one
 - exact token counts returned with every reply
-- published prices, and documents that support one of the two ways to count input in section 8.1
+- published prices, and documents that support one of the three ways to count input in section 8.1
 - terms that suit the data being sent, including how long it is kept
 
 `agent/provider.py` is the only file that knows which provider is used. The first release supports one. As a second barrier, the user should also set a spending limit in their provider account.
