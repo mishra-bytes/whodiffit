@@ -1,6 +1,6 @@
 [project]
 name = "whodiffit"
-version = "0.1.1"
+version = "0.1.2"
 description = "Finds why an API integration works in one setup but fails in another."
 readme = "README.md"
 requires-python = ">=3.14"

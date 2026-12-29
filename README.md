@@ -4,7 +4,7 @@
 
 `whodiffit` is an open-source AI agent that finds why an API integration works in one setup but fails in another.
 
-> **Status:** Early development. The search without AI works from the command line. The AI agent is connected to Claude Haiku 5.5, but so far it was tested only with prepared replies, never with the real model. Past cases and the web page are not built yet. [What's new](CHANGELOG.md) lists the changes of each version.
+> **Status:** Early development. The search without AI works from the command line. The AI agent is connected to Claude Haiku 5.5, but so far it was tested only with prepared replies, never with the real model. The web page is not built yet. [What's new](CHANGELOG.md) lists the changes of each version.
 
 ## The problem
 
@@ -38,7 +38,7 @@ The agent cannot approve its own answer. A separate test runner labels each find
 - [x] Comparison of their differences
 - [x] Safe test runner, and a search without AI
 - [x] Log and document reader (used by the agent, so not yet by a command)
-- [ ] SQLite database of past cases
+- [x] SQLite database of past cases (used by the agent, if you allow it)
 - [x] Report writer
 - [x] Command line
 - [ ] Local web page
@@ -77,6 +77,8 @@ You need [uv](https://docs.astral.sh/uv/) and macOS or Linux. Nothing here leave
 
 This part was not tried with a real AI model yet. It costs money, at most $2 for each case. Set `ANTHROPIC_API_KEY` to a key of the Anthropic API and leave out `--no-ai`. Before anything is sent to the AI model, `whodiffit` hides the secrets, shows you what it would send, and asks you.
 
+If you have finished cases with the same API, endpoint, status and error code, `whodiffit` asks whether the agent may see them. This is off unless you say yes, because an old case can hold data of another customer. You see the newest five by name and date, can read what would be sent, and choose each one. An old case is only a hint. It never proves anything.
+
 ## Safety by design
 
 - Tests run only in environments you approve.
@@ -93,6 +95,7 @@ This part was not tried with a real AI model yet. It costs money, at most $2 for
 - **In version 0.1.0, Ctrl-C can very rarely leave a setting changed.** This happens if it is pressed in the instant in which something is saved during a test. No report is written then. The change is still recorded, so the next run refuses this target until `whodiffit restore` shows that it is put back. This is corrected in later versions.
 - If you press Ctrl-C while a setting is just being put back, whodiffit does not send that request twice. The setting can then stay changed, and `whodiffit restore` helps you to put it back.
 - The search in logs finds a letter with one accent whether or not you type the accent. It finds a letter with two accents, or a word right next to a new emoji, only as it is written in the file.
+- Past cases are found only by an exact match. A case that was saved by a version before 0.1.2 is not found, because the error code was not saved with it.
 - It cannot prove a cause that it cannot change, such as a hidden setting at the API provider.
 
 ## Who it is for

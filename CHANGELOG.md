@@ -2,6 +2,16 @@
 
 The AI agent is not proven with a real AI model yet. Until it is, use `--no-ai`.
 
+## 0.1.2
+
+**New**
+
+- **Past cases.** The AI agent can look at finished cases with the same API, endpoint, status and error code. It is off unless you turn it on, and you choose each case by name and date after you could read what would be sent. Only the name, the date, the causes with their labels and the names of the settings can be sent. An old case is a hint and never a proof.
+
+Cases saved by earlier versions are not found, because the error code was not saved with them.
+
+**Not built yet:** the web page.
+
 ## 0.1.1
 
 **New**
