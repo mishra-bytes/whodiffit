@@ -1,18 +1,47 @@
+# To use a line that starts with `# ` and a field, take the `# ` away.
+
+# How this case is called in lists and in the report.
 name = "Customer 7002 cannot list orders"
+# The API and the endpoint, in your own words. Write them the same way in each case, because a
+# similar past case is found by them.
 api = "Practice shop"
 endpoint = "GET /v1/customers/{customer}/orders"
 
 # What the tested request does: "nothing" changes no data. So it can be repeated without harm.
+# There is also "creates an item", which needs a part [created_item], and "anything, in a disposable
+# environment", which needs a part [disposable]. `whodiffit check` names the fields they need.
 tested_request_changes = "nothing"
+# How long to wait for a reply to the tested request.
 request_timeout_seconds = 5
+
+# More values to hide, such as the name of a customer. Never write a credential here.
+# hidden_values = ["Example Company"]
+# Other names of fields that hold the ID of a customer.
+# customer_id_fields = ["shop_owner"]
+# Lists in which the order means nothing.
+# unordered = ["/permissions/scopes"]
+# Values that are new in every request, so they are probably not the cause.
+# changes_every_run = ["/request/headers/x-request-id"]
+# Settings that must be changed together, in this order.
+# groups = [["/settings/region", "/permissions/orders_read"]]
 
 # Where each setup is. whodiffit sends requests only to these addresses.
 [targets.working]
 address = "http://127.0.0.1:8000"
+# The IP addresses that may be behind it. For an API on the internet, write network = "public" and
+# an address with https://. If its certificate is a private one, put the file into this folder and
+# add certificate = "server.pem".
 network = ["127.0.0.1"]
+# The ID that the API gave this customer. {customer} stands for it in every request. If no request
+# names a customer, write credential_only = true instead.
 customer = "cust-7001"
+# Does this API treat cust-a and CUST-A as the same customer?
 ignores_capitals = false
-# The name of an environment variable. Never write the credential itself into this file.
+# Something else of this customer that a request names. Write {resource:order} in the request.
+# resources = { order = "order-1001" }
+# The name of an environment variable. Never write the credential itself into this file. It is sent
+# as "Authorization: Bearer ...". For another way, add this inside the brackets, for example:
+#   place = "header", field = "X-API-Key", format = "{credential}"
 credential = { name = "CUSTOMER_A_TOKEN" }
 
 [targets.failing]
@@ -22,15 +51,23 @@ customer = "cust-7002"
 ignores_capitals = false
 credential = { name = "CUSTOMER_B_TOKEN" }
 
-# A reply is a pass only if all of this is true.
+# A reply is a pass only if all of this is true. `exists` asks if something is there at all.
 [pass]
 status = 200
 exists = ["/orders"]
 
 # Exactly the failure that you are looking for. Any other reply is "unclear" and proves nothing.
+# `body` compares a value in the reply. If no reply comes at all, write only `timeout = true`.
 [failure]
 status = 403
 body = { "/code" = "permission_missing" }
+
+# The most that this case may use. Without these lines, the same values are used.
+# [limits]
+# requests = 600
+# minutes = 60
+# agent_steps = 25
+# ai_dollars = 2
 
 # What may be changed, and how. A difference that is not listed here is shown but cannot be tested.
 
@@ -39,22 +76,29 @@ body = { "/code" = "permission_missing" }
 kind = "request"
 path = "/request/query/currency"
 
-# On the server. Each setup needs its own entry, because each is another customer.
+# On the server. Each setup needs its own entry, because each is another customer. For a change that
+# you make yourself, write kind = "manual", and what_to_do and how_to_undo instead of apply and
+# undo.
 [[changes]]
 kind = "server"
 path = "/permissions/orders_read"
 setup = "working"
-# This reads the value, before and after each change.
+# This reads the value, before and after each change. If a setting that does not exist gives a
+# status of its own, add missing_status = 404.
 check = { method = "GET", path = "/v1/customers/{customer}/settings/orders_read" }
 value_at = "/value"
-# This makes the change, and this puts the old value back.
+# This makes the change, and this puts the old value back. If the API writes the setting into a
+# token when it makes one, add new_credential = true. You are then asked for a new token.
 apply = { method = "PUT", path = "/v1/customers/{customer}/settings/orders_read", body = { value = "{value}" } }
 undo = { method = "PUT", path = "/v1/customers/{customer}/settings/orders_read", body = { value = "{value}" } }
 # How long to wait before the value is read again, and how often.
 wait_seconds = 0
 timeout_seconds = 5
 most_checks = 2
-# If a reply is lost, the change could still happen this many seconds later.
+# If a reply is lost, the change could still happen this many seconds later. Take this from the
+# documentation of the API. If it does not say, write audit_log = "where you can look it up", or a
+# status_check that asks the API. With finished_when_seen = true, a change that was seen once is
+# over.
 longest_effect_seconds = 10
 
 [[changes]]
