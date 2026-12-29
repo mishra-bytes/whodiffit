@@ -177,6 +177,39 @@ def test_only_a_complete_reply_with_a_right_first_call_runs_something(case):
     assert "PRIVATE-REASON-91" not in repr(found.seen) + model.everything_sent()
 
 
+@pytest.mark.covers("IN-06")
+@pytest.mark.parametrize("cause", ["D1", "version", "/request/headers/version", None])
+def test_a_test_without_a_saved_cause_is_told_how_to_save_one(case, cause):
+    found = case()
+    too_early = ("run_test", {"why": "Test it", "action": "test_cause", "cause": cause})
+    model = ScriptedModel(asks(COMPARE), asks(too_early), says("Stop."), says("Stop."))
+    found.run(model)
+    (refused,) = model.was_told(2)
+    assert "`suggest_cause`" in refused["error"] and "such as C1" in refused["error"]
+    assert found.causes == []  # nothing is saved or tested in its place
+
+
+def test_a_real_model_that_tested_too_early_gets_to_its_proof(case):
+    """In the first check with a real model, 8 of 42 runs ended here. It tried the ID of the
+    difference, its name and its path, because nothing told it that the cause was not saved yet.
+    """
+    tries = iter(["D1", "version", "/request/headers/version"])
+
+    def goes_on() -> Reply:
+        if "`suggest_cause`" in model.was_told()[0]["error"]:
+            return asks(suggest("D1"))
+        return asks(test_of(next(tries)))
+
+    model = ScriptedModel(
+        asks(COMPARE), asks(test_of(next(tries))), goes_on, lambda: asks(test_of("C1")),
+        says("The version is the cause."),
+    )  # fmt: skip
+    found = case()
+    found.run(model)
+    assert found.case["state"] == "finished"
+    assert [label for label, _ in found.causes] == ["Verified"]
+
+
 def test_every_step_is_saved_in_order_and_the_conversation_only_grows(case):
     found = case()
     model = ScriptedModel(

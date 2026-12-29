@@ -114,6 +114,12 @@ TOOLS: dict[str, tuple[type[Inputs], str]] = {
 }
 
 
+SAVE_IT_FIRST = (
+    "`cause` takes the ID that `suggest_cause` gave to a cause, such as C1. If this one is not "
+    "saved yet, call `suggest_cause` first, with the IDs of its differences in `units`."
+)
+
+
 class WrongInput(Exception):
     """Nothing ran. The message says what is wrong, and never repeats what was sent."""
 
@@ -442,11 +448,11 @@ class Tools:
         if inputs.cause is not None:
             cause_id = {f"C{each}": each for each in self._runner.causes()}.get(inputs.cause)
             if cause_id is None:
-                raise WrongInput("`cause` is not a cause of this case.")
+                raise WrongInput(f"`cause` is not a cause of this case. {SAVE_IT_FIRST}")
         if inputs.action == "search":
             return self._run_search(cause_id, inputs.order or [])
         if cause_id is None:
-            raise WrongInput("`cause` is missing. Say which cause to test.")
+            raise WrongInput(f"`cause` is missing. {SAVE_IT_FIRST}")
         if inputs.order is not None:
             raise WrongInput("`order` belongs to `search`, and not to `test_cause`.")
         return self._test_cause(cause_id)
@@ -687,6 +693,8 @@ def checked_inputs(name: str, arguments: dict[str, Any]) -> Inputs:
         parts = (
             [f"These are missing or not as the schema says: {', '.join(wrong)}."] if wrong else []
         )
+        if name == "run_test" and "cause" in fields:
+            parts.append(SAVE_IT_FIRST)
         if not set(fields) <= inputs.model_fields.keys():
             known = ", ".join(f"`{field}`" for field in inputs.model_fields)
             parts.append(f"There is a field that `{name}` does not have. Its fields are {known}.")
