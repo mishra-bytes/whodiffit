@@ -17,7 +17,7 @@
 <th scope="row"><a{% if case.name %} class="data"{% endif %} href="/cases/{{ case.id }}">{{ case.name or "Case " ~ case.id }}</a></th>
 <td class="data">{{ case.api or "" }}<br>{{ case.endpoint or "" }}</td>
 <td>{% if case.result %}{{ label(case.result) }}{% else %}none{% endif %}</td>
-<td>{{ case.state }}</td>
+<td>{{ case.state | state_name }}</td>
 <td class="moment">{{ case.started_at | moment }}</td>
 </tr>
 {% endfor %}

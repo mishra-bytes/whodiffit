@@ -242,7 +242,12 @@ def moment(seconds: float) -> str:
     return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
-templates.filters["moment"] = moment
+def state_name(state: str) -> str:
+    """A case is saved as `refused` until the user has answered every question with yes."""
+    return "not started" if state == "refused" else state
+
+
+templates.filters |= {"moment": moment, "state_name": state_name}
 
 
 # --- The pages

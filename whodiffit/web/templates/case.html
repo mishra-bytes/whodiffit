@@ -15,7 +15,7 @@
 <dl>
 {% if case.api %}<div><dt>API</dt><dd class="data">{{ case.api }}</dd></div>{% endif %}
 {% if case.endpoint %}<div><dt>Endpoint</dt><dd class="data">{{ case.endpoint }}</dd></div>{% endif %}
-<div><dt>State</dt><dd>{{ case.state }}</dd></div>
+<div><dt>State</dt><dd>{{ case.state | state_name }}</dd></div>
 <div><dt>Started</dt><dd>{{ case.started_at | moment }}</dd></div>
 </dl>
 {% if case.stop_reason %}<p class="alarm">{% if case.state != "refused" %}The case stopped early. {% endif %}{{ case.stop_reason }}</p>{% endif %}
@@ -41,7 +41,7 @@
 {% endfor %}
 </ol>
 </div>
-<p id="no-cause"{{ " hidden" if causes else "" }}>No cause was suspected{{ " yet" if case.state == "running" else "" }}.</p>
+<p id="no-cause"{{ " hidden" if causes else "" }}>No cause was suspected{{ " yet" if case.state in ("running", "refused") else "" }}.</p>
 </section>
 
 {% if is_open %}
@@ -75,7 +75,7 @@
 {% if report is not none %}
 {{ shown_report(report) }}
 {% elif case.state == "refused" %}
-<p>The case was refused before it started, so there is no report.</p>
+<p>The case has not started. Either it was refused, or whodiffit is waiting for your answer in the terminal.</p>
 {% elif case.state == "running" %}
 <p>The report is written when the case ends. If whodiffit is no longer running in the terminal, the case was cut off. Then this command writes the report:</p>
 <pre>whodiffit report {{ case.id }}</pre>

@@ -553,6 +553,33 @@ def test_an_unknown_case_or_page_is_404(tmp_path, database, path):
         assert reply.status == 404 and "There is no such page or case." in reply.text
 
 
+def test_a_case_that_waits_for_the_user_is_not_called_refused(tmp_path, database, monkeypatch):
+    """It is saved as `refused` until every question is answered with yes."""
+    seen = []
+
+    with web_page() as page:
+
+        def answer(_, question) -> bool:
+            seen.append((page.get("/").text, page.get("/cases/1").text))
+            return True
+
+        monkeypatch.setattr(StartedCase, "answer", answer)
+        table_case(tmp_path / "case", database, "a")
+        running = Seen(page.get("/cases/1").text)
+    assert seen
+    for listed, shown in seen:
+        assert "not started" in listed and "refused" not in Seen(listed).text
+        case = Seen(shown)
+        assert "whodiffit is waiting for your answer in the terminal" in case.text
+        # So the page can notice when it starts.
+        assert "script" in dict(case.elements) and state_in(case) == "refused"
+    assert state_in(running) == "running"
+
+
+def state_in(page: Seen) -> str:
+    return dict(page.elements)["main"]["data-state"]
+
+
 def test_a_browser_in_the_terminal_gets_the_page(tmp_path):
     """Such a browser keeps the command that opened it waiting until it is closed."""
     browser, found = tmp_path / "browser", tmp_path / "found"
