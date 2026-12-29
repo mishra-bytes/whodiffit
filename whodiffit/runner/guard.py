@@ -46,9 +46,11 @@ from whodiffit.compare import (
 )
 from whodiffit.db import Database
 from whodiffit.redact import (
+    SHORTEST_CREDENTIAL,
     Hidden,
     Hider,
     Known,
+    SecretFound,
     UnsafeValue,
     as_unicode,
     has_hidden_value,
@@ -471,16 +473,17 @@ def refuse_blocked(
 
 @dataclass(frozen=True)
 class OtherCustomer:
-    """What must never be in a request to this customer."""
+    """What must never be in a request to this customer. Also not the key of the AI provider."""
 
     anywhere: tuple[str, ...] = field(repr=False)
     # This customer's own values that contain one of those, such as cust-1001 and cust-100.
     own_and_longer: tuple[str, ...] = field(repr=False)
     whole_values: tuple[str, ...] = field(repr=False)  # too short to search for inside other text
+    kept_apart: Hider = field(repr=False)
 
 
 def other_customer(
-    plans: dict[Role, dict[str, Any]], credentials: dict[Role, str], role: Role
+    plans: dict[Role, dict[str, Any]], credentials: dict[Role, str], role: Role, kept_apart: Hider
 ) -> OtherCustomer:
     other = other_role(role)
 
@@ -498,7 +501,10 @@ def other_customer(
     longer = [own for own in forms(role, values(role)) if any(form in own for form in anywhere)]
     whole = {form for value in foreign if len(value) < SHORT for form in as_unicode(value)}
     return OtherCustomer(
-        tuple(anywhere), tuple(sorted(longer, key=len)[::-1]), tuple(whole - values(role))
+        tuple(anywhere),
+        tuple(sorted(longer, key=len)[::-1]),
+        tuple(whole - values(role)),
+        kept_apart,
     )
 
 
@@ -525,6 +531,7 @@ def check_finished(
     finished = (request.method, url.raw_path, tuple(sorted(headers)), body)
     if finished != (expected.method, expected.path_and_query, expected.headers, expected.body):
         raise Refused("The request is not exactly what the approved template gives.")
+    refuse_provider_key(expected, foreign.kept_apart)
     document = json_without_repeats(body) if body else None
 
     texts = [url.raw_path.decode("latin-1"), unquote(url.raw_path.decode("latin-1"))]
@@ -538,6 +545,26 @@ def check_finished(
     whole |= {value for _, value in headers} | set(leaves(document))
     if whole & set(foreign.whole_values):
         raise Refused("The request contains an ID of the other customer.")
+
+
+def refuse_provider_key(request: FinishedRequest, kept_apart: Hider) -> None:
+    """`kept_apart` knows only this key, in every way to write it."""
+    parts = [part for header in request.headers for part in header]
+    parts += [request.path_and_query.decode("latin-1"), request.body.decode("utf-8")]
+    if holds(kept_apart, *parts):
+        raise Refused(
+            "A request of this case has the key of the AI provider in it. That key must never go "
+            "to another API. Remove it from the case, and make a new key at the provider."
+        )
+
+
+def holds(kept_apart: Hider, *texts: str) -> bool:
+    try:
+        for text in texts:
+            kept_apart.second_check(text)
+    except SecretFound:
+        return True
+    return False
 
 
 def check_no_tricks(userinfo: bytes, path: str, headers: list[tuple[str, str]]) -> None:
@@ -739,6 +766,12 @@ class Access:
     credentials: dict[Role, str] = field(repr=False)
     certificates: dict[Role, str] = field(repr=False)  # the approved copies, as PEM text
     hider: Hider = field(repr=False)
+    kept_apart: Hider = field(repr=False)  # knows only the key of the AI provider
+
+
+# The environment variable with the key of the AI provider, and the key if there is one.
+type KeptApart = Mapping[str, str | None]
+NOTHING_ELSE: KeptApart = {}
 
 
 def no_secret(question: str, seconds: float | None = None) -> str:
@@ -756,9 +789,15 @@ def open_access(
     approvals: Approvals,
     environment: Mapping[str, str],
     ask_secret: AskSecret = no_secret,
+    kept_apart: KeptApart = NOTHING_ELSE,
 ) -> Access:
     """The first question. It comes before any credential is read, and sends nothing."""
     access = access_of(case)
+    for name in kept_apart.keys() & {each["credential_name"] for each in access.values()}:
+        raise CaseError(
+            f"{name} is the key of the AI provider, so it must never go to another API. Use "
+            "another environment variable for the credential of this case."
+        )
     lines = ["This case wants to use these addresses and credentials. Nothing is sent yet."]
     for role, each in access.items():
         network = each["network"]
@@ -789,7 +828,23 @@ def open_access(
         if not is_sendable(value):
             raise CaseError(f"The credential {name} has a character that cannot be sent.")
         credentials[role] = value
+    keys = [
+        Known(key, is_credential=True)
+        for value in kept_apart.values()
+        # A file with settings can leave a line end or quotation marks around it.
+        if len(key := (value or "").strip(string.whitespace + "\"'")) >= SHORTEST_CREDENTIAL
+    ]
+    only_keys = Hider(keys)
+    user_names = [target.credential.user_name or "" for target in case.rules.targets.values()]
+    if holds(only_keys, *credentials.values(), *user_names):
+        raise CaseError(
+            f"A credential of this case is the same as {' or '.join(kept_apart)}, the key of the "
+            "AI provider, or has it inside. That key must never go to another API, so use another "
+            "credential."
+        )
     hider = Hider(case.known_values(credentials))
+    for known in keys:
+        hider.add(known)
     for known in items_to_hide(case, hider):
         hider.add(known)
     database.hider = hider
@@ -799,13 +854,13 @@ def open_access(
     certificates = {
         role: each["certificate"]["text"] for role, each in access.items() if each["certificate"]
     }
-    return Access(credentials, certificates, hider)
+    return Access(credentials, certificates, hider, only_keys)
 
 
 def check_plans(plans: dict[Role, dict[str, Any]], access: Access) -> None:
     """Refuse a case that could not be carried out as it is described."""
     for role, plan in plans.items():
-        check_plan(plan, access.credentials[role])
+        check_plan(plan, access.credentials[role], access.kept_apart)
         refuse_secret_values(plan, access.hider)
 
 
@@ -1021,13 +1076,14 @@ def refuse_secret_values(plan: dict[str, Any], hider: Hider) -> None:
             )
 
 
-def check_plan(plan: dict[str, Any], credential: str) -> None:
+def check_plan(plan: dict[str, Any], credential: str, kept_apart: Hider) -> None:
     """Try every request of a plan before the user is asked, without sending anything."""
     swaps = [frozenset({path}) for path in plan["swaps"]] + [frozenset(plan["swaps"])]
     all_requests = [Planned(plan["setup"], template) for template in plan["templates"]]
     all_requests += [Planned(plan["setup"], swapped=each) for each in swaps]
     for planned in all_requests:
         finished = fill(plan, planned, credential, EXAMPLE)
+        refuse_provider_key(finished, kept_apart)
         path = finished.path_and_query.decode("latin-1").partition("?")[0]
         check_no_tricks(b"", path, list(finished.headers))
 

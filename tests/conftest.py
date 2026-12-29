@@ -65,6 +65,8 @@ def no_outside_connections(monkeypatch):
     # A proxy on this computer would carry requests outside without being noticed.
     for name in [name for name in os.environ if name.lower().endswith("_proxy")]:
         monkeypatch.delenv(name)
+    # A program that a test starts must not find a real key, because it could then make paid calls.
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     outside_attempts.clear()
     yield
     attempts = list(outside_attempts)

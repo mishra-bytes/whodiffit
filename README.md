@@ -4,7 +4,7 @@
 
 `whodiffit` is an open-source AI agent that finds why an API integration works in one setup but fails in another.
 
-> **Status:** Early development. The search without AI works from the command line. The AI agent is built and tested with prepared replies, but it is not connected to an AI model yet. Past cases and the web page are not built yet.
+> **Status:** Early development. The search without AI works from the command line. The AI agent is connected to Claude Haiku 5.5, but so far it was tested only with prepared replies, never with the real model. Past cases and the web page are not built yet.
 
 ## The problem
 
@@ -33,7 +33,7 @@ The agent cannot approve its own answer. A separate test runner labels each find
 
 ## Planned features
 
-- [ ] AI agent that runs the investigation (built, but not connected to an AI model yet)
+- [ ] AI agent that runs the investigation (built, but not tried with a real AI model yet)
 - [x] Loader for working and failing setups
 - [x] Comparison of their differences
 - [x] Safe test runner, and a search without AI
@@ -72,6 +72,10 @@ You need [uv](https://docs.astral.sh/uv/) and macOS or Linux. Nothing here leave
    ```
 
 `uv run whodiffit report 1` shows the report of case 1 again. Cases are saved in `~/.whodiffit`. If a run is cut off while something is changed, `uv run whodiffit restore 1` shows you what to put back and then checks it.
+
+### With the AI agent
+
+This part was not tried with a real AI model yet. It costs money, at most $2 for each case. Set `ANTHROPIC_API_KEY` to a key of the Anthropic API and leave out `--no-ai`. Before anything is sent to the AI model, `whodiffit` hides the secrets, shows you what it would send, and asks you.
 
 ## Safety by design
 

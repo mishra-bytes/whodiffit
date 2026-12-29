@@ -1,0 +1,38 @@
+# The prices of the AI model, as whole numbers: millionths of a US dollar for a million tokens.
+# So $0.10 for a million tokens is 100_000. A model that is not in this file is refused.
+#
+# If a call ever costs more than was worked out for it, the model is refused until this file has a
+# newer date in `checked`. First find out why, and correct the rule.
+
+[claude-haiku-5-5]
+checked = 2026-12-29
+context = 1_000_000 # tokens. The documents write "1M".
+input_is_counted_as = "the model's largest possible input"
+
+[claude-haiku-5-5.pages]
+context = "https://platform.claude.com/docs/en/models/haiku-5-5/overview"
+larger_requests_are_refused = "https://platform.claude.com/docs/en/build-with-claude/context-windows#context-window-overflow-behavior"
+prices = "https://platform.claude.com/docs/en/about-claude/pricing"
+storing_for_5_minutes = "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+region = "https://platform.claude.com/docs/en/manage-claude/data-residency"
+output_limit_includes_reasoning = "https://platform.claude.com/docs/en/build-with-claude/thinking/pricing"
+token_counts = "https://platform.claude.com/docs/en/api/messages"
+data_terms = "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention"
+
+# The whole call has the prices of the step that its complete input reaches. whodiffit never asks
+# for text to be stored for an hour. That price is only here to count it if it happens anyway.
+[[claude-haiku-5-5.steps]]
+up_to = 100_000 # tokens of input
+input = 100_000
+stored_5_minutes = 125_000
+stored_1_hour = 200_000
+reused = 10_000
+output = 500_000
+
+[[claude-haiku-5-5.steps]]
+up_to = 1_000_000
+input = 500_000
+stored_5_minutes = 625_000
+stored_1_hour = 1_000_000
+reused = 50_000
+output = 2_500_000

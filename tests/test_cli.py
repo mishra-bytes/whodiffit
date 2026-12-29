@@ -265,6 +265,15 @@ def test_run_stops_if_the_lost_record_is_not_confirmed(tmp_path, empty_home_fold
     assert "nothing was sent" in seen and "CUSTOMER_A_TOKEN" not in seen
 
 
+@pytest.mark.parametrize("command", [["check"], ["run", "--no-ai"]])
+def test_the_key_of_the_ai_provider_is_no_credential_of_a_case(tmp_path, command):
+    program = Path(sys.executable).with_name("whodiffit")
+    key = {"ANTHROPIC_API_KEY": TOKENS["CUSTOMER_B_TOKEN"]}
+    folder = write_case(tmp_path / "case")
+    seen = at_a_terminal([program, *command, folder], [("means no.", "yes\n")], **TOKENS, **key)
+    assert "the same as ANTHROPIC_API_KEY" in seen and TOKENS["CUSTOMER_B_TOKEN"] not in seen
+
+
 def test_restore_shows_what_to_put_back_and_then_checks_it(tmp_path):
     command = [Path(sys.executable).with_name("whodiffit"), "restore", "1"]
     folder = tmp_path / "case"
@@ -276,6 +285,9 @@ def test_restore_shows_what_to_put_back_and_then_checks_it(tmp_path):
         assert 'original: "us"' in nobody.stdout and "[CUSTOMER_B_ID]" in nobody.stdout
         sent = len(api.requests())
         typed = [("path of the case folder", f"{folder}\n")] + [("means no.", "yes\n")] * 2
+        key = {"ANTHROPIC_API_KEY": TOKENS["CUSTOMER_B_TOKEN"]}  # it must not go to this API
+        refused = at_a_terminal(command, typed[:2], **TOKENS, **key)
+        assert "the same as ANTHROPIC_API_KEY" in refused and len(api.requests()) == sent
         assert "NOT confirmed as undone" in at_a_terminal(command, typed, **TOKENS)
         api.change_setting("cust-1002", "region", "us")
         seen = at_a_terminal(command, typed, **TOKENS)

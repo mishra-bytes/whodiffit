@@ -39,6 +39,7 @@ from whodiffit.runner.guard import (
     Planned,
     Refused,
     approve_test,
+    holds,
     is_sendable,
     no_secret,
 )
@@ -466,7 +467,8 @@ class Runner:
         )
         user_name = self._case.rules.targets[role].credential.user_name
         try:
-            if is_sendable(typed) and typed not in self._earlier_credentials:
+            is_new = typed not in self._earlier_credentials
+            if is_sendable(typed) and is_new and not holds(self._access.kept_apart, typed):
                 self._earlier_credentials.add(typed)
                 self._access.hider.add(Known(typed, is_credential=True, user_name=user_name))
                 return typed

@@ -16,10 +16,11 @@ from typing import Annotated
 
 import typer
 
+from whodiffit.agent.provider import KEY_NAME, CannotUseModel, Haiku
 from whodiffit.case import CaseError, load_case
 from whodiffit.compare import names_in
 from whodiffit.db import CannotStart, Database, ctrl_c_waits, nothing_saved, open_database
-from whodiffit.investigation import check_case, investigate, start_case
+from whodiffit.investigation import ai_model, check_case, investigate, start_case
 from whodiffit.limits import LimitReached
 from whodiffit.redact import Hidden, Hider, SecretFound, UnsafeValue, check_saved
 from whodiffit.report import save_report, shown_report
@@ -158,7 +159,8 @@ def check(folder: Annotated[Path, typer.Argument(help="The case folder.")]) -> N
     case = load_case(folder)
     with nothing_saved() as database:
         screen.database = database
-        check_case(case, database, os.environ, screen.ask, screen.show, screen.ask_secret)
+        key = os.environ.get(KEY_NAME)
+        check_case(case, database, os.environ, screen.ask, screen.show, screen.ask_secret, key)
 
 
 @app.command()
@@ -167,10 +169,9 @@ def run(
     no_ai: Annotated[bool, typer.Option("--no-ai", help="Search without an AI agent.")] = False,
 ) -> None:
     """Finds what causes the failure, and writes a report."""
-    if not no_ai:
-        raise CannotStart("The AI agent is not ready yet. Add --no-ai to search without it.")
     with open_database(screen.confirm_new_start) as database:
         screen.database = database
+        model = None if no_ai else model_or_none(database)
         case = load_case(folder)
         started = start_case(
             case,
@@ -179,14 +180,26 @@ def run(
             screen.ask,
             screen.ask_text,
             screen.show,
+            mode="no-ai" if model is None else "ai",
             ask_secret=screen.ask_secret,
+            ai_key=os.environ.get(KEY_NAME),  # also without AI: it must not go to the tested API
         )
         try:
-            investigate(started, database, screen.show)
+            investigate(started, database, screen.show, screen.ask, model)
             show_report(database, started.case_id)
             screen.show(f"You can read this again with `whodiffit report {started.case_id}`.")
         finally:  # also after Ctrl-C or a mistake in the program
             show_what_is_left(database, started.case_id)
+
+
+def model_or_none(database: Database) -> Haiku | None:
+    """None if the model cannot be used, and the user wants the search without AI instead."""
+    try:
+        return ai_model(os.environ, database)
+    except CannotUseModel as problem:
+        if screen.ask(f"{problem} Do you want to search without AI instead?"):
+            return None
+        raise CannotStart(f"{problem} Add --no-ai to search without AI.") from None
 
 
 def show_what_is_left(database: Database, case_id: int) -> None:
@@ -262,6 +275,7 @@ def restore(case_id: Annotated[int, typer.Argument(help="The number of the case.
             screen.ask,
             screen.ask_text,
             ask_secret=screen.ask_secret,
+            kept_apart={KEY_NAME: os.environ.get(KEY_NAME)},
         )
         for number, is_restored in results.items():
             state = "is undone" if is_restored else "is NOT confirmed as undone"

@@ -39,11 +39,13 @@ from whodiffit.redact import Hidden, Hider, SecretFound, has_hidden_value
 from whodiffit.runner.checks import HiddenReply, asked_wait, hidden_path, hide_check, is_rate_limit
 from whodiffit.runner.guard import (
     EXAMPLE,
+    NOTHING_ELSE,
     Access,
     Approvals,
     Ask,
     AskSecret,
     ItemNotCertain,
+    KeptApart,
     Planned,
     Refused,
     access_of,
@@ -681,6 +683,7 @@ def check_restored(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = elapsed,
     ask_secret: AskSecret = no_secret,
+    kept_apart: KeptApart = NOTHING_ELSE,
 ) -> dict[int, bool]:
     """Check each leftover once. It never changes anything itself. Returns which are back.
 
@@ -704,7 +707,7 @@ def check_restored(
             "certificate as then."
         )
     approvals = Approvals(database, case_id, ask)
-    access = open_access(case, database, approvals, environment, ask_secret)
+    access = open_access(case, database, approvals, environment, ask_secret, kept_apart)
     limits = Limits(database, case_id, LimitValues())
     wanted = []
     for change in found:

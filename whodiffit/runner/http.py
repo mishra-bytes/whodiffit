@@ -45,13 +45,12 @@ REPLY_LIMIT = 5 * MEGABYTE
 
 # The library's log and error messages show the full address, with any secret in it.
 for name in ("httpx2", "httpcore2"):
-    logging.getLogger(name).disabled = True
-    logging.getLogger(name).propagate = False
+    logging.getLogger(name).setLevel(logging.CRITICAL + 1)  # also for the loggers below it
 
 type Lookup = Callable[[str, int], list[str]]
 
 
-class TooSlow(Exception):
+class TooSlow(TimeoutError):
     """The whole reply did not arrive within the timeout."""
 
 
@@ -92,6 +91,7 @@ class Sender:
         self.new_credential: str | None = None
         self._certificates = access.certificates
         self._hider = access.hider
+        self._kept_apart = access.kept_apart
         self._database = database
         self._limits = limits
         self._timeout = timeout
@@ -136,7 +136,7 @@ class Sender:
         if planned.template == "tested" and self.new_credential is not None:
             credential = self.new_credential
         expected = fill(plans[role], planned, credential, item)
-        foreign = other_customer(plans, self._credentials, role)
+        foreign = other_customer(plans, self._credentials, role, self._kept_apart)
         check_finished(build(expected), expected, foreign)  # refused requests are not counted
 
         self._sent_in_test[test] += 1

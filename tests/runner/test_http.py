@@ -52,7 +52,7 @@ OPENS_A_CONNECTION = re.compile(
 
 @pytest.mark.covers("Rule 2")
 def test_only_http_py_can_open_a_connection():
-    """Later, `agent/provider.py` may too, but it cannot import this part of the program."""
+    """To the tested API. `agent/provider.py` may only reach the AI provider, at a fixed address."""
     allowed = {
         ("runner/guard.py", "httpx2.Request"),  # the type of a finished request
         ("agent/loop.py", "asyncio.Runner"),  # runs the tools inside this program
@@ -72,7 +72,7 @@ def test_only_http_py_can_open_a_connection():
             called = node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", "")
             if OPENS_A_CONNECTION.fullmatch(called):  # also with a tool that is allowed
                 found.add((path, called))
-    assert {path for path, _ in found - allowed} == {"runner/http.py"}
+    assert {path for path, _ in found - allowed} == {"runner/http.py", "agent/provider.py"}
 
 
 @pytest.mark.covers("Rule 2", "Rule 8")

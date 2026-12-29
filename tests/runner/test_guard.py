@@ -312,6 +312,43 @@ def test_nothing_of_the_other_customer_is_sent(start, server, part):
     assert started.rows() == []
 
 
+# As it is, as base64, and with characters written as codes in an address or in JSON.
+PROVIDER_KEY = "made-up-key/orchid 732"
+IN_BASE64 = "bWFkZS11cC1rZXkvb3JjaGlkIDczMg=="
+
+
+@pytest.mark.parametrize("mode", ["ai", "no-ai"])
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"headers": {"x-note": f"for {PROVIDER_KEY}"}},
+        {"headers": {"x-api-key": IN_BASE64}},
+        {"query": {"key": PROVIDER_KEY}},
+        {"path": "/v1/made%2dup%2Dkey%2forchid%20732/orders"},
+        {"method": "POST", "body": {"nested": [{"key": PROVIDER_KEY}]}},
+        {"method": "POST", "body": {PROVIDER_KEY: 1}},
+    ],
+)
+def test_a_case_with_the_key_of_the_ai_provider_is_refused(start, server, database, part, mode):
+    """Someone copied the wrong key into a request of the case."""
+    _, failing = setups()
+    failing["request"] = failing["request"] | part
+    with pytest.raises(Refused, match="key of the AI provider") as refused:
+        start(failing=failing, ai_key=PROVIDER_KEY, mode=mode)
+    assert "orchid" not in str(refused.value)
+    assert "orchid" not in "".join(database._connection.iterdump())
+    assert server.connections == 0
+
+
+def test_the_last_check_also_refuses_the_key_of_the_ai_provider(start, server):
+    """Whatever put it into the request."""
+    started = start(ai_key=PROVIDER_KEY)
+    started.sender.new_credential = f"x{PROVIDER_KEY}"
+    with pytest.raises(Refused, match="key of the AI provider"):
+        started.send("failing")
+    assert server.connections == 0 and started.rows() == []
+
+
 @pytest.mark.covers("SE-11")
 def test_a_short_id_of_the_other_customer_is_refused_as_a_whole_value(start, server):
     def short(text):

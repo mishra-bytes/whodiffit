@@ -96,7 +96,7 @@ tests = [
 
 [[part]]
 name = "AI provider and cost"
-done = false
+done = true
 tests = [
     "IN-26", "IN-27", "IN-28", "IN-29",
 ]

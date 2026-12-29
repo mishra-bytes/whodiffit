@@ -7,6 +7,7 @@ from started_case import TOKENS
 from whodiffit.investigation import investigate
 from whodiffit.runner.runner import CaseStopped
 
+PROVIDER_KEY = "made-up-key-orchid-732"
 IN_THE_TOKEN = "longest_effect_seconds = 0\nnew_credential = true\n"
 
 
@@ -85,12 +86,21 @@ def test_a_whole_case_is_solved_with_new_credentials(start, database):
 
 @pytest.mark.parametrize(
     "typed",
-    ["", "short", "made-up\nnew-token", *TOKENS.values()],
-    ids=["empty", "short", "two lines", "the working one", "the failing one"],
+    ["", "short", "made-up\nnew-token", *TOKENS.values(), PROVIDER_KEY, f"x{PROVIDER_KEY}"],
+    ids=[
+        "empty",
+        "short",
+        "two lines",
+        "the working one",
+        "the failing one",
+        "the key of the AI provider",
+        "that key inside it",
+    ],
 )
 def test_an_unusable_new_credential_only_ends_the_test(start, database, typed):
     with TokenApi("a") as api:
-        started = start(api.address, ask_secret=lambda *_: typed, **case_with())
+        given = case_with() | {"ai_key": PROVIDER_KEY}
+        started = start(api.address, ask_secret=lambda *_: typed, **given)
         started.runner.check_start()
         used = len(api.used)
         cause = cause_of(started)

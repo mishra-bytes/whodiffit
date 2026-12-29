@@ -6,7 +6,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from whodiffit.agent.loop import Loop, Model, check_fixed_text
+from whodiffit.agent.loop import COST_TOO_HIGH, Loop, Model, check_fixed_text
+from whodiffit.agent.provider import HOST, KEY_NAME, PORT, CannotUseModel, Haiku
 from whodiffit.agent.tools import Tools
 from whodiffit.case import ROLES, Case, Role, read_evidence
 from whodiffit.compare import (
@@ -30,6 +31,7 @@ from whodiffit.runner.guard import (
     Ask,
     AskSecret,
     Declined,
+    Refused,
     approve_targets,
     check_plans,
     fingerprint,
@@ -39,7 +41,7 @@ from whodiffit.runner.guard import (
     refuse_blocked,
     templates_of,
 )
-from whodiffit.runner.http import Lookup, Sender, look_up
+from whodiffit.runner.http import ApprovedNetwork, Lookup, Sender, look_up
 from whodiffit.runner.repeats import RULES
 from whodiffit.runner.runner import CaseStopped, Runner
 from whodiffit.runner.search import Search, in_priority
@@ -65,6 +67,44 @@ class Started:
     runner: Runner
 
 
+def ai_model(environment: Mapping[str, str], database: Database, lookup: Lookup = look_up) -> Haiku:
+    """The AI model. This sends nothing yet. `CannotUseModel` says why it cannot be used."""
+
+    def only_the_provider(host: str, port: int) -> list[str]:
+        if (host, port) != (HOST, PORT):
+            raise Refused("This is not the address of the AI provider.")
+        return lookup(host, port)
+
+    def network(deadline: float) -> ApprovedNetwork:
+        return ApprovedNetwork("public", only_the_provider, deadline)
+
+    model = Haiku(environment.get(KEY_NAME, ""), network)
+    check_cost_rule(model, database)
+    return model
+
+
+def check_cost_rule(model: Model, database: Database) -> None:
+    """Refuse a model that once cost more than was worked out, until its rule is corrected."""
+
+    def rule(provider: Any, name: Any, settings: Any) -> tuple[Any, ...]:
+        return provider, name, settings.get("prices_checked")
+
+    used = rule(model.provider, model.name, model.settings)
+    for row in database.select("steps", kind="reply"):
+        if row["content_json"] is None:
+            continue
+        if json.loads(row["content_json"].text).get("problem") != COST_TOO_HIGH:
+            continue
+        for start in database.select("steps", case_id=row["case_id"], kind="start"):
+            saved = json.loads(start["content_json"].text)
+            if rule(saved["provider"], saved["model"], saved["settings"]) == used:
+                raise CannotUseModel(
+                    f"In case {row['case_id']}, a call of the AI model {model.name} cost more than "
+                    "the highest cost that was worked out for it. So this model is not used until "
+                    "the reason is known and its prices are corrected."
+                )
+
+
 def check_evidence(case: Case) -> None:
     """A log or document that cannot be used must be found before anything is sent."""
     for _ in read_evidence(case.folder):
@@ -84,6 +124,7 @@ def start_case(
     now: Callable[[], float] = time.time,
     sleep: Callable[[float], None] = time.sleep,
     ask_secret: AskSecret = no_secret,
+    ai_key: str | None = None,
 ) -> Started:
     """Everything before the first request. It stops if a target is blocked or the user says no."""
     check_evidence(case)
@@ -99,7 +140,7 @@ def start_case(
     case_id = database.insert("cases", state="refused", mode=mode, started_at=now())
     approvals = Approvals(database, case_id, ask)
     try:
-        access = open_access(case, database, approvals, environment, ask_secret)
+        access = open_access(case, database, approvals, environment, ask_secret, {KEY_NAME: ai_key})
         check_last_responses(case, access.hider)
         show(shown_differences(case, differences, access.hider))
         if not case.is_same_operation() and not ask(both_requests(case, access.hider)):
@@ -168,6 +209,7 @@ def check_case(
     ask: Ask,
     show: Show,
     ask_secret: AskSecret = no_secret,
+    ai_key: str | None = None,
 ) -> None:
     """`whodiffit check`. It sends nothing. `database` is one that keeps nothing."""
     check_evidence(case)
@@ -176,7 +218,7 @@ def check_case(
     case_id = database.insert("cases", state="refused", started_at=time.time())
     try:
         approvals = Approvals(database, case_id, ask)
-        access = open_access(case, database, approvals, environment, ask_secret)
+        access = open_access(case, database, approvals, environment, ask_secret, {KEY_NAME: ai_key})
     except Declined:
         show(
             "Without the credentials, a secret in the case could not be hidden. So these are only "
