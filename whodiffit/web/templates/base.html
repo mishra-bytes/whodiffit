@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{% endblock %} - whodiffit</title>
 <link rel="stylesheet" href="/static/page.css">
+{% block script %}{% endblock %}
 </head>
 <body>
 <header class="top"><a href="/">whodiffit</a> <span>This page only reads. Cases run in the terminal.</span></header>
-<main>
+<main{% block data %}{% endblock %}>
 {% block main %}{% endblock %}
 </main>
 </body>

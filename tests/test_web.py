@@ -16,6 +16,7 @@ from types import SimpleNamespace
 
 import pytest
 from scripted_model import COMPARE, ScriptedModel, asks, says, suggest
+from scripted_model import test_of as prove
 from started_case import StartedCase
 from table_api import TableApi, with_headers
 
@@ -464,6 +465,23 @@ def test_an_unknown_address_is_404_as_json(tmp_path, database, path):
         assert page.json(f"/api/{path}") == {"error": "There is no such page or case."}
 
 
+def test_only_a_case_without_a_report_updates_itself(tmp_path, database):
+    solve(table_case(tmp_path / "case", database, "a"))
+    api = table_case(tmp_path / "second", database, "a")
+    api.started.runner.check_start()
+    with web_page() as page:
+        assert "<script" not in page.get("/").text + page.get("/cases/1").text
+        seen = Seen(page.get("/cases/2").text)
+        scripts = [values for tag, values in seen.elements if tag == "script"]
+        assert scripts == [{"src": "/static/page.js", "defer": None}]
+        script = page.get("/static/page.js")
+    assert script.headers["Content-Type"].startswith("text/javascript")
+    # What it adds is text. None of these would make elements out of a text.
+    for name in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "DOMParser",
+                 "eval", "Function(", "setAttribute", "ContextualFragment", "http"):  # fmt: skip
+        assert name not in script.text, name
+
+
 def test_new_steps_can_be_read_while_the_agent_works(tmp_path, database):
     """A call that still waits for its answer is not a step yet."""
     api = table_case(tmp_path / "case", database, "ab")
@@ -486,6 +504,35 @@ def test_new_steps_can_be_read_while_the_agent_works(tmp_path, database):
         with_ai(api, replies(COMPARE), replies(suggest("D1")), replies(suggest("D2")))
         assert page.json("/api/cases/1")["has_report"]
     assert seen == [[1], [1, 2, 3], [1, 2, 3, 4, 5]]
+
+
+def test_the_closing_note_is_no_step_before_it_is_there(tmp_path, database):
+    """The case has ended then, but the AI still writes and there is no report yet."""
+    api = table_case(tmp_path / "case", database, "a")
+    seen = []
+
+    with web_page() as page:
+
+        def note():
+            seen.append((page.json("/api/cases/1"), page.json("/api/cases/1/steps")))
+            assert "If whodiffit is still running" in Seen(page.get("/cases/1").text).text
+            return says("The setting a is the cause.")
+
+        with_ai(api, asks(COMPARE), asks(suggest("D1")), asks(prove("C1")), note)
+        after = page.json("/api/cases/1/steps")
+    ((case, steps),) = seen
+    assert (case["state"], case["has_report"]) == ("finished", False)
+    assert [step["number"] for step in steps] == list(range(1, 8))
+    assert after[:7] == steps and after[7]["title"] == "The AI agent wrote its closing note"
+
+
+def test_a_step_that_was_cut_off_is_named_once_there_is_a_report(tmp_path, database):
+    api = table_case(tmp_path / "case", database, "a")
+    with_ai(api, asks(COMPARE), says("Stop"))
+    (last,) = database.select("steps")[-1:]
+    database.update("steps", last["id"], content_json=None)
+    with web_page() as page:
+        assert page.json("/api/cases/1/steps")[-1]["title"].startswith("The program ended before")
 
 
 # --- When there is nothing to show

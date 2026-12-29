@@ -1,7 +1,15 @@
 {% extends "base.html" %}
 {% from "parts.html" import label, report as shown_report %}
+{% set is_open = report is none %}
 {% block title %}Case {{ case.id }}{% endblock %}
+{% block script %}{% if is_open %}<script src="/static/page.js" defer></script>{% endif %}{% endblock %}
+{% block data %}{% if is_open %} data-case="{{ case.id }}" data-state="{{ case.state }}" data-last-step="{{ steps[-1].number if steps else 0 }}"{% endif %}{% endblock %}
 {% block main %}
+{% if is_open %}
+<p id="too-old" class="alarm" role="alert" hidden>whodiffit does not answer, so this page is no longer up to date. It keeps trying.</p>
+<p id="news" class="unseen" role="status"></p>
+<noscript><p>This page cannot update itself without JavaScript. Load it again to see what is new.</p></noscript>
+{% endif %}
 <p class="soft">Case {{ case.id }}</p>
 <h1{% if case.name %} class="data"{% endif %}>{{ case.name or "Case " ~ case.id }}</h1>
 <dl>
@@ -10,14 +18,13 @@
 <div><dt>State</dt><dd>{{ case.state }}</dd></div>
 <div><dt>Started</dt><dd>{{ case.started_at | moment }}</dd></div>
 </dl>
-{% if case.state == "running" %}<p>Load this page again to see what is new.</p>{% endif %}
 {% if case.stop_reason %}<p class="alarm">{% if case.state != "refused" %}The case stopped early. {% endif %}{{ case.stop_reason }}</p>{% endif %}
 
 <section aria-labelledby="causes">
 <h2 id="causes">Causes</h2>
-{% if causes %}
+<div id="cause-list"{{ " hidden" if not causes else "" }}>
 <p>A cause is Verified only if all four tests give the result that is needed, in two rounds.</p>
-<ol class="causes">
+<ol id="cause-rows" class="causes">
 {% for cause in causes %}
 <li>
 <div class="cause">
@@ -33,13 +40,12 @@
 </li>
 {% endfor %}
 </ol>
-{% else %}
-<p>No cause was suspected{{ " yet" if case.state == "running" else "" }}.</p>
-{% endif %}
+</div>
+<p id="no-cause"{{ " hidden" if causes else "" }}>No cause was suspected{{ " yet" if case.state == "running" else "" }}.</p>
 </section>
 
-{% if report is none and tests %}
-<section aria-labelledby="tests">
+{% if is_open %}
+<section id="test-part" aria-labelledby="tests"{{ " hidden" if not tests else "" }}>
 <h2 id="tests">Tests</h2>
 <div class="wide" tabindex="0" role="region" aria-label="Every test, in order">
 <table>
@@ -47,7 +53,7 @@
 <th scope="col">Test</th><th scope="col">Kind</th><th scope="col">Setup</th>
 <th scope="col">Changed differences</th><th scope="col">State</th><th scope="col">Result</th>
 </tr></thead>
-<tbody>
+<tbody id="test-rows">
 {% for test in tests %}
 <tr>
 <td>{{ test.id }}</td>
@@ -74,16 +80,16 @@
 <p>The report is written when the case ends. If whodiffit is no longer running in the terminal, the case was cut off. Then this command writes the report:</p>
 <pre>whodiffit report {{ case.id }}</pre>
 {% else %}
-<p>The case ended before its report was written. This command writes it:</p>
+<p>The case has ended, but its report is not saved yet. If whodiffit is still running in the terminal, it writes the report soon. If not, this command writes it:</p>
 <pre>whodiffit report {{ case.id }}</pre>
 {% endif %}
 </section>
 
-{% if steps %}
-<section aria-labelledby="steps">
+{% if steps or is_open %}
+<section id="step-part" aria-labelledby="steps"{{ " hidden" if not steps else "" }}>
 <h2 id="steps">Steps of the AI agent</h2>
 <p>What the AI wrote is not checked and proves nothing.</p>
-<ol class="steps">
+<ol id="step-rows" class="steps">
 {% for step in steps %}
 <li>
 <details>

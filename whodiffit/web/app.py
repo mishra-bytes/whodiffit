@@ -38,7 +38,7 @@ HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
 }
-STATIC = {"page.css": "text/css"}
+STATIC = {"page.css": "text/css", "page.js": "text/javascript"}
 
 type CaseNumber = Annotated[int, InAddress(ge=1, le=MOST)]
 type StepNumber = Annotated[int, Query(ge=0, le=MOST)]
@@ -157,10 +157,10 @@ def field_of(tests: list[dict[str, Any]], cause_id: int, kind: str, number: int)
 
 
 def steps_of(database: Database, case: dict[str, Any], after: int = 0) -> list[dict[str, Any]]:
-    """What the agent did. A call that waits for its answer is not listed yet."""
-    steps = []
+    """What the agent did. A call that can still get its answer is not listed yet."""
+    steps, is_over = [], bool(database.select("reports", case_id=case["id"]))
     for row in database.select("steps", case_id=case["id"]):
-        if row["content_json"] is None and case["state"] == "running":
+        if row["content_json"] is None and not is_over:
             break
         if row["number"] > after:
             steps.append({"number": row["number"]} | step_of(row))
