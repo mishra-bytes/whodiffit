@@ -18,7 +18,7 @@ from scripted_model import COMPARE, ScriptedModel, asks, says, suggest
 from started_case import StartedCase
 from table_api import TableApi, with_headers
 
-from whodiffit.db import LocalFiles, open_database
+from whodiffit.db import LocalFiles, open_database, open_to_read
 from whodiffit.investigation import investigate
 from whodiffit.redact import Hidden
 
@@ -176,6 +176,8 @@ def test_it_only_reads(tmp_path, database):
                 assert (reply.status, reply.headers["Allow"]) == (405, "GET"), (path, method)
         assert page.get("/cases/1").status == 200
     assert dump(LocalFiles().database) == before
+    with open_to_read() as opened, pytest.raises(sqlite3.OperationalError, match="readonly"):
+        opened.update("cases", 1, state="stopped")
 
 
 @pytest.mark.covers("SE-57")
@@ -432,7 +434,7 @@ def test_an_unknown_case_or_page_is_404(tmp_path, database, path):
         assert reply.status == 404 and "There is no such page or case." in reply.text
 
 
-@pytest.mark.parametrize("damage", ["newer", "damaged"])
+@pytest.mark.parametrize("damage", ["newer", "damaged", "empty"])
 def test_a_database_that_cannot_be_used_is_not_changed(damage):
     with open_database():
         pass
@@ -442,7 +444,7 @@ def test_a_database_that_cannot_be_used_is_not_changed(damage):
         connection.execute("PRAGMA user_version = 99")
         connection.close()
     else:
-        file.write_bytes(b"not a database" * 100)
+        file.write_bytes(b"not a database" * 100 if damage == "damaged" else b"")
     before = file.read_bytes()
     with web_page() as page:
         reply = page.get("/")

@@ -520,7 +520,10 @@ def open_to_read() -> Iterator[Database | None]:
         return
     connection = sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, autocommit=True)
     try:
-        refuse_another_version(number_of(connection))
+        number = number_of(connection)
+        if number < 1:  # the file is empty or cut short
+            raise sqlite3.DatabaseError("not a database of whodiffit")
+        refuse_another_version(number)
         # The credentials are not known here, so text is checked by field name and shape.
         database = Database(connection, Hider([]))
         connection.execute("BEGIN")
