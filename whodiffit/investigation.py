@@ -20,6 +20,7 @@ from whodiffit.compare import (
 )
 from whodiffit.db import Database
 from whodiffit.limits import Limits, elapsed
+from whodiffit.past_cases import PastCases, matching_cases
 from whodiffit.reader import save_sources
 from whodiffit.redact import SHORTEST_CREDENTIAL, Hidden, Hider, hidden_by_kind
 from whodiffit.report import difference_lines, save_report
@@ -341,6 +342,10 @@ def save_case(
             api=hider.hide(rules.api),
             endpoint=hider.hide(rules.endpoint),
             failure_status=rules.failure_check.status,
+            # The exact values that the reply must have, such as `{"/code": "access_denied"}`.
+            failure_code=hider.hide_json(
+                json.loads(json.dumps(rules.failure_check.body, sort_keys=True))
+            ),
             rules_json=hider.hide_json(saved_rules),
         )
         setup_ids = {
@@ -436,19 +441,18 @@ def tools_with_consent(
         for name, text in texts.items():
             show(f"\n--- {on_one_line(name)}\n{text}")
 
-    def allows(data: str, files: Sequence[tuple[Hidden, int]] = ()) -> bool:
-        listed = "".join(f"\n  {on_one_line(name.text)} ({size:,} bytes)" for name, size in files)
-        scope = {"provider": model.provider, "model": model.name, "data": data}
+    def approves(question: str, data: str, **more: Any) -> bool:
+        scope = {"provider": model.provider, "model": model.name, "data": data} | more
         try:
-            started.approvals.request(
-                "ai_data",
-                {},
-                f"\nMay this be sent to {model.provider}: {data}?{listed}",
-                scope=hider.hide_json(scope | {"files": [name for name, _ in files]}),
-            )
+            started.approvals.request("ai_data", {}, question, scope=hider.hide_json(scope))
         except Declined:
             return False
         return True
+
+    def allows(data: str, files: Sequence[tuple[Hidden, int]] = (), **more: Any) -> bool:
+        listed = "".join(f"\n  {on_one_line(name.text)} ({size:,} bytes)" for name, size in files)
+        question = f"\nMay this be sent to {model.provider}: {data}?{listed}"
+        return approves(question, data, files=[name for name, _ in files], **more)
 
     setup_files = [
         (Hidden(f"{role}.json"), (case.folder / f"{role}.json").stat().st_size) for role in ROLES
@@ -467,7 +471,27 @@ def tools_with_consent(
         if found and allows(data, [(name, size) for name, _, size in found]):
             allowed += found
     save_sources(database, case_id, [(name, text) for name, text, _ in allowed])
-    return Tools(started, database, files=[name for name, _, _ in allowed])
+    found, count = matching_cases(database, case_id, hider)
+    past_cases = None
+    if found and approves(
+        f"\nYou have {count} finished cases with the same API and the same failure. They can hold "
+        "data of another customer, so the AI agent does not get them. Do you want to look at the "
+        "newest ones, and choose which of them it may get?",
+        "past cases",
+    ):
+        listed = [
+            f'  {n}. "{on_one_line(each.name)}", {each.date}' for n, each in enumerate(found, 1)
+        ]
+        show("\n".join(["\nThe newest matching cases, at most five:", *listed]))
+        chosen = []
+        for number, each in enumerate(found, start=1):
+            if ask(f"Do you want to read all that could be sent of past case {number}?"):
+                show(json.dumps(each.content, indent=2, ensure_ascii=False))
+            if allows(f"past case {number}", past_case=each.id):
+                chosen.append(each)
+        if chosen:
+            past_cases = PastCases(chosen, count - len(chosen))
+    return Tools(started, database, files=[name for name, _, _ in allowed], past_cases=past_cases)
 
 
 def on_one_line(name: str) -> str:

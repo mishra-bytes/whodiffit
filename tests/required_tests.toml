@@ -103,7 +103,7 @@ tests = [
 
 [[part]]
 name = "Past cases"
-done = false
+done = true
 tests = [
     "IN-25", "SE-54",
 ]

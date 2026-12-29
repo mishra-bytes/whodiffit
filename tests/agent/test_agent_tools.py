@@ -15,6 +15,7 @@ from table_api import TableApi, with_headers
 
 from whodiffit.agent.tools import MOST_CHARACTERS, Tools, server_of
 from whodiffit.db import open_database
+from whodiffit.past_cases import PastCases
 from whodiffit.reader import save_sources
 from whodiffit.redact import Hidden
 from whodiffit.report import content_of, save_report
@@ -92,7 +93,7 @@ class Agent:
 def table(tmp_path, database):
     """A case whose API is a table: the answer for each set of headers with the failing value."""
 
-    def start(names, answer, *, groups=(), past_cases=False, **options):
+    def start(names, answer, *, groups=(), past_cases=None, **options):
         case = with_headers(*names, testable=options.pop("testable", None))
         change = case["change"]
         listed = [[f"/request/headers/x-{name}" for name in group] for group in groups]
@@ -283,7 +284,7 @@ def test_a_page_can_be_read_when_the_rest_became_shorter(tmp_path, database):
 @pytest.fixture
 def small(table, database):
     """Three differences, a proposed cause, six quotes, and an older case with the same names."""
-    agent = table("abc", all_good, past_cases=True)
+    agent = table("abc", all_good, past_cases=PastCases())
     files = [(f"logs/q{n}.log", f"red{n}") for n in range(1, 7)]
     save_sources(database, agent.started.case_id, files)
     for number in range(1, 7):
@@ -1024,7 +1025,7 @@ def test_the_tools_that_are_offered_have_a_strict_schema(table):
 
 
 def test_past_cases_are_offered_only_if_they_are_allowed(table):
-    agent = table("a", all_good, past_cases=True)
+    agent = table("a", all_good, past_cases=PastCases())
     assert "find_past_cases" in {tool.name for tool in agent.offered()}
     assert agent("find_past_cases")["cases"] == []
 

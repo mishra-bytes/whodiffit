@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from whodiffit.compare import MISSING, Unit, differences_between, find
 from whodiffit.db import Database
+from whodiffit.past_cases import PastCases
 from whodiffit.reader import Quote, around, save_evidence, search, text_at
 from whodiffit.redact import Hidden
 from whodiffit.report import not_explored
@@ -142,7 +143,7 @@ class Tools:
         self,
         started: Started,
         database: Database,
-        past_cases: bool = False,
+        past_cases: PastCases | None = None,  # None if the user did not allow any
         files: Sequence[Hidden] = (),  # the names of those that the user allowed
     ):
         self._started = started
@@ -151,7 +152,10 @@ class Tools:
         self._case_id = started.case_id
         self._hider = started.access.hider
         self._files = [name.text for name in files]
-        self._names = [name for name in TOOLS if past_cases or name != "find_past_cases"]
+        self._past_cases = past_cases
+        self._names = [
+            name for name in TOOLS if past_cases is not None or name != "find_past_cases"
+        ]
         self._rows = database.select("differences", case_id=self._case_id)
         # The same order as in the report.
         numbers = {each.path: n for n, each in enumerate(started.differences, start=1)}
@@ -371,7 +375,14 @@ class Tools:
     # --- find_past_cases
 
     def _find_past_cases(self, inputs: FindPastCases) -> dict[str, Any]:
-        return self._with_limits({"cases": [], "more_cases": 0})
+        allowed = self._past_cases
+        return self._with_limits(
+            {
+                "cases": [each.content for each in allowed.allowed],
+                "more_cases": allowed.more,
+                "names_in_brackets": "They stand for hidden values of that case, not of this one.",
+            }
+        )
 
     # --- suggest_cause
 
