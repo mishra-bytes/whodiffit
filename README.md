@@ -4,7 +4,7 @@
 
 `whodiffit` is an open-source AI agent that finds why an API integration works in one setup but fails in another.
 
-> **Status:** Early development. The search without AI works from the command line. The AI agent is connected to Claude Haiku 5.5, but so far it was tested only with prepared replies, never with the real model. The web page is not built yet. [What's new](CHANGELOG.md) lists the changes of each version.
+> **Status:** Early development. The search without AI works from the command line. The AI agent is connected to Claude Haiku 5.5, but so far it was tested only with prepared replies, never with the real model. A local web page shows the saved cases, but does not update itself yet. [What's new](CHANGELOG.md) lists the changes of each version.
 
 ## The problem
 
@@ -41,7 +41,7 @@ The agent cannot approve its own answer. A separate test runner labels each find
 - [x] SQLite database of past cases (used by the agent, if you allow it)
 - [x] Report writer
 - [x] Command line
-- [ ] Local web page
+- [x] Local web page that only reads
 - [x] Practice API with planted faults
 
 ## Try it with a sample case
@@ -81,6 +81,7 @@ The report names the cause, how it was proven, and what was put back afterwards.
 | `uv run whodiffit run FOLDER --no-ai` | Finds the cause without AI, and writes a report |
 | `uv run whodiffit run FOLDER` | The same, with the AI agent |
 | `uv run whodiffit report NUMBER` | Shows the saved report of a case |
+| `uv run whodiffit web` | Opens a local web page with all cases and their reports. It only reads, and stops with Ctrl-C. |
 | `uv run whodiffit restore NUMBER` | If a run was cut off while something was changed: shows what to put back, and then checks it |
 
 Cases are saved in `~/.whodiffit`, on your computer only.
@@ -104,6 +105,7 @@ If you have finished cases with the same API, endpoint, status and error code, `
 - Tests run only in environments you approve.
 - Requests that change data need your approval.
 - Secrets are removed before anything is sent to an AI model.
+- The web page can be reached only from your own computer, loads nothing from the internet and changes nothing. Another person who is signed in to the same computer at the same time could open it, so use `report` on a shared computer.
 
 ## Updating
 

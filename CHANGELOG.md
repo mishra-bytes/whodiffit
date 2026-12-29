@@ -2,6 +2,22 @@
 
 The AI agent is not proven with a real AI model yet. Until it is, use `--no-ai`.
 
+## 0.1.3
+
+**New**
+
+- **A local web page.** `whodiffit web` opens a list of all cases, and a page for each case: its causes, the four tests that prove each one, the report word for word, and the steps of the AI agent. It can be reached only from your own computer, loads nothing from the internet and changes nothing.
+- **Upgrades keep your cases.** If a later version changes how cases are saved, `run` and `restore` upgrade them and keep a copy first. If that fails, nothing is changed.
+- **Two sample cases** in `examples/`, with made-up data. The first one explains the fields of `case.toml`.
+- **A longer README:** all commands, your own case, updating, and reporting a security problem.
+- **An installation check.** Every change is tested as a package in an empty environment.
+
+**Corrected**
+
+- With a full disk, healthy cases were called damaged, and `run` offered to start a new record. It now says that nothing can be written, and changes nothing.
+
+**Not finished:** the page of a running case does not update itself. Load it again to see what is new.
+
 ## 0.1.2
 
 **New**
