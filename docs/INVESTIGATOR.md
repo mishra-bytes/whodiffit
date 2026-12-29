@@ -362,7 +362,7 @@ So 2 dollars covers a normal case either way, and a long case only if the provid
 
 ## 9. Choosing the AI provider
 
-The provider is not chosen yet. The model must have all of these:
+whodiffit uses Claude Haiku 5.5 of Anthropic. The model must have all of these:
 
 - tool calls with checked inputs
 - a hard limit on output that includes hidden reasoning

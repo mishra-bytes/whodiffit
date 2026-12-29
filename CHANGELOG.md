@@ -1,0 +1,25 @@
+# What's new
+
+The AI agent is not proven with a real AI model yet. Until it is, use `--no-ai`.
+
+## 0.1.1
+
+**New**
+
+- **The AI agent.** It reads the differences, logs and documents, suggests causes and asks for tests. It uses Claude Haiku 5.5. So far it was tested only with prepared replies, **never with the real model**.
+- **Hard limits on money.** The highest possible cost of each AI call is reserved before it is sent. A case can cost at most $2.
+- **A search in logs and documents**, with the file and line of each quote.
+- **A scoring program** that compares the agent, one AI prompt, and the search without AI.
+- **The key of the AI provider is kept apart.** It is refused in every request to the tested API, and hidden in everything that is saved, shown or sent.
+
+**Corrected since 0.1.0**
+
+- **Secrets could be saved or shown in part.** This was possible in text with JSON in it, for IDs with accents, after unusual sign-in words, and for the IDs under `resources`. The details are in the README under "Known limits". If you used 0.1.0 with such an API, treat its saved cases and reports as if they held secrets.
+- **Ctrl-C could very rarely leave a setting changed.** It now waits until what is being saved is complete. If something may still be changed, whodiffit names it and shows the command that helps you to put it back.
+- A log that cannot be read is now found before the first request is sent.
+
+**Not built yet:** past cases and the web page.
+
+## 0.1.0
+
+Compares a working and a failing setup, searches for the cause without AI, proves it with repeated tests in both directions, undoes every change and writes a report.
