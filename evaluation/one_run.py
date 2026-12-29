@@ -108,10 +108,12 @@ class Record:
     seconds: float
     failure: str | None = None  # why the scoring program itself could not finish this run
     requests: int = 0
+    experiment_requests: int = 0  # those that are not part of a starting check
     ai_calls: int = 0
     calls_without_usage: int = 0  # their highest cost is in `cost`, and `tokens` has nothing
     refusals: int = 0  # replies that the provider itself refused to finish
     tokens: dict[str, int] = field(default_factory=dict)
+    tools: dict[str, int] = field(default_factory=dict)  # how often the agent called each one
     end: str | None = None  # how the case ended
     stop_reason: str | None = None
     answer: dict[str, Any] | None = None
@@ -175,6 +177,7 @@ def run_once(
             for row in database.select("steps", kind="reply")
             if row["content_json"] is not None
         ]
+        kinds = {test["id"]: test["kind"] for test in database.select("tests")}
         record = Record(
             practice.name,
             practice.answer.kind,
@@ -184,10 +187,15 @@ def run_once(
             cost,
             0,  # known only when everything has stopped
             requests=requests,
+            experiment_requests=sum(
+                kinds.get(sent["test_id"], "start") != "start"
+                for sent in database.select("requests")
+            ),
             ai_calls=calls,
             calls_without_usage=calls - sum(bool(each.get("usage")) for each in replies),
             refusals=sum(each.get("stop", "").startswith("refusal") for each in replies),
             tokens=dict(sum((Counter(each.get("usage", {})) for each in replies), Counter())),
+            tools=dict(Counter(call["tool"] for each in replies for call in each.get("calls", []))),
             end=case["state"],
             stop_reason=case["stop_reason"],
             answer={

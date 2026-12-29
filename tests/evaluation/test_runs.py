@@ -83,6 +83,15 @@ def test_all_development_cases_give_the_numbers_worked_out_by_hand(tmp_path):
     # Only the starting checks. Case 7 creates an order, which is removed after each reading.
     checks = {each.case: each.requests for each in records if each.version == 1}
     assert {name for name, count in checks.items() if count != 16} == {"case-007"}
+    for each in records:
+        started = each.requests - each.experiment_requests
+        # The search and the agent check the two unchanged setups as version 1 does.
+        assert started >= checks[each.case], (each.case, each.version)
+        assert (each.experiment_requests > 0) == (each.version != 1), (each.case, each.version)
+    agent = [each.tools for each in records if each.version == 3]
+    assert sum(tools["compare_setups"] for tools in agent) == 14
+    # Six proofs, and eight searches: in the seven wrong cases, and in case 5, which has no cause.
+    assert sum(tools["run_test"] for tools in agent) == 6 + 8
 
     text = markdown_of(plan, summary, "PC-7", "2026-12-29")
     assert "| Correct diagnosis | 50.0% (" in text and "not applicable" in text
