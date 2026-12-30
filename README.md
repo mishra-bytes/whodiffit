@@ -158,6 +158,8 @@ Two checks with the real AI model (Claude Haiku 5.5) compared three ways to find
 
 Each case ran three times with each of them. A diagnosis is correct only if it names exactly the cause, without extra settings. If a case has several independent causes, one of them or all together are correct. In a few cases the cause is hidden at the API provider. There, only the answer "none of these differences" is correct.
 
+**Which code was measured:** the first check ran from commit `f264dfc` (version 0.1.3), the second from commit `08b162c` (version 0.1.4). Fixes to past cases, the web page, the sample case and the scoring reports came after it, in 0.2.0. They do not change these results: no run used past cases, and the reports made again from the saved runs show the same numbers.
+
 **The same 14 cases, before and after a correction.** In the first check, 8 of the 42 runs of the agent stopped early, all because of one unclear error message. The second check ran after this was corrected.
 
 | 14 cases, 42 runs each | One AI prompt | Search without AI | AI agent |

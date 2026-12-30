@@ -6,7 +6,9 @@ The AI agent works with the real AI model, but it is not better than the search 
 
 **The AI agent is measured with the real AI model**, on the first 14 practice cases and on 40 harder ones. The results and what they do not show are in the README under "How well it works". On the harder cases, the search without AI gave the correct diagnosis in 96 of 120 runs, the agent in 78, and one AI prompt in 37. Every change labelled Verified (114 by the search, 146 by the agent) really repaired one setup and broke the other. But 41 of the agent's 146 held extra settings that are not part of the cause, and in 7 runs this was the final answer.
 
-**Corrected**
+These results come from commit `08b162c` (version 0.1.4). The corrections below came after it and do not change them.
+
+**Corrected after the check**
 
 - The empty web page suggested a command that uses the paid AI. It now suggests the search without AI.
 - Two different failures could count as the same for past cases, if neither named an error code. Such cases are no longer offered.
