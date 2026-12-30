@@ -212,8 +212,8 @@ def freeze(plan: Plan, model: Model | None, results: Path) -> None:
     refuse_changes(settings, results)
 
 
-def check_finished(plan: Plan, results: Path) -> None:
-    """The same for a start that runs nothing. It asks for no key, so the model is not known."""
+def check_settings(plan: Plan, results: Path) -> None:
+    """The same before a report. Then the model may not be known, because no key was asked for."""
     settings = json.loads(json.dumps(settings_of(plan, None)))
     refuse_changes({name: settings[name] for name in settings if name != "model"}, results)
 

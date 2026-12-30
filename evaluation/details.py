@@ -31,8 +31,8 @@ def outcome(run: Record) -> Literal["correct", "wrong", "unavailable"]:
 def details_of(plan: Plan, records: Runs) -> str:
     finished = [each for each in records if each.state == "finished"]
     by_version = {v: [r for r in finished if r.version == v] for v in plan.versions}
-    missing = Counter(version for _, _, version in plan.slots())
-    missing.subtract(Counter(r.version for r in finished))
+    done = {(r.repeat, r.case, r.version) for r in finished}
+    missing = Counter(slot[2] for slot in plan.slots() if slot not in done)
     failed = Counter(r.version for r in records if r.state != "finished")
     names = [f"{version}. {VERSION_NAMES[version]}" for version in plan.versions]
 
@@ -45,8 +45,9 @@ def details_of(plan: Plan, records: Runs) -> str:
         "are no validation with real failures of real APIs.",
         "## Diagnosis",
         "Whether the diagnosis is right, proven or not. If the cause is hidden at the provider, "
-        "only naming none is right. Unavailable means that the run named none although there is "
-        "one. Not firm means that it named one, or none, without calling it certain.",
+        "only naming none is right. Unavailable means that the run gave no answer. An AI prompt "
+        "that wrongly says that no difference is the cause is wrong. Not firm means that the "
+        "answer was not called certain.",
         table(
             ["Runs", *names],
             rows(
@@ -106,9 +107,7 @@ def details_of(plan: Plan, records: Runs) -> str:
         "Only cases in which the search without AI and whodiffit both proved a right cause, and "
         "only the runs that did. A run that proves nothing can be short, so it is no saving. The "
         "runs of a case are averaged first.",
-        "Runs are missing, so nothing is compared."
-        if any(missing.values())
-        else same_result(finished),
+        "Runs are missing, so nothing is compared." if missing else same_result(finished),
         "## Every case",
         "Each line holds all finished runs of one case with one version.",
         table(

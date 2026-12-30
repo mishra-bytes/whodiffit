@@ -510,6 +510,26 @@ def test_the_saved_settings_depend_on_the_stress_cases_only_if_they_run():
     assert load_practice_case("development", "stress-001").fault_file == ROOT / case
 
 
+def test_a_stop_by_hand_writes_no_report_for_other_cases(tmp_path, no_check, monkeypatch):
+    sets = {"development": ["case-001", "case-002"], "stress": ["stress-001"]}
+    monkeypatch.setattr(commands, "names_of", sets.get)
+    monkeypatch.setattr(commands, "model_and_key", lambda: (ScriptedModel(), "made-up"))
+    monkeypatch.setattr(commands.screen, "ask", lambda _: True)
+    plan = Plan("development", ("case-001", "case-002", "stress-001"), (1, 2, 3), 3,
+                Budget(900_000_000, 600_000))  # fmt: skip
+    with pytest.raises(KeyboardInterrupt):
+        run_all(plan, ScriptedModel(), tmp_path, run=FakeRuns(errors={13: KeyboardInterrupt()}))
+    sets["development"].pop()
+
+    def stopped(*_: Any) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(commands, "run_all", stopped)
+    with pytest.raises(ScoringFailed, match="changed after the first run started: cases"):
+        commands.check(tmp_path, 900, 10_000)
+    assert not (tmp_path / "report-development.md").exists()
+
+
 def test_a_change_between_two_runs_stops_the_scoring(tmp_path, no_check, monkeypatch):
     plan = Plan("development", ("case-001",), (3,), 3, PLENTY)
     runs = FakeRuns()
@@ -694,7 +714,9 @@ def test_the_details_count_every_run_of_every_case():
         assert line in text, line
     assert "no validation with real failures of real APIs" in text
     assert "fewer requests" not in text and "Runs are missing, so nothing is compared." in text
-    assert "fewer requests" in details_of(TWO, [replace(r, requests=9) for r in all_runs(TWO)])
+    complete = [replace(r, requests=9) for r in all_runs(TWO)]
+    assert "fewer requests" in details_of(TWO, complete)
+    assert "fewer requests" not in details_of(TWO, [*complete[:-1], complete[2]])  # one twice
 
 
 def test_requests_are_compared_only_where_both_proved_a_right_cause():

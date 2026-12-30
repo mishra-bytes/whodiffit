@@ -20,7 +20,7 @@ from evaluation.schedule import (
     SETTINGS,
     Budget,
     Plan,
-    check_finished,
+    check_settings,
     confirm_cost,
     named_records_in,
     records_in,
@@ -127,10 +127,11 @@ def check(
         except KeyboardInterrupt:
             ended = "It was stopped by hand. The same command goes on with the missing runs."
     else:
-        check_finished(plan, results)  # with other cases, the same runs would give another result
         ended = None
-    screen.show(ended or "All runs are finished.")
     if records := records_in(results):
+        check_settings(plan, results)  # with other cases, the same runs would give another result
+    screen.show(ended or "All runs are finished.")
+    if records:
         name = json.loads((results / SETTINGS).read_text("utf-8"))["model"][1]
         for group, cases in groups.items():  # never one average of easy and difficult cases
             part = replace(plan, case_set=group, cases=cases)
