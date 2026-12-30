@@ -44,8 +44,9 @@ def details_of(plan: Plan, records: Runs) -> str:
         "All cases are made up, and the API is the practice API on this computer. These numbers "
         "are no validation with real failures of real APIs.",
         "## Diagnosis",
-        "Whether the named cause is right, proven or not. Unavailable means that the run named no "
-        "cause. Not firm means that it named one, or none, without calling it certain.",
+        "Whether the diagnosis is right, proven or not. If the cause is hidden at the provider, "
+        "only naming none is right. Unavailable means that the run named none although there is "
+        "one. Not firm means that it named one, or none, without calling it certain.",
         table(
             ["Runs", *names],
             rows(
@@ -91,7 +92,7 @@ def details_of(plan: Plan, records: Runs) -> str:
                         "Requests in experiments",
                         lambda runs: sum(r.experiment_requests for r in runs),
                     ),
-                    ("Agent looked something up", lambda runs: sum(map(looks, runs))),
+                    ("Agent asked to look something up", lambda runs: sum(map(looks, runs))),
                     (
                         "Agent asked for a test",
                         lambda runs: sum(r.tools.get("run_test", 0) for r in runs),
@@ -105,7 +106,9 @@ def details_of(plan: Plan, records: Runs) -> str:
         "Only cases in which the search without AI and whodiffit both proved a right cause, and "
         "only the runs that did. A run that proves nothing can be short, so it is no saving. The "
         "runs of a case are averaged first.",
-        same_result(finished),
+        "Runs are missing, so nothing is compared."
+        if any(missing.values())
+        else same_result(finished),
         "## Every case",
         "Each line holds all finished runs of one case with one version.",
         table(

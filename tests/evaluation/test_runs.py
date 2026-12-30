@@ -686,13 +686,15 @@ def test_the_details_count_every_run_of_every_case():
         "| Tokens: reused | 0 | 0 | 1,000 |",
         "| Requests in starting checks | 300 | 96 | 80 |",
         "| Requests in experiments | 0 | 204 | 170 |",
-        "| Agent looked something up | 0 | 0 | 3 |",
+        "| Agent asked to look something up | 0 | 0 | 3 |",
         "| Agent asked for a test | 0 | 0 | 3 |",
         "| case-007 | One cause | 3 | 2 | 1 | 1 | 0 | 1 | 3 | 1 | 1 | 1 | 5 | 1,004 | 7 | 32 | 68 "
         "| $0.001234 | 2 |",
     ):
         assert line in text, line
     assert "no validation with real failures of real APIs" in text
+    assert "fewer requests" not in text and "Runs are missing, so nothing is compared." in text
+    assert "fewer requests" in details_of(TWO, [replace(r, requests=9) for r in all_runs(TWO)])
 
 
 def test_requests_are_compared_only_where_both_proved_a_right_cause():
