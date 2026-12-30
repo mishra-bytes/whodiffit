@@ -540,7 +540,8 @@ def test_a_step_that_was_cut_off_is_named_once_there_is_a_report(tmp_path, datab
 
 def test_without_any_case_the_page_says_how_to_start(empty_home_folder):
     with web_page() as page:
-        assert "There is no case yet" in page.get("/").text
+        text = page.get("/").text
+        assert "There is no case yet" in text and "--no-ai" in text  # the AI costs money
         assert page.get("/cases/1").status == 404
     assert not (empty_home_folder / ".whodiffit").exists()  # nothing was made
 
