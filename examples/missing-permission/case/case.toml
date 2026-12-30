@@ -42,6 +42,7 @@ ignores_capitals = false
 # The name of an environment variable. Never write the credential itself into this file. It is sent
 # as "Authorization: Bearer ...". For another way, add this inside the brackets, for example:
 #   place = "header", field = "X-API-Key", format = "{credential}"
+#   format = "Basic", user_name = "shop-7001"
 credential = { name = "CUSTOMER_A_TOKEN" }
 
 [targets.failing]
@@ -57,7 +58,8 @@ status = 200
 exists = ["/orders"]
 
 # Exactly the failure that you are looking for. Any other reply is "unclear" and proves nothing.
-# `body` compares a value in the reply. If no reply comes at all, write only `timeout = true`.
+# `body` compares a value in the reply. A failure without any reply, `timeout = true`, cannot be
+# used yet, because failing.json needs a last reply.
 [failure]
 status = 403
 body = { "/code" = "permission_missing" }
