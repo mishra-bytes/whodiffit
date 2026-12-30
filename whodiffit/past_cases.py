@@ -42,8 +42,6 @@ def matching_cases(database: Database, case_id: int, hider: Hider) -> tuple[list
     same = {name: this[name] for name in SAME}
     if any(isinstance(value, Hidden) and has_hidden_value(value.text) for value in same.values()):
         return [], 0  # the same name can stand for another value there, so nobody can compare them
-    if same["failure_code"] is None or same["failure_code"].text == "{}":
-        return [], 0  # the case names no error code, only that something is in the reply
     found = database.select("cases", state="finished", **same)
     found = sorted((row for row in found if row["id"] != case_id), key=newest_last)[::-1]
     return [past_case(database, row, hider) for row in found[:MOST_CASES]], len(found)

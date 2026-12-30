@@ -333,6 +333,9 @@ def save_case(
     # `hidden_values` is left out, because one that is short would be saved as it is.
     saved_rules = json.loads(rules.model_dump_json(by_alias=True, exclude={"hidden_values"}))
     saved_rules["repeat_rules"] = RULES
+    must_have: dict[str, Any] = dict(rules.failure_check.body)
+    if rules.failure_check.exists:
+        must_have["exists"] = sorted(rules.failure_check.exists)
     with database.transaction():
         database.update(
             "cases",
@@ -342,10 +345,9 @@ def save_case(
             api=hider.hide(rules.api),
             endpoint=hider.hide(rules.endpoint),
             failure_status=rules.failure_check.status,
-            # The exact values that the reply must have, such as `{"/code": "access_denied"}`.
-            failure_code=hider.hide_json(
-                json.loads(json.dumps(rules.failure_check.body, sort_keys=True))
-            ),
+            # What the reply must have, such as `{"/code": "access_denied"}`. A place starts with a
+            # `/`, so `exists` is never one.
+            failure_code=hider.hide_json(json.loads(json.dumps(must_have, sort_keys=True))),
             rules_json=hider.hide_json(saved_rules),
         )
         setup_ids = {
