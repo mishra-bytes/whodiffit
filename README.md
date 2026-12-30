@@ -202,7 +202,7 @@ Each case ran three times with each of them. A diagnosis is correct only if it i
 
 In the other runs with extra settings, a smaller Verified change followed that was exactly the cause. In these 7 runs, the requests ran out first. Their reports say "Verified, may not be minimal". The table of the 40 harder cases counts them as wrong diagnoses.
 
-**What this does not show.** All cases are made up. The first 14 were used while whodiffit was built. The 40 harder ones were written for this project before whodiffit ran on them, so they are not an independent test either. The results say nothing certain about failures of real APIs. That nothing was wrongly labelled Verified does not mean that it cannot happen. A separate set of 56 new cases will be scored before version 1.0.0.
+**What this does not show.** All cases are made up. The first 14 were used while whodiffit was built. The 40 harder ones were written for this project before whodiffit ran on them, so they are not an independent test either. The results say nothing certain about failures of real APIs. That nothing was wrongly labelled Verified does not mean that it cannot happen. A separate set of 56 new cases will be scored before version 1.0.0. That result will sort every Verified change in the same way: exactly the cause, with extra settings, only a part of the cause, or a wrong one, for all of them and for the last one of each run. The rule for "wrongly labelled Verified" stays the same.
 
 ## Who it is for
 
