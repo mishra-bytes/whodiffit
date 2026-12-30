@@ -1,6 +1,14 @@
 # What's new
 
-The AI agent works with the real AI model, but it is not shown to be better than the search without AI yet. If in doubt, use `--no-ai`.
+The AI agent works with the real AI model, but it is not better than the search without AI. Start with `--no-ai`.
+
+## 0.2.0
+
+**The AI agent is measured with the real AI model**, on the first 14 practice cases and on 40 harder ones. The results and what they do not show are in the README under "How well it works". On the harder cases, the search without AI named the right cause in 96 of 120 runs, the agent in 78, and one AI prompt in 37. Every change labelled Verified (114 by the search, 146 by the agent) really repaired one setup and broke the other. But 41 of the agent's 146 held extra settings that are not part of the cause, and in 7 runs this was the final answer.
+
+**Corrected:** The empty web page suggested a command that uses the paid AI. It now suggests the search without AI.
+
+**Reviews.** Reading logs and documents, the loop of the AI agent, and past cases had fresh internal reviews. They had no external independent review.
 
 ## 0.1.4
 
@@ -65,8 +73,8 @@ Cases saved by earlier versions are not found, because the error code was not sa
 
 **Corrected since 0.1.0**
 
-- **Secrets could be saved or shown in part.** This was possible in text with JSON in it, for IDs with accents, after unusual sign-in words, and for the IDs under `resources`. The details are in the README under "Known limits". If you used 0.1.0 with such an API, treat its saved cases and reports as if they held secrets.
-- **Ctrl-C could very rarely leave a setting changed.** It now waits until what is being saved is complete. If something may still be changed, whodiffit names it and shows the command that helps you to put it back.
+- **Secrets could be saved or shown in part** in text with JSON in it, such as a plain-text reply. This happened if the secret was in a list or an object, or if it had a quotation mark in it and the JSON was itself inside a text. It could also show an ID with accents, if the letters were stored in the other of the two Unicode forms, the key after an unusual sign-in word, such as `Authorization: ApiKey ...`, a password that starts with a word such as `true-`, and a known value that a web address writes in an unusual way. The IDs under `resources` in `case.toml` were never hidden. If any of this fits your API, treat the cases and reports saved by 0.1.0 as if they held secrets.
+- **Ctrl-C could very rarely leave a setting changed**, if it was pressed in the instant in which something was saved during a test. It now waits until that is complete. If something may still be changed, whodiffit names it and shows the command that helps you to put it back.
 - A log that cannot be read is now found before the first request is sent.
 
 **Not built yet:** past cases and the web page.
