@@ -1,4 +1,5 @@
-# To use a line that starts with `# ` and a field, take the `# ` away.
+# To use a line that starts with `# ` and a field, take the `# ` away. The names in these lines are
+# only examples, so write your own.
 
 # How this case is called in lists and in the report.
 name = "Customer 7002 cannot list orders"
