@@ -107,7 +107,7 @@ Copy `examples/missing-permission/case` into `my-cases/`, which Git ignores, and
 
 - `working.json`: the settings, the request and the last reply of the setup that works
 - `failing.json`: the same for the setup that fails
-- `case.toml`: the addresses, how to tell a pass from the failure, and what may be changed. The [sample](examples/missing-permission/case/case.toml) explains every field.
+- `case.toml`: the addresses, how to tell a pass from the failure, and what may be changed. The [sample](examples/missing-permission/case/case.toml) explains the fields that most cases need.
 
 Delete the sample's files in `logs/` and `docs/`, or put your own there. Then run `whodiffit check` on the folder. It sends nothing, and tells you what is missing.
 
@@ -117,7 +117,7 @@ Delete the sample's files in `logs/` and `docs/`, or put your own there. Then ru
 
 ## With the AI agent
 
-This part costs money. A case stops before the AI use that whodiffit measures can cost more than $2. You can change this limit in `case.toml`, and it is not a promise about the bill of the provider. In the checks with made-up cases, a case cost half a cent on average and one cent at most. Set `ANTHROPIC_API_KEY` to a key of the Anthropic API and leave out `--no-ai`. Before anything is sent to the AI model, `whodiffit` hides the secrets, shows you what it would send, and asks you.
+This part costs money. A case stops before the AI use that whodiffit measures can cost more than $2. You can change this limit in `case.toml`, and it is not a promise about the bill of the provider. In the checks with made-up cases, a case cost half a cent on average, and none cost much more than one cent. Set `ANTHROPIC_API_KEY` to a key of the Anthropic API and leave out `--no-ai`. Before anything is sent to the AI model, `whodiffit` hides the secrets, shows you what it would send, and asks you.
 
 If you have finished cases with the same API, endpoint, status and error code, `whodiffit` asks whether the agent may see them. This is off unless you say yes, because an old case can hold data of another customer. You see the newest five by name and date, can read what would be sent, and choose each one. An old case is only a hint. It never proves anything.
 
@@ -145,7 +145,7 @@ Please do not open a public issue. [Report it in private on GitHub](https://gith
 - If you press Ctrl-C while a setting is just being put back, whodiffit does not send that request twice. The setting can then stay changed, and `whodiffit restore` helps you to put it back.
 - The search in logs finds a letter with one accent whether or not you type the accent. It finds a letter with two accents, or a word right next to a new emoji, only as it is written in the file.
 - **A failure without any reply, such as a timeout, cannot be investigated yet.** The case needs a last reply from both setups.
-- Past cases are found only by an exact match, and only if the case names an error code in the reply. A case that was saved by a version before 0.1.2 is not found, because the error code was not saved with it.
+- Past cases are found only by an exact match, and everything that the failure must have in its reply has to be the same. A case that was saved by a version before 0.1.2 is not found, because the error code was not saved with it.
 - It cannot prove a cause that it cannot change, such as a hidden setting at the API provider.
 
 ## How well it works
@@ -156,7 +156,7 @@ Two checks with the real AI model (Claude Haiku 5.5) compared three ways to find
 - **Search without AI:** `--no-ai`. The test runner tries the differences in a fixed order.
 - **AI agent:** whodiffit as described above.
 
-Each case ran three times with each of them. A diagnosis is correct only if it names exactly the cause, without extra settings. If a case has several independent causes, one of them or all together are correct. In a few cases the cause is hidden at the API provider. There, only the answer "none of these differences" is correct.
+Each case ran three times with each of them. A diagnosis is correct only if it is exactly one of the answers that were listed for the case before the runs, without extra settings. A case with several causes has several right answers. In a few cases the cause is hidden at the API provider, and then only "none of these differences" is right.
 
 **Which code was measured:** the first check ran from commit `f264dfc` (version 0.1.3), the second from commit `08b162c` (version 0.1.4). Fixes to past cases, the web page, the sample case and the scoring reports came after it, in 0.2.0. They do not change these results: no run used past cases, and the reports made again from the saved runs show the same numbers.
 

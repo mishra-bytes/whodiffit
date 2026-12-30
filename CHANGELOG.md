@@ -11,9 +11,9 @@ These results come from commit `08b162c` (version 0.1.4). The corrections below 
 **Corrected after the check**
 
 - The empty web page suggested a command that uses the paid AI. It now suggests the search without AI.
-- Two different failures could count as the same for past cases, if neither named an error code. Such cases are no longer offered.
+- Two different failures could count as the same for past cases, if they differed only in what `exists` asks for. Now this is compared too.
 - The sample case suggested `timeout = true` for a failure without a reply. Such a case is always refused. The sample and the README now say so.
-- The scoring program: it writes no report if a case was added, removed or changed after the runs, compares nothing while runs are missing, and takes a folder for the results that is named from the current one.
+- The scoring program: it writes no report if a case was added, removed or changed after the first run, compares nothing while runs are missing, and takes a folder for the results that is named from the current one.
 
 **Reviews.** Reading logs and documents, the loop of the AI agent, and past cases had fresh internal reviews. They had no external independent review.
 
