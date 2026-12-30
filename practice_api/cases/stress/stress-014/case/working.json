@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "receipt_footer": "long",
+    "risk_review": "standard",
+    "card_entry": "chip",
+    "order_limit": "10000"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-client": "kassa/7.1",
+      "accept-language": "de-DE",
+      "x-client-profile": "till"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "register": "R1",
+      "amount": 14990,
+      "currency": "EUR",
+      "method": "card"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-11401",
+      "item": "cup"
+    }
+  }
+}

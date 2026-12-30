@@ -1,0 +1,27 @@
+{
+  "settings": {},
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "page_size": "40",
+      "sort": "promised",
+      "state": "ready",
+      "direction": "backward",
+      "after": "",
+      "queue": "dispatch"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-display": "wall"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "page_not_available",
+      "message": "This page cannot be opened in the chosen order."
+    }
+  }
+}

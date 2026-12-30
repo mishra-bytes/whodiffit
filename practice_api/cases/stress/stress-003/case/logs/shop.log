@@ -1,0 +1,3 @@
+2026-12-05T10:21:30Z app INFO  cust-10301 POST /orders -> 201
+2026-12-05T10:44:02Z app ERROR cust-10302 POST /orders -> 409 order_on_hold
+2026-12-05T10:44:31Z app ERROR cust-10302 POST /orders -> 409 order_on_hold

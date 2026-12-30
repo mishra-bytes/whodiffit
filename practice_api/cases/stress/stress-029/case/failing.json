@@ -1,0 +1,28 @@
+{
+  "settings": {},
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "group": "month",
+      "closed_from": "2026-03-19",
+      "index": "closed",
+      "include_void": "yes",
+      "placed_from": "2026-03-01",
+      "until": "2026-05-31",
+      "view": "ledger"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-archive-reader": "scheduled"
+    }
+  },
+  "response": {
+    "status": 410,
+    "body": {
+      "status": 410,
+      "code": "history_out_of_range",
+      "message": "The selected history does not cover the start of this report."
+    }
+  }
+}

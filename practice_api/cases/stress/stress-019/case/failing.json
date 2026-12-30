@@ -1,0 +1,36 @@
+{
+  "settings": {
+    "data_centre": "mil",
+    "default_warehouse": "bcn-1",
+    "delivery_region": "north-east",
+    "webhooks": false
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "ca-ES",
+      "x-client": "bulk-import/1.4"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "city": "Barcelona",
+        "postcode": 8001,
+        "street": "Carrer Inventat 4",
+        "country": "ES"
+      },
+      "reference": "B-0241"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "no_warehouse_for_region",
+      "message": "No warehouse serves this delivery region."
+    }
+  }
+}

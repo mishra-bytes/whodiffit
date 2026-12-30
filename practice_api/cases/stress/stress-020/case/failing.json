@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "holiday_calendar": "ie",
+    "data_centre": "dub",
+    "region": "ie",
+    "time_zone": "Europe/Dublin",
+    "webhooks": false
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-IE",
+      "x-client": "partner-app/2.0"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "slot": "all_day",
+        "weekday": "monday",
+        "date": "2027-01-05"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "delivery_day_not_possible",
+      "message": "The delivery could not be booked."
+    }
+  }
+}

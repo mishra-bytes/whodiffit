@@ -1,0 +1,54 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [finish-build]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:  # Linux has only two cores, so its tests need two machines
+          - {os: ubuntu-latest, tests: runner agent}
+          - {os: ubuntu-latest, tests: slow others}
+          - {os: macos-latest, tests: runner agent slow others}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - name: The package works in an empty environment
+        run: sh tests/check_install.sh
+      - name: Keep the files of the tests in memory, because every save waits for the disk
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            diskutil erasevolume APFS tests "$(hdiutil attach -nomount ram://4194304 | xargs)"
+            echo "TMPDIR=/Volumes/tests" >> "$GITHUB_ENV"
+          else
+            echo "TMPDIR=/dev/shm" >> "$GITHUB_ENV"
+          fi
+      - name: The tests of this machine, in parts at the same time
+        run: |
+          runner="tests/runner tests/test_redact.py"
+          agent="tests/agent tests/evaluation"
+          slow="tests/test_crashed_runs.py tests/test_crashes.py tests/test_stress_cases.py tests/test_web.py"
+          others="tests"
+          for path in $runner $agent $slow; do others="$others --ignore=$path"; done
+          parts=()
+          for part in ${{ matrix.tests }}; do
+            uv run pytest ${!part} &
+            parts+=($!)
+          done
+          failed=0
+          for part in "${parts[@]}"; do wait "$part" || failed=1; done
+          exit "$failed"

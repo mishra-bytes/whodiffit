@@ -1,0 +1,15 @@
+part exact, seeds final from 9000000
+setting                    fault                trials   found%   refus%   drift%   limit%  F.final  F.label F.share%     late  min.cl%  min.tr%    F.min    reads      req      p95      max
+exact                      one cause              2000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0       67       67       72       74
+exact                      combined               2000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      133      133      148      150
+exact                      independent            2000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      119      119      128      130
+exact                      hidden by another      2000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0       70       70       86      108
+exact                      half-changed           2000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0       74       74       94      108
+exact                      xor with fixed         2000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0       71       71       88       94
+exact                      cause fixed            2000      0.0      0.0      0.0      0.0        0        0      n/a        0      0.0      0.0        0      440      440      440      440
+exact                      auto and manual        2000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      105      105      112      112
+exact                      auto or manual         2000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      105      105      112      112
+exact, 7 units             random, never hides    4000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      120      120      168      288
+exact, 7 units             random, any pattern    4000    100.0      0.0      0.0      0.0        0        0     0.00        0     67.6    100.0        0      129      129      238      456
+exact, right guess         one cause              2000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0       52       52       52       52
+exact, wrong guess         one cause              2000    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0       85       85       90       92

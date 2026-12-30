@@ -1,0 +1,34 @@
+{
+  "settings": {},
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-client": "van-till/4"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "round": "late",
+        "notice": "app"
+      },
+      "stock": {
+        "min_revision": 218,
+        "allow_split": false,
+        "hold_minutes": 45,
+        "pool": "van",
+        "day": "2026-08-17"
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "reservation_unavailable",
+      "message": "A reservation could not be offered for this order."
+    }
+  }
+}

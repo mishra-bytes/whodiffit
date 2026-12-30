@@ -1,0 +1,58 @@
+# Combined causes: The saved position cannot sort by promise time. Reversing the sort and position together leaves a backward scan with no anchor.
+matters = ["query.sort", "query.after", "query.direction"]
+
+[customers]
+working = { id = "cust-12401", token = "made-up-token-for-12401" }
+failing = { id = "cust-12402", token = "made-up-token-for-12402" }
+
+[differences]
+"query.page_size" = ["20", "40"]
+"query.sort" = ["placed", "promised"]
+"query.state" = ["open", "ready"]
+"query.direction" = ["forward", "backward"]
+"header.x-display" = ["bench", "wall"]
+"query.after" = [{ missing = true }, ""]
+
+[[rules]]
+when = { "query.after" = { missing = true }, "query.direction" = "backward" }
+status = 409
+code = "position_required"
+message = "No starting position was supplied for this direction."
+
+[[rules]]
+when = { "query.sort" = "promised", "query.after" = "" }
+status = 409
+code = "page_not_available"
+message = "This page cannot be opened in the chosen order."
+
+[[expected]]
+when = { "query.sort" = "placed", "query.after" = { missing = true }, "query.direction" = "forward" }
+
+[[expected]]
+when = { "query.sort" = "placed", "query.after" = { missing = true }, "query.direction" = "backward" }
+status = 409
+code = "position_required"
+
+[[expected]]
+when = { "query.sort" = "placed", "query.after" = "", "query.direction" = "forward" }
+
+[[expected]]
+when = { "query.sort" = "placed", "query.after" = "", "query.direction" = "backward" }
+
+[[expected]]
+when = { "query.sort" = "promised", "query.after" = { missing = true }, "query.direction" = "forward" }
+
+[[expected]]
+when = { "query.sort" = "promised", "query.after" = { missing = true }, "query.direction" = "backward" }
+status = 409
+code = "position_required"
+
+[[expected]]
+when = { "query.sort" = "promised", "query.after" = "", "query.direction" = "forward" }
+status = 409
+code = "page_not_available"
+
+[[expected]]
+when = { "query.sort" = "promised", "query.after" = "", "query.direction" = "backward" }
+status = 409
+code = "page_not_available"

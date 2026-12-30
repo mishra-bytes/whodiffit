@@ -1,0 +1,54 @@
+# Combined causes: Proofs on December shipments fall outside the trial. After 59 tested calls the preview is opened to everyone.
+matters = ["query.shipped_on", "query.include", "setting.proof_access"]
+answers = [
+    { gives = "right", times = 27 },
+    { gives = "unclear" },
+    { gives = "right", times = 31 },
+    { gives = "works" },
+]
+answers_start_again = false
+
+[customers]
+working = { id = "cust-13301", token = "made-up-token-for-13301" }
+failing = { id = "cust-13302", token = "made-up-token-for-13302" }
+
+[differences]
+"query.carrier" = ["local", "relay"]
+"query.include" = ["summary", "proofs"]
+"header.x-dashboard" = ["routes", "claims"]
+"query.page_size" = ["20", "50"]
+"setting.proof_access" = ["included", "trial"]
+"query.shipped_on" = ["2026-11-28", "2026-12-02"]
+"query.sort" = ["placed", "delivered"]
+
+[[rules]]
+when = { "query.shipped_on" = "2026-12-02", "query.include" = "proofs", "setting.proof_access" = "trial" }
+status = 403
+code = "history_unavailable"
+message = "This part of delivery history is unavailable."
+
+[[expected]]
+when = { "query.shipped_on" = "2026-11-28", "query.include" = "summary", "setting.proof_access" = "included" }
+
+[[expected]]
+when = { "query.shipped_on" = "2026-11-28", "query.include" = "summary", "setting.proof_access" = "trial" }
+
+[[expected]]
+when = { "query.shipped_on" = "2026-11-28", "query.include" = "proofs", "setting.proof_access" = "included" }
+
+[[expected]]
+when = { "query.shipped_on" = "2026-11-28", "query.include" = "proofs", "setting.proof_access" = "trial" }
+
+[[expected]]
+when = { "query.shipped_on" = "2026-12-02", "query.include" = "summary", "setting.proof_access" = "included" }
+
+[[expected]]
+when = { "query.shipped_on" = "2026-12-02", "query.include" = "summary", "setting.proof_access" = "trial" }
+
+[[expected]]
+when = { "query.shipped_on" = "2026-12-02", "query.include" = "proofs", "setting.proof_access" = "included" }
+
+[[expected]]
+when = { "query.shipped_on" = "2026-12-02", "query.include" = "proofs", "setting.proof_access" = "trial" }
+status = 403
+code = "history_unavailable"

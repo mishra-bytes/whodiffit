@@ -1,0 +1,242 @@
+name = "Most new orders of one shop are refused, and a few get through"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 2
+
+[limits]
+requests = 900
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-11801"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-11802"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 2
+most_checks = 2
+longest_effect_seconds = 1
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 422
+body = { "/code" = "order_not_confirmed" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/country"
+
+[[changes]]
+kind = "request"
+path = "/request/query/currency"
+
+[[changes]]
+kind = "server"
+path = "/settings/data_centre"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/data_centre" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/data_centre", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/data_centre", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/data_centre"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/data_centre" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/data_centre", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/data_centre", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/hook_field_names"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/hook_field_names" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_field_names", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_field_names", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/hook_field_names"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/hook_field_names" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_field_names", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_field_names", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/hook_retries"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/hook_retries" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_retries", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_retries", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/hook_retries"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/hook_retries" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_retries", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_retries", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/hook_signature"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/hook_signature" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_signature", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_signature", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/hook_signature"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/hook_signature" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_signature", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_signature", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/hook_time"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/hook_time" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_time", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_time", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/hook_time"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/hook_time" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_time", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_time", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/hook_wait_seconds"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/hook_wait_seconds" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_wait_seconds", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_wait_seconds", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/hook_wait_seconds"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/hook_wait_seconds" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_wait_seconds", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/hook_wait_seconds", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/webhooks"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/webhooks" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/webhooks", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/webhooks", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/webhooks"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/webhooks" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/webhooks", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/webhooks", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

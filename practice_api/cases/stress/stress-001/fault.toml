@@ -1,0 +1,67 @@
+# One cause: the failing client sends an empty on_behalf_of instead of leaving it out, although the role changed by the account merge looks guilty.
+matters = ["body.on_behalf_of", "setting.role", "header.x-api-version"]
+
+[customers]
+working = { id = "cust-10101", token = "made-up-token-for-10101" }
+failing = { id = "cust-10102", token = "made-up-token-for-10102" }
+
+[differences]
+"body.on_behalf_of" = [{ missing = true }, ""]
+"body.cost_centre" = ["0420", "420"]
+"query.notify" = ["true", "1"]
+"header.x-api-version" = ["2026-06", "2026-03"]
+"header.x-client" = ["portal/8.1", "portal/8.2"]
+"setting.role" = ["admin", "member"]
+"setting.orders_write" = ["all", "team"]
+"setting.spend_limit" = [500, "500"]
+"setting.tax_exempt" = [false, "false"]
+"setting.team" = ["purchasing", "purchasing-2"]
+"setting.linked_logins" = [1, 3]
+"setting.default_address" = ["addr-1", "addr-7"]
+"setting.single_sign_on" = [true, false]
+
+[[rules]]
+when = { "body.on_behalf_of" = "" }
+status = 403
+code = "order_not_allowed"
+message = "This account may not place this order."
+
+[[rules]]
+when = { "setting.role" = "member", "header.x-api-version" = "2026-06" }
+status = 403
+code = "approval_required"
+message = "This order needs an approval first."
+
+[[expected]]
+when = { "body.on_behalf_of" = { missing = true }, "setting.role" = "admin", "header.x-api-version" = "2026-06" }
+
+[[expected]]
+when = { "body.on_behalf_of" = { missing = true }, "setting.role" = "admin", "header.x-api-version" = "2026-03" }
+
+[[expected]]
+when = { "body.on_behalf_of" = { missing = true }, "setting.role" = "member", "header.x-api-version" = "2026-06" }
+status = 403
+code = "approval_required"
+
+[[expected]]
+when = { "body.on_behalf_of" = { missing = true }, "setting.role" = "member", "header.x-api-version" = "2026-03" }
+
+[[expected]]
+when = { "body.on_behalf_of" = "", "setting.role" = "admin", "header.x-api-version" = "2026-06" }
+status = 403
+code = "order_not_allowed"
+
+[[expected]]
+when = { "body.on_behalf_of" = "", "setting.role" = "admin", "header.x-api-version" = "2026-03" }
+status = 403
+code = "order_not_allowed"
+
+[[expected]]
+when = { "body.on_behalf_of" = "", "setting.role" = "member", "header.x-api-version" = "2026-06" }
+status = 403
+code = "order_not_allowed"
+
+[[expected]]
+when = { "body.on_behalf_of" = "", "setting.role" = "member", "header.x-api-version" = "2026-03" }
+status = 403
+code = "order_not_allowed"

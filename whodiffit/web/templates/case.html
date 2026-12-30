@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "parts.html" import label, report as shown_report %}
+{% set is_open = report is none %}
+{% block title %}Case {{ case.id }}{% endblock %}
+{% block script %}{% if is_open %}<script src="/static/page.js" defer></script>{% endif %}{% endblock %}
+{% block data %}{% if is_open %} data-case="{{ case.id }}" data-state="{{ case.state }}" data-last-step="{{ steps[-1].number if steps else 0 }}"{% endif %}{% endblock %}
+{% block main %}
+{% if is_open %}
+<p id="too-old" class="alarm" role="alert" hidden>whodiffit does not answer, so this page is no longer up to date. It keeps trying.</p>
+<p id="news" class="unseen" role="status"></p>
+<noscript><p>This page cannot update itself without JavaScript. Load it again to see what is new.</p></noscript>
+{% endif %}
+<p class="soft">Case {{ case.id }}</p>
+<h1{% if case.name %} class="data"{% endif %}>{{ case.name or "Case " ~ case.id }}</h1>
+<dl>
+{% if case.api %}<div><dt>API</dt><dd class="data">{{ case.api }}</dd></div>{% endif %}
+{% if case.endpoint %}<div><dt>Endpoint</dt><dd class="data">{{ case.endpoint }}</dd></div>{% endif %}
+<div><dt>State</dt><dd>{{ case.state | state_name }}</dd></div>
+<div><dt>Started</dt><dd>{{ case.started_at | moment }}</dd></div>
+</dl>
+{% if case.stop_reason %}<p class="alarm">{% if case.state != "refused" %}The case stopped early. {% endif %}{{ case.stop_reason }}</p>{% endif %}
+
+<section aria-labelledby="causes">
+<h2 id="causes">Causes</h2>
+<div id="cause-list"{{ " hidden" if not causes else "" }}>
+<p>A cause is Verified only if all four tests give the result that is needed, in two rounds.</p>
+<ol id="cause-rows" class="causes">
+{% for cause in causes %}
+<li>
+<div class="cause">
+<p>{{ label(cause.label) }} Cause {{ cause.id }}</p>
+{% for setting in cause.settings %}<p class="data">{{ setting }}</p>{% endfor %}
+{% if cause.reason %}<p class="soft">{{ cause.reason }}</p>{% endif %}
+</div>
+<dl class="proof">
+{% for field in cause.proof %}
+<div class="{{ field.is }}"><dt>{{ field.name }}</dt><dd>{{ field.result }}</dd></div>
+{% endfor %}
+</dl>
+</li>
+{% endfor %}
+</ol>
+</div>
+<p id="no-cause"{{ " hidden" if causes else "" }}>No cause was suspected{{ " yet" if case.state in ("running", "refused") else "" }}.</p>
+</section>
+
+{% if is_open %}
+<section id="test-part" aria-labelledby="tests"{{ " hidden" if not tests else "" }}>
+<h2 id="tests">Tests</h2>
+<div class="wide" tabindex="0" role="region" aria-label="Every test, in order">
+<table>
+<thead><tr>
+<th scope="col">Test</th><th scope="col">Kind</th><th scope="col">Setup</th>
+<th scope="col">Changed differences</th><th scope="col">State</th><th scope="col">Result</th>
+</tr></thead>
+<tbody id="test-rows">
+{% for test in tests %}
+<tr>
+<td>{{ test.id }}</td>
+<td>{{ test.kind }}{% if test.round %}, round {{ test.round }}{% endif %}</td>
+<td>{{ test.setup }}</td>
+<td>{{ test.differences | join(", ") or "nothing" }}</td>
+<td>{{ test.state }}{% if test.reason %}: {{ test.reason }}{% endif %}</td>
+<td>{{ test.result or "none" }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+{% endif %}
+
+<section aria-labelledby="report">
+<h2 id="report">Report</h2>
+{% if report is not none %}
+{{ shown_report(report) }}
+{% elif case.state == "refused" %}
+<p>The case has not started. Either it was refused, or whodiffit is waiting for your answer in the terminal.</p>
+{% elif case.state == "running" %}
+<p>The report is written when the case ends. If whodiffit is no longer running in the terminal, the case was cut off. Then this command writes the report:</p>
+<pre>whodiffit report {{ case.id }}</pre>
+{% else %}
+<p>The case has ended, but its report is not saved yet. If whodiffit is still running in the terminal, it writes the report soon. If not, this command writes it:</p>
+<pre>whodiffit report {{ case.id }}</pre>
+{% endif %}
+</section>
+
+{% if steps or is_open %}
+<section id="step-part" aria-labelledby="steps"{{ " hidden" if not steps else "" }}>
+<h2 id="steps">Steps of the AI agent</h2>
+<p>What the AI wrote is not checked and proves nothing.</p>
+<ol id="step-rows" class="steps">
+{% for step in steps %}
+<li>
+<details>
+<summary>{{ step.number }}. {{ step.title }}{% if step.tools %}: <span class="data">{{ step.tools }}</span>{% endif %}</summary>
+<pre tabindex="0">{{ step.text }}</pre>
+</details>
+</li>
+{% endfor %}
+</ol>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,6 @@
+2026-09-30T11:00:00Z cust-10001 GET /orders -> 200
+2026-09-30T11:00:01Z cust-10002 GET /orders -> 403 not_included
+2026-09-30T11:00:01Z cust-10002 GET /stock -> 200
+2026-09-30T11:00:02Z cust-10002 GET /products -> 200
+2026-09-30T11:12:47Z cust-10002 new release shop-app/5.1 installed
+2026-09-30T11:13:00Z cust-10002 GET /orders -> 403 not_included

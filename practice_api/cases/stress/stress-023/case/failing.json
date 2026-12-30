@@ -1,0 +1,40 @@
+{
+  "settings": {
+    "bundle_pack": "together"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-checkout": "mobile"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "bundle": {
+        "band": "cloth",
+        "sleeve": "print",
+        "units": 4,
+        "colour": "fern",
+        "series": "stacking-cups"
+      },
+      "delivery": {
+        "service": "locker",
+        "window": "evening",
+        "notice": "app",
+        "hold_days": 3,
+        "label": "full",
+        "collection": true
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "collection_unavailable",
+      "message": "This order has no collection offer."
+    }
+  }
+}

@@ -1,0 +1,66 @@
+# One setting hiding another: Partner references fail on the daily feed. An explicit daily header masks a retired default feed that would also reject native references.
+matters = ["query.reference", "header.x-feed", "setting.default_feed"]
+
+[customers]
+working = { id = "cust-13101", token = "made-up-token-for-13101" }
+failing = { id = "cust-13102", token = "made-up-token-for-13102" }
+
+[differences]
+"header.x-feed" = [{ missing = true }, "daily"]
+"query.batch" = ["morning", "late"]
+"setting.default_feed" = ["daily", "legacy"]
+"query.reference" = ["native", "partner"]
+"setting.show_labels" = [true, false]
+"query.page_size" = ["25", "35"]
+
+[[rules]]
+when = { "header.x-feed" = { missing = true }, "setting.default_feed" = "legacy", "query.reference" = "partner" }
+status = 409
+code = "schema_retired"
+message = "This feed no longer accepts that reference format."
+
+[[rules]]
+when = { "header.x-feed" = { missing = true }, "setting.default_feed" = "legacy" }
+status = 409
+code = "match_incomplete"
+message = "The selected batch could not be matched against this feed."
+
+[[rules]]
+when = { "query.reference" = "partner" }
+status = 409
+code = "match_incomplete"
+message = "The selected batch could not be matched against this feed."
+
+[[expected]]
+when = { "query.reference" = "native", "header.x-feed" = { missing = true }, "setting.default_feed" = "daily" }
+
+[[expected]]
+when = { "query.reference" = "native", "header.x-feed" = { missing = true }, "setting.default_feed" = "legacy" }
+status = 409
+code = "match_incomplete"
+
+[[expected]]
+when = { "query.reference" = "native", "header.x-feed" = "daily", "setting.default_feed" = "daily" }
+
+[[expected]]
+when = { "query.reference" = "native", "header.x-feed" = "daily", "setting.default_feed" = "legacy" }
+
+[[expected]]
+when = { "query.reference" = "partner", "header.x-feed" = { missing = true }, "setting.default_feed" = "daily" }
+status = 409
+code = "match_incomplete"
+
+[[expected]]
+when = { "query.reference" = "partner", "header.x-feed" = { missing = true }, "setting.default_feed" = "legacy" }
+status = 409
+code = "schema_retired"
+
+[[expected]]
+when = { "query.reference" = "partner", "header.x-feed" = "daily", "setting.default_feed" = "daily" }
+status = 409
+code = "match_incomplete"
+
+[[expected]]
+when = { "query.reference" = "partner", "header.x-feed" = "daily", "setting.default_feed" = "legacy" }
+status = 409
+code = "match_incomplete"

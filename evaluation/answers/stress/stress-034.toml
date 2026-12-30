@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/request/body/stock/min_revision"], ["/request/body/stock/hold_minutes"], ["/request/body/stock/min_revision", "/request/body/stock/hold_minutes"]]
+repairs = [["/request/body/stock/min_revision", "/request/body/stock/hold_minutes"]]

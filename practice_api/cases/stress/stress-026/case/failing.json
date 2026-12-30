@@ -1,0 +1,30 @@
+{
+  "settings": {
+    "pick_feed": "hourly"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "group": "bin",
+      "returns": "scanned",
+      "page_size": "50",
+      "stock_at": "10:17",
+      "pick_cutoff": "10:10",
+      "view": "reconcile",
+      "day": "2026-09-16"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-desk": "returns"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "snapshot_gap",
+      "message": "The reconciliation sheet has an incomplete interval."
+    }
+  }
+}

@@ -1,0 +1,133 @@
+name = "The year-end dispatch list will not open"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-12201"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-12202"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 422
+body = { "/code" = "dispatch_run_unavailable" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-report"
+
+[[changes]]
+kind = "request"
+path = "/request/query/route"
+
+[[changes]]
+kind = "request"
+path = "/request/query/page_size"
+
+[[changes]]
+kind = "request"
+path = "/request/query/include_closed"
+
+[[changes]]
+kind = "request"
+path = "/request/query/group_by"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "server"
+path = "/settings/day_rollover"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/day_rollover" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/day_rollover", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/day_rollover", body = { value = "{value}" } }
+wait_seconds = 0.6
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/day_rollover"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/day_rollover" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/day_rollover", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/day_rollover", body = { value = "{value}" } }
+wait_seconds = 0.6
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/holiday_labels"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/holiday_labels" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/holiday_labels", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/holiday_labels", body = { value = "{value}" } }
+wait_seconds = 0.6
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/holiday_labels"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/holiday_labels" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/holiday_labels", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/holiday_labels", body = { value = "{value}" } }
+wait_seconds = 0.6
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/week_calendar"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/week_calendar" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/week_calendar", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/week_calendar", body = { value = "{value}" } }
+wait_seconds = 0.6
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/week_calendar"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/week_calendar" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/week_calendar", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/week_calendar", body = { value = "{value}" } }
+wait_seconds = 0.6
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

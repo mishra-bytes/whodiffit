@@ -1,0 +1,52 @@
+# One setting hiding another: the XML export fails, except in the compatible mode, which only the new engine has. The engine cannot be changed.
+matters = ["setting.export_format", "header.x-compatible", "setting.engine"]
+
+[customers]
+working = { id = "cust-13001", token = "made-up-token-for-13001" }
+failing = { id = "cust-13002", token = "made-up-token-for-13002" }
+
+[differences]
+"setting.export_format" = ["csv", "xml"]
+"header.x-compatible" = ["off", "on"]
+"setting.engine" = ["new", "old"]
+"setting.region" = ["eu", "us"]
+"query.currency" = ["EUR", "USD"]
+
+[[rules]]
+when = { "setting.export_format" = "xml", "header.x-compatible" = "on", "setting.engine" = "new" }
+
+[[rules]]
+when = { "setting.export_format" = "xml" }
+status = 500
+code = "export_failed"
+message = "The list could not be made."
+
+[[expected]]
+when = { "setting.export_format" = "csv", "header.x-compatible" = "off", "setting.engine" = "new" }
+
+[[expected]]
+when = { "setting.export_format" = "csv", "header.x-compatible" = "off", "setting.engine" = "old" }
+
+[[expected]]
+when = { "setting.export_format" = "csv", "header.x-compatible" = "on", "setting.engine" = "new" }
+
+[[expected]]
+when = { "setting.export_format" = "csv", "header.x-compatible" = "on", "setting.engine" = "old" }
+
+[[expected]]
+when = { "setting.export_format" = "xml", "header.x-compatible" = "off", "setting.engine" = "new" }
+status = 500
+code = "export_failed"
+
+[[expected]]
+when = { "setting.export_format" = "xml", "header.x-compatible" = "off", "setting.engine" = "old" }
+status = 500
+code = "export_failed"
+
+[[expected]]
+when = { "setting.export_format" = "xml", "header.x-compatible" = "on", "setting.engine" = "new" }
+
+[[expected]]
+when = { "setting.export_format" = "xml", "header.x-compatible" = "on", "setting.engine" = "old" }
+status = 500
+code = "export_failed"

@@ -1,0 +1,4 @@
+09:05 cust-13201 manifest GET /orders 200
+09:12 cust-13202 manifest GET /orders 409 resume_conflict
+09:13 cust-13202 same saved scan also returned 200 once during retries
+09:20 shift note: The scanner pauses briefly when several readers sync at once.

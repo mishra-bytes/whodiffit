@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/settings/export_format"]]
+repairs = [["/settings/export_format"], ["/settings/engine"]]

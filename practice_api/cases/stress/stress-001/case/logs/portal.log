@@ -1,0 +1,4 @@
+2026-11-17T07:12:40Z portal INFO  cust-10101 POST /v1/customers/cust-10101/orders -> 201
+2026-11-17T08:03:11Z portal ERROR cust-10102 POST /v1/customers/cust-10102/orders -> 403 order_not_allowed
+2026-11-17T08:03:12Z portal INFO  cust-10102 GET /v1/customers/cust-10102/orders -> 200
+2026-11-17T08:09:55Z portal ERROR cust-10102 POST /v1/customers/cust-10102/orders -> 403 order_not_allowed

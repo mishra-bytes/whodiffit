@@ -1,0 +1,39 @@
+{
+  "settings": {},
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-client": "till-tablet/8",
+      "x-preview": "cached"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "speed": "express",
+        "notice": "false"
+      },
+      "gift": {
+        "salutation": "",
+        "card": "folded",
+        "ink": "blue",
+        "hide_prices": "true",
+        "wrap": "linen",
+        "language": "fr",
+        "print_count": "1",
+        "message": "For your new desk",
+        "insert": "receipt"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "insert_not_ready",
+      "message": "The parcel insert could not be prepared."
+    }
+  }
+}

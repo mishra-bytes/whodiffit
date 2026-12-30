@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "report_plan": "bench"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "days": "28",
+      "layout": "wide",
+      "detail": "lines",
+      "bucket": "hour",
+      "page_size": "60",
+      "report": "packing"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-consumer": "planning"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "report_too_wide",
+      "message": "The requested report exceeds the available work allowance."
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "fiscal_year_start": "april",
+    "tax_rate_table": "de-small-business",
+    "export_email": false,
+    "ledger": "ledger-1",
+    "price_entry": "gross"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "-created",
+      "page_size": "100",
+      "amounts": "minor",
+      "include": "tax"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-client": "books-sync/3.0",
+      "x-rounding": "half-even"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "tax_breakdown_failed",
+      "message": "The tax lines could not be made."
+    }
+  }
+}

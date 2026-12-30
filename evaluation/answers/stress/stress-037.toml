@@ -1,0 +1,4 @@
+kind = "Misleading obvious cause"
+can_be_proven = true
+causes = [["/request/query/tag", "/settings/query_defaults"], ["/request/query/channel", "/settings/query_defaults"], ["/request/query/tag", "/request/query/channel", "/settings/query_defaults"]]
+repairs = [["/settings/query_defaults"], ["/request/query/tag", "/request/query/channel"], ["/request/query/tag", "/settings/query_defaults"], ["/request/query/channel", "/settings/query_defaults"], ["/request/query/tag", "/request/query/channel", "/settings/query_defaults"]]

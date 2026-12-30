@@ -1,0 +1,4 @@
+kind = "Cannot be proven"
+can_be_proven = false
+causes = []
+repairs = [["/settings/tax_service"], ["/request/query/currency"]]

@@ -1,0 +1,8 @@
+2026-03-02T06:00:01Z INFO  sync started for 2 customers
+2026-03-02T06:00:01Z INFO  cust-1001 GET /orders currency=EUR version=2026-06 -> 200 in 41 ms
+2026-03-02T06:00:02Z WARN  cust-1002 GET /orders currency=USD version=2025-01 -> 403 in 12 ms
+2026-03-02T06:00:02Z WARN  cust-1002 body: {"status": 403, "code": "permission_missing", "message": "This customer may not read or create orders."}
+2026-03-02T06:00:02Z INFO  cust-1002 will be tried again in 15 minutes
+2026-03-02T06:00:03Z INFO  cust-1002 webhook test delivered, 200 in 88 ms
+2026-03-02T06:15:02Z WARN  cust-1002 GET /orders currency=USD version=2025-01 -> 403 in 11 ms
+2026-03-02T06:15:02Z ERROR sync finished, 1 of 2 customers without orders

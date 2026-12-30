@@ -1,0 +1,4 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/request/headers/x-time-zone"]]
+repairs = [["/request/headers/x-time-zone"]]

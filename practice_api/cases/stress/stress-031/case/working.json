@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "default_feed": "daily",
+    "show_labels": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "batch": "morning",
+      "reference": "native",
+      "page_size": "25",
+      "view": "matched"
+    },
+    "headers": {
+      "accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-13101",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,60 @@
+# Cannot be proven: A digest cannot supply instant acknowledgements. An independent provider outage at the failing shop blocks every handoff.
+matters = ["body.partner.ack", "setting.forwarding", "hidden.receipt_sink_offline"]
+
+[customers]
+working = { id = "cust-13901", token = "made-up-token-for-13901" }
+failing = { id = "cust-13902", token = "made-up-token-for-13902" }
+
+[differences]
+"body.partner.format" = ["compact", "itemised"]
+"setting.forwarding" = ["direct", "digest"]
+"body.partner.copy" = [false, true]
+"body.partner.ack" = ["deferred", "instant"]
+"header.x-bridge" = ["till", "catalogue"]
+"hidden.receipt_sink_offline" = [false, true]
+
+[[rules]]
+when = { "hidden.receipt_sink_offline" = true }
+status = 409
+code = "handoff_incomplete"
+message = "The partner handoff could not be arranged."
+
+[[rules]]
+when = { "body.partner.ack" = "instant", "setting.forwarding" = "digest" }
+status = 409
+code = "handoff_incomplete"
+message = "The partner handoff could not be arranged."
+
+[[expected]]
+when = { "body.partner.ack" = "deferred", "setting.forwarding" = "direct", "hidden.receipt_sink_offline" = false }
+
+[[expected]]
+when = { "body.partner.ack" = "deferred", "setting.forwarding" = "direct", "hidden.receipt_sink_offline" = true }
+status = 409
+code = "handoff_incomplete"
+
+[[expected]]
+when = { "body.partner.ack" = "deferred", "setting.forwarding" = "digest", "hidden.receipt_sink_offline" = false }
+
+[[expected]]
+when = { "body.partner.ack" = "deferred", "setting.forwarding" = "digest", "hidden.receipt_sink_offline" = true }
+status = 409
+code = "handoff_incomplete"
+
+[[expected]]
+when = { "body.partner.ack" = "instant", "setting.forwarding" = "direct", "hidden.receipt_sink_offline" = false }
+
+[[expected]]
+when = { "body.partner.ack" = "instant", "setting.forwarding" = "direct", "hidden.receipt_sink_offline" = true }
+status = 409
+code = "handoff_incomplete"
+
+[[expected]]
+when = { "body.partner.ack" = "instant", "setting.forwarding" = "digest", "hidden.receipt_sink_offline" = false }
+status = 409
+code = "handoff_incomplete"
+
+[[expected]]
+when = { "body.partner.ack" = "instant", "setting.forwarding" = "digest", "hidden.receipt_sink_offline" = true }
+status = 409
+code = "handoff_incomplete"

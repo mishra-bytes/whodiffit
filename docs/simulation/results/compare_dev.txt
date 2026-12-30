@@ -1,0 +1,52 @@
+part compare, seeds dev from 1000000
+setting                    fault                trials   found%   refus%   drift%   limit%  F.final  F.label F.share%     late  min.cl%  min.tr%    F.min    reads      req      p95      max
+1x lead 4, exact           combined               1500    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      120      120      136      138
+1x lead 4, exact           independent            1500    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      107      107      114      118
+1x lead 4, random 10%      combined               7500     63.1     34.6      5.5      0.8        1        1     0.02        0     92.6     97.3        3      114      114      236      600
+1x lead 4, random 10%      independent            7500     61.6     34.6      5.2      0.6        2        2     0.04        0     95.3     98.5        3       97       97      182      600
+1x lead 4, intermittent 20 combined               7500     43.4     48.9     17.8      0.2        0        0     0.00        0     72.6     94.5        7       82       82      181      600
+1x lead 4, intermittent 20 independent            7500     35.3     48.9     19.5      2.3       24       24     0.91        0     71.7     93.3       22       93       93      329      600
+1x lead 4, bursts, start c combined               7500     47.9     18.9     49.8      2.5       58       58     1.61        0     59.2     89.5      167      120      120      429      600
+1x lead 4, bursts, start c independent            7500     36.6     18.9     54.4      1.5       60       60     2.19        0     68.3     88.2      119       94       94      230      586
+1x lead 4, drift to 50/50  combined               7500      1.7      0.0     99.9      0.0        5        5     3.82       64      3.1     96.2        4       69       69      103      268
+1x lead 4, drift to 50/50  independent            7500      0.1      0.0    100.0      0.0        4        4   100.00        4     50.0      0.0        2       66       66      111      268
+1x lead 6, exact           combined               1500    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      132      132      148      150
+1x lead 6, exact           independent            1500    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      119      119      126      130
+1x lead 6, random 10%      combined               7500     62.9     34.6      6.0      1.0        0        0     0.00        0     92.6     97.7        0      124      124      258      600
+1x lead 6, random 10%      independent            7500     61.6     34.6      5.1      0.6        0        0     0.00        0     96.7     99.1        0      106      106      202      600
+1x lead 6, intermittent 20 combined               7500     43.6     48.9     18.0      0.2        0        0     0.00        0     72.5     95.3        0       87       87      194      600
+1x lead 6, intermittent 20 independent            7500     34.7     48.9     20.2      2.2        2        2     0.08        0     74.4     94.4        1       97       97      310      600
+1x lead 6, bursts, start c combined               7500     46.3     18.9     50.1      3.1       95       95     2.74        0     58.7     87.7      191      126      126      454      598
+1x lead 6, bursts, start c independent            7500     35.4     18.9     55.0      1.3       91       91     3.43        0     68.1     85.5      161      100      100      234      594
+1x lead 6, drift to 50/50  combined               7500      0.9      0.0    100.0      0.0        2        2     2.99       38      3.0     95.5        2       72       72      110      213
+1x lead 6, drift to 50/50  independent            7500      0.0      0.0    100.0      0.0        1        1   100.00        1      0.0      0.0        0       69       69      121      228
+2x lead 2, exact           combined               1500    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      124      124      140      142
+2x lead 2, exact           independent            1500    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      111      111      118      122
+2x lead 2, random 10%      combined               7500     59.3     34.6      7.5      2.7        3        3     0.07        0     90.2     95.2       80      122      122      308      600
+2x lead 2, random 10%      independent            7500     58.0     34.6      6.9      2.4        0        0     0.00        0     93.9     96.9       71      107      107      224      600
+2x lead 2, intermittent 20 combined               7500     35.1     48.9     22.0      2.9        0        0     0.00        0     73.7     92.2       82       91       91      232      541
+2x lead 2, intermittent 20 independent            7500     27.1     48.9     24.5      4.3       18       18     0.89        0     73.6     92.1       50       96       96      487      586
+2x lead 2, bursts, start c combined               7500     36.0     18.9     53.8      4.8        0        0     0.00        0     62.1     92.3       67      121      121      494      581
+2x lead 2, bursts, start c independent            7500     28.5     18.9     57.7      2.7        0        0     0.00        0     72.0     90.9       36       96       96      292      550
+2x lead 2, drift to 50/50  combined               7500      0.1      0.0    100.0      0.0        0        0     0.00        8      0.0    100.0        0       67       67       96      192
+2x lead 2, drift to 50/50  independent            7500      0.0      0.0    100.0      0.0        0        0      n/a        0      0.0      0.0        0       64       64      102      207
+2x lead 3, exact           combined               1500    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      132      132      148      150
+2x lead 3, exact           independent            1500    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      119      119      126      130
+2x lead 3, random 10%      combined               7500     60.7     34.6      7.7      1.6        1        1     0.02        0     90.4     96.0        9      125      125      274      600
+2x lead 3, random 10%      independent            7500     59.3     34.6      6.6      1.4        0        0     0.00        0     94.4     97.8        8      108      108      214      600
+2x lead 3, intermittent 20 combined               7500     35.0     48.9     22.2      2.6        0        0     0.00        0     71.7     92.3       23       93       93      230      582
+2x lead 3, intermittent 20 independent            7500     27.6     48.9     23.8      4.3        1        1     0.05        0     71.1     93.0        8      100      100      483      600
+2x lead 3, bursts, start c combined               7500     33.9     18.9     55.4      5.0        0        0     0.00        0     60.0     91.4       66      126      126      494      580
+2x lead 3, bursts, start c independent            7500     26.7     18.9     59.2      3.0        0        0     0.00        0     69.3     90.3       57      101      101      329      560
+2x lead 3, drift to 50/50  combined               7500      0.0      0.0    100.0      0.0        0        0     0.00        2      0.0    100.0        0       68       68       99      208
+2x lead 3, drift to 50/50  independent            7500      0.0      0.0    100.0      0.0        0        0      n/a        0      0.0      0.0        0       65       65      106      227
+2x lead 4, exact           combined               1500    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      140      140      156      158
+2x lead 4, exact           independent            1500    100.0      0.0      0.0      0.0        0        0     0.00        0    100.0    100.0        0      127      127      134      138
+2x lead 4, random 10%      combined               7500     61.2     34.6      7.4      1.5        0        0     0.00        0     91.1     96.7        2      131      131      287      600
+2x lead 4, random 10%      independent            7500     59.8     34.6      6.5      0.9        0        0     0.00        0     95.5     98.4        1      112      112      216      600
+2x lead 4, intermittent 20 combined               7500     36.0     48.9     22.3      2.2        0        0     0.00        0     70.5     93.6        6       95       95      233      600
+2x lead 4, intermittent 20 independent            7500     28.9     48.9     23.2      4.2        0        0     0.00        0     70.5     92.2        2      103      103      471      600
+2x lead 4, bursts, start c combined               7500     31.8     18.9     55.9      6.2        0        0     0.00        0     58.2     90.7       81      132      132      482      587
+2x lead 4, bursts, start c independent            7500     24.9     18.9     61.1      3.1        1        1     0.05        0     66.9     89.4       43      104      104      347      542
+2x lead 4, drift to 50/50  combined               7500      0.0      0.0    100.0      0.0        0        0     0.00        1      0.0    100.0        0       69       69      103      268
+2x lead 4, drift to 50/50  independent            7500      0.0      0.0    100.0      0.0        0        0      n/a        0      0.0      0.0        0       66       66      111      268

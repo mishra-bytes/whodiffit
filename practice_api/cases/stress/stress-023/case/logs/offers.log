@@ -1,0 +1,4 @@
+09:30 cust-12301 counter pickup, morning -> 201
+09:32 cust-12302 locker pickup, evening -> 409 collection_unavailable
+09:39 cust-12302 desk replay with the morning window only -> 409 collection_unavailable
+09:45 dispatch: The evening bank still shows free doors on the board.

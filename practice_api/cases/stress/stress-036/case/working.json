@@ -1,0 +1,36 @@
+{
+  "settings": {},
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-quote": "cart"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "speed": "regular",
+        "day": "sunday",
+        "notice": "app",
+        "route": "spur-4"
+      },
+      "gift": {
+        "ribbon": "blue",
+        "box": "paper",
+        "receipt": true,
+        "series": "tea-break"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-13601",
+      "item": "cup"
+    }
+  }
+}

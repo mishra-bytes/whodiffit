@@ -1,0 +1,168 @@
+name = "Refunds are rejected for one shop"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 2
+
+[limits]
+requests = 1000
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-11301"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-11302"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 2
+most_checks = 2
+longest_effect_seconds = 1
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 409
+body = { "/code" = "refund_not_possible" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-request-source"
+
+[[changes]]
+kind = "request"
+path = "/request/body/reason"
+
+[[changes]]
+kind = "request"
+path = "/request/body/restock"
+
+[[changes]]
+kind = "request"
+path = "/request/body/refund_to"
+
+[[changes]]
+kind = "server"
+path = "/settings/refund_window"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/refund_window" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/refund_window", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/refund_window", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/refund_window"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/refund_window" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/refund_window", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/refund_window", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/amount_display"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/amount_display" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/amount_display", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/amount_display", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/amount_display"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/amount_display" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/amount_display", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/amount_display", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/receipt_email"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/receipt_email" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_email", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_email", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/receipt_email"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/receipt_email" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_email", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_email", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/payout_schedule"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/payout_schedule" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/payout_schedule", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/payout_schedule", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/payout_schedule"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/payout_schedule" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/payout_schedule", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/payout_schedule", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

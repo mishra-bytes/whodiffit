@@ -1,0 +1,3 @@
+2026-12-02T09:20Z lea: set tax_service of cust-11502 to built_in by hand -> 200. Set it back.
+2026-12-02T09:35Z lea: set tax_service of cust-11501 to partner and asked in CHF -> 422 tax_number_missing. Set it back.
+2026-12-02T09:36Z lea: it fails for the other shop too. The partner service cannot do francs. Please confirm and close.

@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "partner_adapter": "reed"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "batch": "20",
+      "ack": "page",
+      "include_voids": "yes",
+      "sort": "created",
+      "detail": "full",
+      "labels": "long",
+      "stream": "returns",
+      "since": "2026-08-25",
+      "until": "2026-09-15",
+      "mode": "replay"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-reader": "kiosk",
+      "x-checkpoint": "shift"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "replay_incomplete",
+      "message": "The partner replay could not cover the requested interval."
+    }
+  }
+}

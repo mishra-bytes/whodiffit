@@ -1,0 +1,59 @@
+# Misleading obvious cause: Without the till profile the amount in cents is read as whole euros, so 49.90 becomes 4990.
+matters = ["header.x-client-profile", "setting.order_limit", "body.amount"]
+
+[customers]
+working = { id = "cust-11401", token = "made-up-token-for-11401" }
+failing = { id = "cust-11402", token = "made-up-token-for-11402" }
+
+[differences]
+"header.x-client" = ["kassa/7.1", "kassa/7.0"]
+"header.accept-language" = ["de-DE", "de-AT"]
+"header.x-client-profile" = ["till", { missing = true }]
+"body.register" = ["R1", "R4"]
+"body.amount" = [14990, 4990]
+"setting.receipt_footer" = ["long", "short"]
+"setting.risk_review" = ["standard", "strict"]
+"setting.card_entry" = ["chip", "chip-and-tap"]
+"setting.order_limit" = ["10000", "500"]
+
+[[rules]]
+when = { "header.x-client-profile" = { missing = true }, "setting.order_limit" = "500" }
+status = 422
+code = "amount_over_limit"
+message = "The amount is over the order limit of this account."
+
+[[rules]]
+when = { "header.x-client-profile" = { missing = true }, "body.amount" = 14990 }
+status = 422
+code = "amount_over_limit"
+message = "The amount is over the order limit of this account."
+
+[[expected]]
+when = { "header.x-client-profile" = "till", "setting.order_limit" = "10000", "body.amount" = 14990 }
+
+[[expected]]
+when = { "header.x-client-profile" = "till", "setting.order_limit" = "10000", "body.amount" = 4990 }
+
+[[expected]]
+when = { "header.x-client-profile" = "till", "setting.order_limit" = "500", "body.amount" = 14990 }
+
+[[expected]]
+when = { "header.x-client-profile" = "till", "setting.order_limit" = "500", "body.amount" = 4990 }
+
+[[expected]]
+when = { "header.x-client-profile" = { missing = true }, "setting.order_limit" = "10000", "body.amount" = 14990 }
+status = 422
+code = "amount_over_limit"
+
+[[expected]]
+when = { "header.x-client-profile" = { missing = true }, "setting.order_limit" = "10000", "body.amount" = 4990 }
+
+[[expected]]
+when = { "header.x-client-profile" = { missing = true }, "setting.order_limit" = "500", "body.amount" = 14990 }
+status = 422
+code = "amount_over_limit"
+
+[[expected]]
+when = { "header.x-client-profile" = { missing = true }, "setting.order_limit" = "500", "body.amount" = 4990 }
+status = 422
+code = "amount_over_limit"

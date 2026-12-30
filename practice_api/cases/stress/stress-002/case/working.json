@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "role": "admin",
+    "field_team_terms": "accepted",
+    "data_sharing": "on",
+    "team_count": 2,
+    "invoice_grouping": "per_order",
+    "export_delivery": "download",
+    "language": "en"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "view": "own_team",
+      "sort": "newest",
+      "page_size": "50"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2026-06",
+      "x-client": "desk-app/3.2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-10201",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

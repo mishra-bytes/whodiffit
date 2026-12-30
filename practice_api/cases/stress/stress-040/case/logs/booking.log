@@ -1,0 +1,4 @@
+2026-11-25 10:42 cust-14001 POST /orders 201
+2026-11-25 10:48 cust-14002 POST /orders 422 delivery_date_unresolved
+2026-11-25 10:51 cust-14002 morning window only -> 422 delivery_date_unresolved
+2026-11-25 11:00 desk note: Both screens show 3 December before submission.

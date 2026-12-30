@@ -1,0 +1,5 @@
+2026-12-28T09:14:02Z bridge INFO  cust-11101 POST /orders qty=7 total=8.25 EUR delivery=2026-12-30 -> 201
+2026-12-28T09:20:41Z bridge ERROR cust-11102 POST /orders qty=7 total=8.25 EUR delivery=2027-01-05 -> 422 total_mismatch
+2026-12-28T09:20:44Z bridge WARN  cust-11102 retry, same body -> 422 total_mismatch
+2026-12-28T09:31:10Z bridge INFO  the total is taken from the ERP: quantity x net price 0.99, then 19 % tax
+2026-12-28T10:02:00Z bridge INFO  bridge 4.4 is installed at cust-11102 only, cust-11101 follows next week

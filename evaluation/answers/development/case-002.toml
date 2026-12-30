@@ -1,0 +1,4 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/request/headers/x-api-version", "/settings/region"]]
+repairs = [["/request/headers/x-api-version"], ["/settings/region"], ["/request/headers/x-api-version", "/settings/region"]]

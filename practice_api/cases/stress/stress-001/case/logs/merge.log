@@ -1,0 +1,5 @@
+2026-11-16T22:00:04Z merge INFO  two old accounts were merged into cust-10102
+2026-11-16T22:00:05Z merge INFO  role of cust-10102: admin -> member
+2026-11-16T22:00:05Z merge INFO  spend_limit of cust-10102 written again
+2026-11-16T22:00:06Z merge INFO  team of cust-10102: purchasing -> purchasing-2
+2026-11-16T22:00:07Z merge INFO  logins linked to cust-10102: 3

@@ -1,0 +1,5 @@
+2026-12-14T06:00:11Z books-sync 3.0 deployed for cust-11202, now sends amounts=minor and x-rounding: half-even
+2026-12-15T06:00:02Z books-sync ERROR cust-11202 GET /orders?include=tax -> 422 tax_breakdown_failed
+2026-12-15T06:00:03Z books-sync INFO  cust-11201 GET /orders?include=tax -> 200
+2026-12-15T08:12:00Z mira: it broke the morning after the update, so it is the update. Probably the cents.
+2026-12-15T08:30:00Z mira: tried x-rounding: half-up for cust-11202 by hand -> 400 rounding_not_supported. So rounding matters too.

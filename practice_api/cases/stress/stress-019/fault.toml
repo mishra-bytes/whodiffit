@@ -1,0 +1,32 @@
+# Misleading obvious cause: the postcode 08001 is sent as the number 8001, so the first zero is lost and no warehouse is found, although everything points to the shop's delivery region.
+matters = ["body.delivery.postcode"]
+
+[customers]
+working = { id = "cust-11901", token = "made-up-token-for-11901" }
+failing = { id = "cust-11902", token = "made-up-token-for-11902" }
+
+[differences]
+"body.delivery.city" = ["Madrid", "Barcelona"]
+"body.delivery.postcode" = [28013, 8001]
+"body.delivery.street" = ["Calle Inventada 12", "Carrer Inventat 4"]
+"body.reference" = ["M-1180", "B-0241"]
+"header.accept-language" = ["es-ES", "ca-ES"]
+"header.x-client" = ["shop-app/5.2", "bulk-import/1.4"]
+"setting.data_centre" = ["par", "mil"]
+"setting.default_warehouse" = ["mad-2", "bcn-1"]
+"setting.delivery_region" = ["centre", "north-east"]
+"setting.webhooks" = [true, false]
+
+[[rules]]
+when = { "body.delivery.postcode" = 8001 }
+status = 409
+code = "no_warehouse_for_region"
+message = "No warehouse serves this delivery region."
+
+[[expected]]
+when = { "body.delivery.postcode" = 28013 }
+
+[[expected]]
+when = { "body.delivery.postcode" = 8001 }
+status = 409
+code = "no_warehouse_for_region"

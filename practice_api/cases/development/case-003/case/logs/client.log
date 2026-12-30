@@ -1,0 +1,4 @@
+2026-02-16T08:00:04Z cust-3002 GET /orders -> 403 access_denied
+2026-02-17T08:00:03Z cust-3002 GET /orders -> 403 access_denied
+2026-02-18T08:00:03Z cust-3002 GET /orders -> 403 access_denied
+2026-02-18T08:00:03Z cust-3001 GET /orders -> 200

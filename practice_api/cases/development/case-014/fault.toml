@@ -1,0 +1,36 @@
+# Intermittent failure: one in 25 tested requests works, and another one gets a different error, whatever the rule says.
+matters = ["header.x-session"]
+answers = [
+    { gives = "right", times = 11 },
+    { gives = "works" },
+    { gives = "right", times = 12 },
+    { gives = "unclear" },
+]
+
+[customers]
+working = { id = "cust-14001", token = "made-up-token-for-14001" }
+failing = { id = "cust-14002", token = "made-up-token-for-14002" }
+
+[differences]
+"header.x-session" = ["short", "long"]
+"setting.cache" = ["on", "off"]
+"setting.region" = ["eu", "us"]
+"setting.webhooks" = [true, false]
+"query.currency" = ["EUR", "USD"]
+"query.sort" = ["newest", "oldest"]
+"header.x-client" = ["shop-app/5.2", "shop-app/5.0"]
+"setting.stock_source" = ["live", "snapshot"]
+
+[[rules]]
+when = { "header.x-session" = "long" }
+status = 404
+code = "session_not_found"
+message = "The session was not found."
+
+[[expected]]
+when = { "header.x-session" = "short" }
+
+[[expected]]
+when = { "header.x-session" = "long" }
+status = 404
+code = "session_not_found"

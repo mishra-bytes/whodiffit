@@ -1,0 +1,4 @@
+2026-11-23T08:00:12Z desk INFO  cust-10201 GET /orders?view=own_team -> 200
+2026-11-23T08:01:47Z desk ERROR cust-10202 GET /orders?view=all_teams -> 403 data_not_available
+2026-11-23T08:30:19Z desk INFO  cust-10202 updated to the newest desk-app for a try, API version 2026-06
+2026-11-23T08:30:25Z desk ERROR cust-10202 GET /orders?view=all_teams -> 403 data_not_available

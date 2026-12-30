@@ -1,0 +1,3 @@
+11:09 cust-13701 tray/6 resume slice-03 -> 200
+11:11 cust-13702 tray/7 resume slice-24 -> 409 cursor_out_of_scope
+11:14 importer: The old job stopped at slice-24 last week. I think the cursor expired while the tray was off.

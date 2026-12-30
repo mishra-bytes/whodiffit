@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/request/query/reference"], ["/settings/default_feed"]]
+repairs = [["/request/query/reference"]]

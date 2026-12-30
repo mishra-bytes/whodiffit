@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/settings/sales_channel"], ["/request/query/warehouse"], ["/settings/sales_channel", "/request/query/warehouse"]]
+repairs = [["/settings/sales_channel", "/request/query/warehouse"]]

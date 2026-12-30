@@ -1,0 +1,3 @@
+06:00 cust-12501 packing report estimate=7 units GET /orders 200
+06:10 cust-12502 packing report estimate=224 units GET /orders 422 report_too_wide
+06:14 cust-12502 planner note: We doubled the rows per page for the print run. Are we buying pages in blocks?

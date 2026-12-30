@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/settings/catalogue_feed"]]
+repairs = [["/settings/catalogue_feed"], ["/settings/data_home"]]

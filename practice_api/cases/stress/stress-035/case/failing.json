@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "numeric_profile": "decimal-point"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "max_total": "40",
+      "fees": "net",
+      "page_size": "25",
+      "settled": "yes",
+      "channel": "counter",
+      "sort": "total",
+      "refunds": "exclude",
+      "min_total": "1,250",
+      "view": "settlements"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en",
+      "x-sheet": "month"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "upper_bound_too_low",
+      "message": "The upper amount is below the start of this range."
+    }
+  }
+}

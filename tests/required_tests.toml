@@ -1,0 +1,116 @@
+# Which tests each part of whodiffit needs. The IDs are explained in docs/TESTING.md section 2.2.
+#
+# Once a part is `done`, `tests/test_ids.py` fails if one of its IDs has no test. A test names what it
+# covers with `@pytest.mark.covers("SE-14", "Rule 3")`. The parts are in the order of building.
+
+[[part]]
+name = "Hiding secrets"
+done = true
+tests = [
+    "SE-27", "SE-28", "SE-29", "SE-30", "SE-31", "SE-32", "SE-34", "SE-35", "SE-36", "SE-37",
+]
+
+[[part]]
+name = "Database, lock and limits"
+done = true
+tests = [
+    "SE-40", "SE-48", "SE-49",
+]
+
+[[part]]
+name = "Loading and comparing setups"
+done = true
+tests = [
+    "TE-19", "TE-21", "SE-33", "SE-53",
+]
+
+[[part]]
+name = "Sending requests safely"
+done = true
+tests = [
+    "SE-01", "SE-02", "SE-03", "SE-04", "SE-05", "SE-06", "SE-07", "SE-08", "SE-10", "SE-11",
+    "SE-12", "SE-13", "SE-14", "SE-15", "SE-16", "SE-17", "SE-18", "SE-19", "SE-20", "SE-21",
+    "SE-24", "SE-39", "SE-50", "Rule 2", "Rule 8",
+]
+
+[[part]]
+name = "Changing, undoing and blocking"
+done = true
+tests = [
+    "TE-17", "SE-09", "SE-41", "SE-42", "SE-43", "SE-44", "SE-45", "SE-46", "SE-47", "CF-04",
+    "CF-05", "Rule 3", "Rule 4", "Rule 5",
+]
+
+[[part]]
+name = "Proving one cause"
+done = true
+tests = [
+    "TE-06", "TE-07", "TE-08", "TE-09", "TE-10", "TE-11", "TE-12", "TE-13", "TE-18", "TE-20",
+    "Rule 6", "Rule 12",
+]
+
+[[part]]
+name = "Search without AI"
+done = true
+tests = [
+    "TE-01", "TE-02", "TE-03", "TE-04", "TE-05", "TE-15", "TE-16",
+]
+
+[[part]]
+name = "Report and command line"
+done = true
+tests = [
+    "TE-14", "SE-38", "SE-51",
+]
+
+[[part]]
+name = "Reading logs and documents"
+done = true
+tests = [
+    "CF-03", "IN-22",
+]
+
+[[part]]
+name = "The agent's five tools"
+done = true
+tests = [
+    "CF-01", "CF-02", "IN-01", "IN-02", "IN-03", "IN-04", "IN-05", "IN-07", "IN-08", "IN-13",
+    "IN-14", "IN-15",
+]
+
+[[part]]
+name = "The agent's loop"
+done = true
+tests = [
+    "IN-06", "IN-09", "IN-10", "IN-11", "IN-12", "IN-16", "IN-17", "IN-18", "IN-19", "IN-20",
+    "IN-21", "IN-23", "IN-24", "SE-23", "SE-25", "SE-26", "SE-52", "Rule 1", "Rule 7", "Rule 9",
+    "Rule 11",
+]
+
+[[part]]
+name = "Scoring program"
+done = true
+tests = [
+    "SE-22", "CF-06", "CF-07", "Rule 10",
+]
+
+[[part]]
+name = "AI provider and cost"
+done = true
+tests = [
+    "IN-26", "IN-27", "IN-28", "IN-29",
+]
+
+[[part]]
+name = "Past cases"
+done = true
+tests = [
+    "IN-25", "SE-54",
+]
+
+[[part]]
+name = "Web page"
+done = true
+tests = [
+    "SE-55", "SE-56", "SE-57",
+]

@@ -1,0 +1,51 @@
+# Combined causes: Four cups in one carton exceed the locker opening. Smaller sets, split cartons and counter collection all fit.
+matters = ["body.delivery.service", "body.bundle.units", "setting.bundle_pack"]
+
+[customers]
+working = { id = "cust-12301", token = "made-up-token-for-12301" }
+failing = { id = "cust-12302", token = "made-up-token-for-12302" }
+
+[differences]
+"body.bundle.band" = ["paper", "cloth"]
+"body.delivery.service" = ["counter", "locker"]
+"body.delivery.window" = ["morning", "evening"]
+"body.delivery.notice" = ["mail", "app"]
+"body.delivery.hold_days" = [2, 3]
+"body.bundle.sleeve" = ["plain", "print"]
+"body.bundle.units" = [2, 4]
+"body.bundle.colour" = ["oat", "fern"]
+"header.x-checkout" = ["counter", "mobile"]
+"body.delivery.label" = ["short", "full"]
+"setting.bundle_pack" = ["split", "together"]
+
+[[rules]]
+when = { "body.delivery.service" = "locker", "body.bundle.units" = 4, "setting.bundle_pack" = "together" }
+status = 409
+code = "collection_unavailable"
+message = "This order has no collection offer."
+
+[[expected]]
+when = { "body.delivery.service" = "counter", "body.bundle.units" = 2, "setting.bundle_pack" = "split" }
+
+[[expected]]
+when = { "body.delivery.service" = "counter", "body.bundle.units" = 2, "setting.bundle_pack" = "together" }
+
+[[expected]]
+when = { "body.delivery.service" = "counter", "body.bundle.units" = 4, "setting.bundle_pack" = "split" }
+
+[[expected]]
+when = { "body.delivery.service" = "counter", "body.bundle.units" = 4, "setting.bundle_pack" = "together" }
+
+[[expected]]
+when = { "body.delivery.service" = "locker", "body.bundle.units" = 2, "setting.bundle_pack" = "split" }
+
+[[expected]]
+when = { "body.delivery.service" = "locker", "body.bundle.units" = 2, "setting.bundle_pack" = "together" }
+
+[[expected]]
+when = { "body.delivery.service" = "locker", "body.bundle.units" = 4, "setting.bundle_pack" = "split" }
+
+[[expected]]
+when = { "body.delivery.service" = "locker", "body.bundle.units" = 4, "setting.bundle_pack" = "together" }
+status = 409
+code = "collection_unavailable"

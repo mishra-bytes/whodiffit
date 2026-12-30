@@ -1,0 +1,57 @@
+# Misleading obvious cause: Either blank filter changes the saved selection when the stored query_defaults setting is the text "true" instead of boolean true.
+matters = ["query.tag", "query.channel", "setting.query_defaults"]
+
+[customers]
+working = { id = "cust-13701", token = "made-up-token-for-13701" }
+failing = { id = "cust-13702", token = "made-up-token-for-13702" }
+
+[differences]
+"query.cursor" = ["slice-03", "slice-24"]
+"header.x-plugin" = ["tray/6", "tray/7"]
+"query.tag" = [{ missing = true }, ""]
+"query.page_size" = ["30", "45"]
+"query.channel" = [{ missing = true }, ""]
+"setting.pin_columns" = [false, "false"]
+"setting.query_defaults" = [true, "true"]
+
+[[rules]]
+when = { "query.tag" = "", "setting.query_defaults" = "true" }
+status = 409
+code = "cursor_out_of_scope"
+message = "The cursor does not match the current selection."
+
+[[rules]]
+when = { "query.channel" = "", "setting.query_defaults" = "true" }
+status = 409
+code = "cursor_out_of_scope"
+message = "The cursor does not match the current selection."
+
+[[expected]]
+when = { "query.tag" = { missing = true }, "query.channel" = { missing = true }, "setting.query_defaults" = true }
+
+[[expected]]
+when = { "query.tag" = { missing = true }, "query.channel" = { missing = true }, "setting.query_defaults" = "true" }
+
+[[expected]]
+when = { "query.tag" = { missing = true }, "query.channel" = "", "setting.query_defaults" = true }
+
+[[expected]]
+when = { "query.tag" = { missing = true }, "query.channel" = "", "setting.query_defaults" = "true" }
+status = 409
+code = "cursor_out_of_scope"
+
+[[expected]]
+when = { "query.tag" = "", "query.channel" = { missing = true }, "setting.query_defaults" = true }
+
+[[expected]]
+when = { "query.tag" = "", "query.channel" = { missing = true }, "setting.query_defaults" = "true" }
+status = 409
+code = "cursor_out_of_scope"
+
+[[expected]]
+when = { "query.tag" = "", "query.channel" = "", "setting.query_defaults" = true }
+
+[[expected]]
+when = { "query.tag" = "", "query.channel" = "", "setting.query_defaults" = "true" }
+status = 409
+code = "cursor_out_of_scope"

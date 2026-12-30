@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "region": "us",
+    "webhooks": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "currency": "USD"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2025-12"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "request_blocked",
+      "message": "This request was blocked."
+    }
+  }
+}

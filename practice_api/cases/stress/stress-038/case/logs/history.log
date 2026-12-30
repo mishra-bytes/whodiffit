@@ -1,0 +1,4 @@
+2026-11-01 08:30 cust-13801 history 200
+2026-11-01 08:36 cust-13802 history 410 range_incomplete
+2026-11-01 08:41 cust-13802 page_size=25 only -> 410 range_incomplete
+2026-11-01 08:45 support: The archive_days box says 14 on this console. Could the trial preset still be active?

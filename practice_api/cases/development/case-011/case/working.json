@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "region": "eu"
+  },
+  "permissions": {
+    "payment_access": "full"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include": "items"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2026-06",
+      "x-client": "shop-app/5.2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-11001",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

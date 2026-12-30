@@ -1,0 +1,3 @@
+2026-12-22T08:15:30Z R1 INFO  cust-11401 card sale 149,90 EUR -> 201
+2026-12-22T09:02:11Z R4 ERROR cust-11402 card sale 49,90 EUR -> 422 amount_over_limit
+2026-12-22T09:02:40Z R4 ERROR cust-11402 card sale 49,90 EUR, second try -> 422 amount_over_limit

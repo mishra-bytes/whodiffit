@@ -1,0 +1,32 @@
+{
+  "settings": {},
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "cursor": "row-36",
+      "direction": "outgoing",
+      "route": "hill",
+      "page_size": "12",
+      "print": "compact",
+      "view": "manifest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-reader": "tablet"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-13201",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

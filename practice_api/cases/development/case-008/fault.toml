@@ -1,0 +1,53 @@
+# One setting hiding another: separate tax fails, except if the detailed format shows it. Monthly invoices cannot use that format.
+matters = ["setting.tax_mode", "header.x-price-format", "setting.invoices"]
+
+[customers]
+working = { id = "cust-8001", token = "made-up-token-for-8001" }
+failing = { id = "cust-8002", token = "made-up-token-for-8002" }
+
+[differences]
+"setting.tax_mode" = ["included", "separate"]
+"header.x-price-format" = ["simple", "detailed"]
+"setting.invoices" = ["per_order", "monthly"]
+"setting.webhooks" = [true, false]
+"query.currency" = ["EUR", "USD"]
+"query.sort" = ["newest", "oldest"]
+
+[[rules]]
+when = { "setting.tax_mode" = "separate", "header.x-price-format" = "detailed", "setting.invoices" = "per_order" }
+
+[[rules]]
+when = { "setting.tax_mode" = "separate" }
+status = 400
+code = "price_not_shown"
+message = "A price in this list cannot be shown."
+
+[[expected]]
+when = { "setting.tax_mode" = "included", "header.x-price-format" = "simple", "setting.invoices" = "per_order" }
+
+[[expected]]
+when = { "setting.tax_mode" = "included", "header.x-price-format" = "simple", "setting.invoices" = "monthly" }
+
+[[expected]]
+when = { "setting.tax_mode" = "included", "header.x-price-format" = "detailed", "setting.invoices" = "per_order" }
+
+[[expected]]
+when = { "setting.tax_mode" = "included", "header.x-price-format" = "detailed", "setting.invoices" = "monthly" }
+
+[[expected]]
+when = { "setting.tax_mode" = "separate", "header.x-price-format" = "simple", "setting.invoices" = "per_order" }
+status = 400
+code = "price_not_shown"
+
+[[expected]]
+when = { "setting.tax_mode" = "separate", "header.x-price-format" = "simple", "setting.invoices" = "monthly" }
+status = 400
+code = "price_not_shown"
+
+[[expected]]
+when = { "setting.tax_mode" = "separate", "header.x-price-format" = "detailed", "setting.invoices" = "per_order" }
+
+[[expected]]
+when = { "setting.tax_mode" = "separate", "header.x-price-format" = "detailed", "setting.invoices" = "monthly" }
+status = 400
+code = "price_not_shown"

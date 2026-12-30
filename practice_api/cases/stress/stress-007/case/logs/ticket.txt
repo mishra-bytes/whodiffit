@@ -1,0 +1,5 @@
+2026-12-07, note from support
+I listed the orders of cust-10701 with their own token, and with the same parameters and
+headers as the report job -> 200. So the request by itself is accepted. My guess: cust-10702 keeps three years of orders and
+the job asks for all of them. The beta page says long periods are a weak point.
+I would ask them to start the report at a later date.

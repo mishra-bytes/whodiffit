@@ -1,0 +1,38 @@
+# One cause: The dispatch week exists on the ISO calendar but the shop's 4-4-5 calendar ends 2026 at week 52.
+matters = ["setting.week_calendar"]
+writes = [
+    { does = "slow", seconds = 0.2 },
+    { does = "slow", seconds = 0.35 },
+    { does = "normal" },
+    { does = "slow", seconds = 0.25 },
+]
+
+[customers]
+working = { id = "cust-12201", token = "made-up-token-for-12201" }
+failing = { id = "cust-12202", token = "made-up-token-for-12202" }
+
+[differences]
+"header.accept-language" = ["en-GB", "en-US"]
+"header.x-report" = ["bench", "shed"]
+"query.route" = ["all", "evening"]
+"query.page_size" = ["40", "80"]
+"query.include_closed" = ["yes", "no"]
+"query.group_by" = ["day", "route"]
+"query.sort" = ["order", "dispatch"]
+"setting.day_rollover" = ["00:00", "03:00"]
+"setting.holiday_labels" = ["local", "central"]
+"setting.week_calendar" = ["iso", "four-four-five"]
+
+[[rules]]
+when = { "setting.week_calendar" = "four-four-five" }
+status = 422
+code = "dispatch_run_unavailable"
+message = "No dispatch list is available for this run."
+
+[[expected]]
+when = { "setting.week_calendar" = "iso" }
+
+[[expected]]
+when = { "setting.week_calendar" = "four-four-five" }
+status = 422
+code = "dispatch_run_unavailable"

@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "data_centre": "fra",
+    "label_size": "A6",
+    "region": "eu-central",
+    "webhooks": true,
+    "collection_timetable": "counter",
+    "same_day_collection": true,
+    "time_zone": "Europe/Berlin"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "de-DE",
+      "x-api-version": "2026-06",
+      "x-client": "till-app/4.2"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "collect": {
+        "day": "today",
+        "time": "17:30+01:00",
+        "place": "shop-door"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-11601",
+      "item": "cup"
+    }
+  }
+}

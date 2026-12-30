@@ -1,0 +1,243 @@
+name = "Creating an order fails for one of two customers"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 2
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-10101"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-10102"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 2
+most_checks = 2
+longest_effect_seconds = 1
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 403
+body = { "/code" = "order_not_allowed" }
+
+[[changes]]
+kind = "request"
+path = "/request/body/on_behalf_of"
+
+[[changes]]
+kind = "request"
+path = "/request/body/cost_centre"
+
+[[changes]]
+kind = "request"
+path = "/request/query/notify"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-api-version"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"
+
+[[changes]]
+kind = "server"
+path = "/settings/role"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/role" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/role", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/role", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/role"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/role" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/role", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/role", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/orders_write"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/orders_write" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/orders_write", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/orders_write", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/orders_write"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/orders_write" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/orders_write", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/orders_write", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/spend_limit"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/spend_limit" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/spend_limit", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/spend_limit", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/spend_limit"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/spend_limit" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/spend_limit", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/spend_limit", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/tax_exempt"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/tax_exempt" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_exempt", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_exempt", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/tax_exempt"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/tax_exempt" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_exempt", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_exempt", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/team"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/team" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/team", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/team", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/team"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/team" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/team", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/team", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/linked_logins"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/linked_logins" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/linked_logins", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/linked_logins", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/linked_logins"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/linked_logins" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/linked_logins", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/linked_logins", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/single_sign_on"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/single_sign_on" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/single_sign_on", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/single_sign_on", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/single_sign_on"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/single_sign_on" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/single_sign_on", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/single_sign_on", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

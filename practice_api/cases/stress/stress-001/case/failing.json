@@ -1,0 +1,40 @@
+{
+  "settings": {
+    "role": "member",
+    "spend_limit": "500",
+    "tax_exempt": "false",
+    "team": "purchasing-2",
+    "linked_logins": 3,
+    "default_address": "addr-7",
+    "single_sign_on": false
+  },
+  "permissions": {
+    "orders_write": "team"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "notify": "1"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-api-version": "2026-03",
+      "x-client": "portal/8.2"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "on_behalf_of": "",
+      "cost_centre": "420"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "order_not_allowed",
+      "message": "This account may not place this order."
+    }
+  }
+}

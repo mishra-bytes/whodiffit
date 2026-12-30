@@ -1,0 +1,7 @@
+2026-11-30T12:31:00Z warehouse INFO  bcn-1: first parcel sent
+2026-12-14T08:00:13Z admin     INFO  cust-11902 delivery_region: centre -> north-east
+2026-12-14T08:00:14Z admin     INFO  cust-11902 default_warehouse: mad-2 -> bcn-1
+2026-12-14T09:17:40Z orders    ERROR cust-11902 POST /orders -> 409 no_warehouse_for_region
+2026-12-14T09:18:02Z orders    INFO  cust-11901 POST /orders -> 201
+2026-12-15T09:02:11Z orders    ERROR cust-11902 POST /orders -> 409 no_warehouse_for_region
+2026-12-15T09:02:12Z region    WARN  cust-11902 is in delivery_region north-east: no warehouse found for the order

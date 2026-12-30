@@ -1,0 +1,31 @@
+{
+  "settings": {},
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "page_size": "20",
+      "sort": "placed",
+      "state": "open",
+      "direction": "forward",
+      "queue": "dispatch"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-display": "bench"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-12401",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

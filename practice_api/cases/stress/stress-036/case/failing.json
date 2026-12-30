@@ -1,0 +1,35 @@
+{
+  "settings": {},
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-quote": "desk"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "speed": "rush",
+        "day": "tuesday",
+        "notice": "mail",
+        "route": "spur-4"
+      },
+      "gift": {
+        "ribbon": "white",
+        "box": "returnable-tin",
+        "receipt": false,
+        "series": "tea-break"
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "service_unavailable",
+      "message": "No quote is available at the selected speed."
+    }
+  }
+}

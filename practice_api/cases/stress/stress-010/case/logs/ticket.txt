@@ -1,0 +1,4 @@
+2026-12-11, note from support
+cust-11001 saw this once last week and it did not come back. cust-11002 gets it again and
+again, since it joined the checkout beta. I am fairly sure the beta checkout does this.
+If it is not the beta, then perhaps card payments: cust-11001 pays by invoice.

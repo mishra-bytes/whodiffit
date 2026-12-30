@@ -1,0 +1,4 @@
+14:01 cust-13501 GET /orders 200
+14:04 cust-13502 preset loaded max_total=40
+14:05 cust-13502 GET /orders 422 upper_bound_too_low
+14:08 analyst: I cut the ceiling in half for the small-ticket sheet. I suspect max_total needs to go back to 80.

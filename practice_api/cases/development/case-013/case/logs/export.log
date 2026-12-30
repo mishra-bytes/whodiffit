@@ -1,0 +1,5 @@
+2026-12-01 05:00:00 export for cust-13001 finished, 214 orders, csv
+2026-12-01 05:00:03 export for cust-13002 stopped: 500 export_failed
+2026-12-01 05:00:03 engine "old", format "xml", compatible mode "on"
+2026-12-01 05:10:03 export for cust-13002 stopped: 500 export_failed
+2026-12-01 06:15:20 note: compatible mode was switched on for cust-13002 last week, because of an older problem

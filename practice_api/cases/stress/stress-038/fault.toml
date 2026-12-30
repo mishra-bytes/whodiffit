@@ -1,0 +1,47 @@
+# Cannot be proven: The provider kept only 14 days of voids for one shop. Changing today's archive preference cannot restore purged entries.
+matters = ["query.days", "query.include_voids", "hidden.void_shelf_life"]
+
+[customers]
+working = { id = "cust-13801", token = "made-up-token-for-13801" }
+failing = { id = "cust-13802", token = "made-up-token-for-13802" }
+
+[differences]
+"setting.archive_days" = [90, 14]
+"query.page_size" = ["25", "100"]
+"query.include_voids" = ["no", "yes"]
+"header.x-history" = ["audit", "support"]
+"setting.archive_mode" = ["full", "compact"]
+"query.days" = ["7", "31"]
+"hidden.void_shelf_life" = [90, 14]
+
+[[rules]]
+when = { "query.days" = "31", "query.include_voids" = "yes", "hidden.void_shelf_life" = 14 }
+status = 410
+code = "range_incomplete"
+message = "Part of the requested history is no longer available."
+
+[[expected]]
+when = { "query.days" = "7", "query.include_voids" = "no", "hidden.void_shelf_life" = 90 }
+
+[[expected]]
+when = { "query.days" = "7", "query.include_voids" = "no", "hidden.void_shelf_life" = 14 }
+
+[[expected]]
+when = { "query.days" = "7", "query.include_voids" = "yes", "hidden.void_shelf_life" = 90 }
+
+[[expected]]
+when = { "query.days" = "7", "query.include_voids" = "yes", "hidden.void_shelf_life" = 14 }
+
+[[expected]]
+when = { "query.days" = "31", "query.include_voids" = "no", "hidden.void_shelf_life" = 90 }
+
+[[expected]]
+when = { "query.days" = "31", "query.include_voids" = "no", "hidden.void_shelf_life" = 14 }
+
+[[expected]]
+when = { "query.days" = "31", "query.include_voids" = "yes", "hidden.void_shelf_life" = 90 }
+
+[[expected]]
+when = { "query.days" = "31", "query.include_voids" = "yes", "hidden.void_shelf_life" = 14 }
+status = 410
+code = "range_incomplete"

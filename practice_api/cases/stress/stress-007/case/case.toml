@@ -1,0 +1,211 @@
+name = "The order history of one customer cannot be listed"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-10701"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-10702"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 500
+body = { "/code" = "history_failed" }
+
+[[changes]]
+kind = "manual"
+path = "/settings/history_beta"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/history_beta" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set history beta of this customer to yes."
+how_to_undo = "Open the admin page of the shop and set history beta of this customer back to no."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/history_beta"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/history_beta" }
+value_at = "/value"
+what_to_do = "Open the admin page of the shop and set history beta of this customer to no."
+how_to_undo = "Open the admin page of the shop and set history beta of this customer back to yes."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-api-version"
+
+[[changes]]
+kind = "request"
+path = "/request/query/include_archived"
+
+[[changes]]
+kind = "request"
+path = "/request/query/since"
+
+[[changes]]
+kind = "request"
+path = "/request/query/page_size"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "server"
+path = "/settings/region"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/region" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/region", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/region", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/region"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/region" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/region", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/region", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/webhooks"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/webhooks" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/webhooks", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/webhooks", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/webhooks"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/webhooks" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/webhooks", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/webhooks", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/date_style"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/date_style" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/date_style", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/date_style", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/date_style"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/date_style" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/date_style", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/date_style", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/history_kept"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/history_kept" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/history_kept", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/history_kept", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/history_kept"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/history_kept" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/history_kept", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/history_kept", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/price_list"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/price_list" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/price_list", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/price_list", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/price_list"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/price_list" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/price_list", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/price_list", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

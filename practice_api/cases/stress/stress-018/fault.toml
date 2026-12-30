@@ -1,0 +1,61 @@
+# Intermittent failure: the order check is asked before the order, its field names follow the request language, and the request asks for French, which the shop's check program cannot read.
+matters = ["setting.hook_time", "setting.hook_field_names", "header.accept-language"]
+answers = [
+    { gives = "right", times = 10 },
+    { gives = "works" },
+    { gives = "right", times = 7 },
+    { gives = "unclear" },
+    { gives = "right", times = 8 },
+    { gives = "works", times = 3 },
+    { gives = "right", times = 9 },
+    { gives = "works" },
+]
+
+[customers]
+working = { id = "cust-11801", token = "made-up-token-for-11801" }
+failing = { id = "cust-11802", token = "made-up-token-for-11802" }
+
+[differences]
+"header.accept-language" = ["en-GB", "fr-CA"]
+"header.x-client" = ["shop-app/5.2", "shop-app/5.4"]
+"body.delivery.country" = ["GB", "CA"]
+"query.currency" = ["GBP", "CAD"]
+"setting.data_centre" = ["lon", "yul"]
+"setting.hook_field_names" = ["fixed", "by_language"]
+"setting.hook_retries" = [3, 0]
+"setting.hook_signature" = ["sha256", "sha1"]
+"setting.hook_time" = ["after_order", "before_order"]
+"setting.hook_wait_seconds" = [10, 3]
+"setting.webhooks" = [true, false]
+
+[[rules]]
+when = { "setting.hook_time" = "before_order", "setting.hook_field_names" = "by_language", "header.accept-language" = "fr-CA" }
+status = 422
+code = "order_not_confirmed"
+message = "The order check of this shop did not confirm the order."
+
+[[expected]]
+when = { "setting.hook_time" = "after_order", "setting.hook_field_names" = "fixed", "header.accept-language" = "en-GB" }
+
+[[expected]]
+when = { "setting.hook_time" = "after_order", "setting.hook_field_names" = "fixed", "header.accept-language" = "fr-CA" }
+
+[[expected]]
+when = { "setting.hook_time" = "after_order", "setting.hook_field_names" = "by_language", "header.accept-language" = "en-GB" }
+
+[[expected]]
+when = { "setting.hook_time" = "after_order", "setting.hook_field_names" = "by_language", "header.accept-language" = "fr-CA" }
+
+[[expected]]
+when = { "setting.hook_time" = "before_order", "setting.hook_field_names" = "fixed", "header.accept-language" = "en-GB" }
+
+[[expected]]
+when = { "setting.hook_time" = "before_order", "setting.hook_field_names" = "fixed", "header.accept-language" = "fr-CA" }
+
+[[expected]]
+when = { "setting.hook_time" = "before_order", "setting.hook_field_names" = "by_language", "header.accept-language" = "en-GB" }
+
+[[expected]]
+when = { "setting.hook_time" = "before_order", "setting.hook_field_names" = "by_language", "header.accept-language" = "fr-CA" }
+status = 422
+code = "order_not_confirmed"

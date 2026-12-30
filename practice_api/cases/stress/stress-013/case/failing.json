@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "refund_window": "14-days",
+    "amount_display": "code",
+    "receipt_email": false,
+    "payout_schedule": "daily"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-client": "returns-desk/5.3",
+      "x-request-source": "web"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "reason": "wrong-size",
+      "restock": true,
+      "refund_to": "original_payment",
+      "kind": "refund",
+      "original_order": "ord-1",
+      "currency": "EUR"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "refund_not_possible",
+      "message": "The refund could not be made."
+    }
+  }
+}

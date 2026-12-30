@@ -1,0 +1,81 @@
+# Combined causes: The 28-day line report costs 112 units daily or 224 hourly, against limits of 100 on bench and 200 on loft.
+matters = ["query.days", "query.detail", "setting.report_plan", "query.bucket"]
+
+[customers]
+working = { id = "cust-12501", token = "made-up-token-for-12501" }
+failing = { id = "cust-12502", token = "made-up-token-for-12502" }
+
+[differences]
+"query.days" = ["7", "28"]
+"query.layout" = ["compact", "wide"]
+"header.x-consumer" = ["dispatch", "planning"]
+"query.detail" = ["counts", "lines"]
+"setting.report_plan" = ["loft", "bench"]
+"query.bucket" = ["day", "hour"]
+"query.page_size" = ["30", "60"]
+
+[[rules]]
+when = { "query.days" = "28", "query.detail" = "lines", "setting.report_plan" = "bench" }
+status = 422
+code = "report_too_wide"
+message = "The requested report exceeds the available work allowance."
+
+[[rules]]
+when = { "query.days" = "28", "query.detail" = "lines", "query.bucket" = "hour" }
+status = 422
+code = "report_too_wide"
+message = "The requested report exceeds the available work allowance."
+
+[[expected]]
+when = { "query.days" = "7", "query.detail" = "counts", "setting.report_plan" = "loft", "query.bucket" = "day" }
+
+[[expected]]
+when = { "query.days" = "7", "query.detail" = "counts", "setting.report_plan" = "loft", "query.bucket" = "hour" }
+
+[[expected]]
+when = { "query.days" = "7", "query.detail" = "counts", "setting.report_plan" = "bench", "query.bucket" = "day" }
+
+[[expected]]
+when = { "query.days" = "7", "query.detail" = "counts", "setting.report_plan" = "bench", "query.bucket" = "hour" }
+
+[[expected]]
+when = { "query.days" = "7", "query.detail" = "lines", "setting.report_plan" = "loft", "query.bucket" = "day" }
+
+[[expected]]
+when = { "query.days" = "7", "query.detail" = "lines", "setting.report_plan" = "loft", "query.bucket" = "hour" }
+
+[[expected]]
+when = { "query.days" = "7", "query.detail" = "lines", "setting.report_plan" = "bench", "query.bucket" = "day" }
+
+[[expected]]
+when = { "query.days" = "7", "query.detail" = "lines", "setting.report_plan" = "bench", "query.bucket" = "hour" }
+
+[[expected]]
+when = { "query.days" = "28", "query.detail" = "counts", "setting.report_plan" = "loft", "query.bucket" = "day" }
+
+[[expected]]
+when = { "query.days" = "28", "query.detail" = "counts", "setting.report_plan" = "loft", "query.bucket" = "hour" }
+
+[[expected]]
+when = { "query.days" = "28", "query.detail" = "counts", "setting.report_plan" = "bench", "query.bucket" = "day" }
+
+[[expected]]
+when = { "query.days" = "28", "query.detail" = "counts", "setting.report_plan" = "bench", "query.bucket" = "hour" }
+
+[[expected]]
+when = { "query.days" = "28", "query.detail" = "lines", "setting.report_plan" = "loft", "query.bucket" = "day" }
+
+[[expected]]
+when = { "query.days" = "28", "query.detail" = "lines", "setting.report_plan" = "loft", "query.bucket" = "hour" }
+status = 422
+code = "report_too_wide"
+
+[[expected]]
+when = { "query.days" = "28", "query.detail" = "lines", "setting.report_plan" = "bench", "query.bucket" = "day" }
+status = 422
+code = "report_too_wide"
+
+[[expected]]
+when = { "query.days" = "28", "query.detail" = "lines", "setting.report_plan" = "bench", "query.bucket" = "hour" }
+status = 422
+code = "report_too_wide"

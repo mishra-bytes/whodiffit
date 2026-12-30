@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/settings/rounding", "/request/query/expand"]]
+repairs = [["/settings/rounding"], ["/request/query/expand"], ["/settings/price_data"], ["/settings/rounding", "/request/query/expand"]]

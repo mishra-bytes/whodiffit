@@ -1,0 +1,41 @@
+{
+  "settings": {
+    "bundle_pack": "split"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-checkout": "counter"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "bundle": {
+        "band": "paper",
+        "sleeve": "plain",
+        "units": 2,
+        "colour": "oat",
+        "series": "stacking-cups"
+      },
+      "delivery": {
+        "service": "counter",
+        "window": "morning",
+        "notice": "mail",
+        "hold_days": 2,
+        "label": "short",
+        "collection": true
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-12301",
+      "item": "cup"
+    }
+  }
+}

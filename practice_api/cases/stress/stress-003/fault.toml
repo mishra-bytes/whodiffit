@@ -1,0 +1,65 @@
+# Combined causes: an order on invoice fails while the payment terms are open, although the open privacy notice gets the blame.
+matters = ["body.payment.method", "setting.payment_terms", "setting.card_on_file"]
+answers = [
+    { gives = "right", times = 11 },
+    { gives = "rate limit", seconds = 1 },
+]
+
+[customers]
+working = { id = "cust-10301", token = "made-up-token-for-10301" }
+failing = { id = "cust-10302", token = "made-up-token-for-10302" }
+
+[differences]
+"body.payment.method" = ["card", "invoice"]
+"setting.payment_terms" = ["accepted", "open"]
+"setting.card_on_file" = ["yes", "no"]
+"setting.privacy_terms" = ["accepted", "open"]
+"setting.returns_terms" = ["accepted", "open"]
+"setting.merged_accounts" = [0, 1]
+"setting.account_owner" = ["user-11", "user-94"]
+"setting.invoice_copies" = [1, 2]
+"body.delivery.country" = ["DE", "AT"]
+"query.currency" = ["EUR", "CHF"]
+"header.x-client" = ["shop-app/5.2", "shop-app/5.3"]
+
+[[rules]]
+when = { "body.payment.method" = "invoice", "setting.payment_terms" = "open" }
+status = 409
+code = "order_on_hold"
+message = "The order is on hold and was not created."
+
+[[rules]]
+when = { "body.payment.method" = "card", "setting.card_on_file" = "no", "setting.payment_terms" = "open" }
+status = 422
+code = "card_missing"
+message = "There is no card to pay with."
+
+[[expected]]
+when = { "body.payment.method" = "card", "setting.payment_terms" = "accepted", "setting.card_on_file" = "yes" }
+
+[[expected]]
+when = { "body.payment.method" = "card", "setting.payment_terms" = "accepted", "setting.card_on_file" = "no" }
+
+[[expected]]
+when = { "body.payment.method" = "card", "setting.payment_terms" = "open", "setting.card_on_file" = "yes" }
+
+[[expected]]
+when = { "body.payment.method" = "card", "setting.payment_terms" = "open", "setting.card_on_file" = "no" }
+status = 422
+code = "card_missing"
+
+[[expected]]
+when = { "body.payment.method" = "invoice", "setting.payment_terms" = "accepted", "setting.card_on_file" = "yes" }
+
+[[expected]]
+when = { "body.payment.method" = "invoice", "setting.payment_terms" = "accepted", "setting.card_on_file" = "no" }
+
+[[expected]]
+when = { "body.payment.method" = "invoice", "setting.payment_terms" = "open", "setting.card_on_file" = "yes" }
+status = 409
+code = "order_on_hold"
+
+[[expected]]
+when = { "body.payment.method" = "invoice", "setting.payment_terms" = "open", "setting.card_on_file" = "no" }
+status = 409
+code = "order_on_hold"

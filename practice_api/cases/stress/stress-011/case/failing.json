@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "invoice_language": "en",
+    "invoice_numbering": "continuous",
+    "payment_terms": "14-days",
+    "electronic_invoice": true,
+    "price_list": "dated",
+    "tax_rounding": "per_unit"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-client": "erp-bridge/4.4",
+      "accept-language": "en-GB"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "reference": "PO-1180",
+      "delivery": {
+        "date": "2027-01-05"
+      },
+      "quantity": 7,
+      "currency": "EUR",
+      "total": "8.25"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "total_mismatch",
+      "message": "The total in the request is not the total of the order."
+    }
+  }
+}

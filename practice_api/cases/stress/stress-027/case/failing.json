@@ -1,0 +1,37 @@
+{
+  "settings": {},
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-cart": "quick-add"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "gift": {
+        "tag": "large",
+        "note": "",
+        "wrap": true
+      },
+      "bundle": {
+        "extras": [
+          "lid",
+          "lid"
+        ],
+        "sleeve": "foil",
+        "allow_swap": 1,
+        "name": "travel-cup"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "pack_spec_invalid",
+      "message": "The packing list could not be validated."
+    }
+  }
+}

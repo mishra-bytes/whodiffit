@@ -1,0 +1,59 @@
+# Independent causes: The van copy lags revision 218 and supports holds shorter than 45 minutes. The till also sees a committed error and brief bursts before replies settle.
+matters = ["body.stock.min_revision", "body.stock.hold_minutes"]
+answers = [
+    { gives = "right", times = 11 },
+    { gives = "works" },
+    { gives = "right", times = 6 },
+    { gives = "fails", times = 2 },
+    { gives = "right", times = 6 },
+    { gives = "unclear", times = 2 },
+    { gives = "right" },
+]
+writes = [
+    { does = "normal" },
+    { does = "normal" },
+    { does = "error but done" },
+]
+answers_start_again = false
+
+[customers]
+working = { id = "cust-13401", token = "made-up-token-for-13401" }
+failing = { id = "cust-13402", token = "made-up-token-for-13402" }
+
+[differences]
+"header.x-client" = ["van-till/3", "van-till/4"]
+"body.delivery.round" = ["early", "late"]
+"body.stock.min_revision" = [214, 218]
+"body.stock.allow_split" = [true, false]
+"body.stock.hold_minutes" = [5, 45]
+"body.delivery.notice" = ["text", "app"]
+
+[[rules]]
+when = { "body.stock.min_revision" = 218 }
+status = 409
+code = "reservation_unavailable"
+message = "A reservation could not be offered for this order."
+
+[[rules]]
+when = { "body.stock.hold_minutes" = 45 }
+status = 409
+code = "reservation_unavailable"
+message = "A reservation could not be offered for this order."
+
+[[expected]]
+when = { "body.stock.min_revision" = 214, "body.stock.hold_minutes" = 5 }
+
+[[expected]]
+when = { "body.stock.min_revision" = 214, "body.stock.hold_minutes" = 45 }
+status = 409
+code = "reservation_unavailable"
+
+[[expected]]
+when = { "body.stock.min_revision" = 218, "body.stock.hold_minutes" = 5 }
+status = 409
+code = "reservation_unavailable"
+
+[[expected]]
+when = { "body.stock.min_revision" = 218, "body.stock.hold_minutes" = 45 }
+status = 409
+code = "reservation_unavailable"

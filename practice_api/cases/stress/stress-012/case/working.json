@@ -1,0 +1,37 @@
+{
+  "settings": {
+    "fiscal_year_start": "january",
+    "tax_rate_table": "de-standard",
+    "export_email": true,
+    "ledger": "ledger-2",
+    "price_entry": "net"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "created",
+      "page_size": "25",
+      "amounts": "decimal",
+      "include": "tax"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-client": "books-sync/2.8",
+      "x-rounding": "half-up"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-11201",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

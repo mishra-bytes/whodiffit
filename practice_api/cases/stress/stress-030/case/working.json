@@ -1,0 +1,36 @@
+{
+  "settings": {
+    "round_plan": "extended"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-booking": "web"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "delivery": {
+        "notice": "paper",
+        "weekend": false,
+        "evening": false,
+        "service": "home",
+        "route": "ridge"
+      },
+      "gift": {
+        "wrap": false
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-13001",
+      "item": "cup"
+    }
+  }
+}

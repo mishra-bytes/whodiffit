@@ -1,0 +1,4 @@
+kind = "Misleading obvious cause"
+can_be_proven = true
+causes = [["/request/body/delivery/weekday", "/request/body/delivery/slot"]]
+repairs = [["/request/body/delivery/weekday"], ["/request/body/delivery/weekday", "/request/body/delivery/slot"]]

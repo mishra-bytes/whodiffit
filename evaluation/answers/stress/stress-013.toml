@@ -1,0 +1,4 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/request/body/refund_to", "/settings/payout_schedule"]]
+repairs = [["/request/body/refund_to"], ["/settings/payout_schedule"], ["/request/body/refund_to", "/settings/payout_schedule"]]

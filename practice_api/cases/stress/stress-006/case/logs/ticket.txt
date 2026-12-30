@@ -1,0 +1,5 @@
+2026-12-14 14:00, support note
+With number_check lenient the message invalid_quantity is gone, but the order still fails.
+Test on cust-10601: quantity sent as "2" -> 400 invalid_quantity.
+So the text numbers of the new build do break things. I guess engine 2 trips over them
+again further on. I would ask the app team to send real numbers and true/false everywhere.

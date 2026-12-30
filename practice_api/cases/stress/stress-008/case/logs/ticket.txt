@@ -1,0 +1,6 @@
+2026-12-03, note from support
+I gave cust-10801 everything of cust-10802 that we are able to change: the same headers,
+the same query and the same account settings. Its price data stayed in engine 1.
+Result: 200. I put cust-10801 back afterwards.
+So nothing that we can change does this. It must be the move of the price data.
+I have asked the engine team whether a move can be taken back. They say no.

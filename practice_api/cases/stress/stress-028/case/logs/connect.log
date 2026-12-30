@@ -1,0 +1,4 @@
+2026-09-16 05:21 cust-12801 replay 200
+2026-09-16 05:22 cust-12802 replay 409 replay_incomplete
+2026-09-16 05:31 cust-12802 sales instead of returns, same interval -> 409 replay_incomplete
+2026-09-16 05:40 operator: Both readers showed a checkpoint after last night's import.

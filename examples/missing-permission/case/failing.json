@@ -1,0 +1,26 @@
+{
+  "settings": {
+    "region": "us"
+  },
+  "permissions": {
+    "orders_read": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "currency": "USD"
+    },
+    "headers": {
+      "accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "permission_missing",
+      "message": "This customer may not read orders."
+    }
+  }
+}

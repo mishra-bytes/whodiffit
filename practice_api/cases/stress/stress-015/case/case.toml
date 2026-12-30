@@ -1,0 +1,150 @@
+name = "Tax for the order list cannot be worked out"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[limits]
+requests = 800
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-11501"
+ignores_capitals = false
+credential = { name = "CUSTOMER_A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cust-11502"
+ignores_capitals = false
+credential = { name = "CUSTOMER_B_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 422
+body = { "/code" = "tax_not_calculated" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/currency"
+
+[[changes]]
+kind = "server"
+path = "/settings/price_display"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/price_display" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/price_display", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/price_display", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/price_display"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/price_display" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/price_display", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/price_display", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_language"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_language" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_language", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_language", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_language"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_language" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_language", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_language", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/vat_number_saved"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/vat_number_saved" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/vat_number_saved", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/vat_number_saved", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/vat_number_saved"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/vat_number_saved" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/vat_number_saved", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/vat_number_saved", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/tax_service"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/tax_service" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_service", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_service", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/tax_service"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/tax_service" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_service", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/tax_service", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

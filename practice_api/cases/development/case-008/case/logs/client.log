@@ -1,0 +1,5 @@
+2026-06-01T09:00:00Z cust-8001 GET /orders format=simple currency=EUR -> 200
+2026-06-01T09:00:01Z cust-8002 GET /orders format=detailed currency=USD -> 400 price_not_shown
+2026-06-01T09:04:12Z cust-8002 tried format=simple by hand -> 400 price_not_shown
+2026-06-01T09:06:40Z cust-8002 tried currency=EUR by hand -> 400 price_not_shown
+2026-06-01T09:30:00Z cust-8001 tried format=detailed by hand -> 200

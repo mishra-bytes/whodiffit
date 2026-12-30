@@ -1,0 +1,45 @@
+# Intermittent failure: The reader can resume only at a complete page boundary. Row 60 splits an 18-row page, amid occasional wrong replies and throttling.
+matters = ["query.page_size", "query.cursor"]
+answers = [
+    { gives = "right", times = 11 },
+    { gives = "works" },
+    { gives = "right", times = 6 },
+    { gives = "fails" },
+    { gives = "right", times = 5 },
+    { gives = "rate limit", times = 2, seconds = 1 },
+    { gives = "right", times = 5 },
+    { gives = "unclear" },
+    { gives = "right", times = 4 },
+]
+
+[customers]
+working = { id = "cust-13201", token = "made-up-token-for-13201" }
+failing = { id = "cust-13202", token = "made-up-token-for-13202" }
+
+[differences]
+"header.x-reader" = ["tablet", "scanner"]
+"query.cursor" = ["row-36", "row-60"]
+"query.direction" = ["outgoing", "incoming"]
+"query.route" = ["hill", "lake"]
+"query.page_size" = ["12", "18"]
+"query.print" = ["compact", "full"]
+
+[[rules]]
+when = { "query.page_size" = "18", "query.cursor" = "row-60" }
+status = 409
+code = "resume_conflict"
+message = "The manifest cannot continue from this position."
+
+[[expected]]
+when = { "query.page_size" = "12", "query.cursor" = "row-36" }
+
+[[expected]]
+when = { "query.page_size" = "12", "query.cursor" = "row-60" }
+
+[[expected]]
+when = { "query.page_size" = "18", "query.cursor" = "row-36" }
+
+[[expected]]
+when = { "query.page_size" = "18", "query.cursor" = "row-60" }
+status = 409
+code = "resume_conflict"

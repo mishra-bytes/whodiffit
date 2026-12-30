@@ -1,0 +1,4 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/settings/stock_source"]]
+repairs = [["/settings/stock_source"]]

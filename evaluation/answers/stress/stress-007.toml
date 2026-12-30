@@ -1,0 +1,4 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/settings/history_beta", "/request/headers/x-api-version", "/request/query/include_archived"]]
+repairs = [["/settings/history_beta"], ["/request/headers/x-api-version"], ["/request/query/include_archived"], ["/settings/history_beta", "/request/headers/x-api-version", "/request/query/include_archived"]]

@@ -1,0 +1,4 @@
+kind = "Cannot be proven"
+can_be_proven = false
+causes = [["/request/body/delivery/date"], ["/request/body/delivery/schedule", "/settings/calendar_owner"], ["/request/body/delivery/date", "/request/body/delivery/schedule", "/settings/calendar_owner"]]
+repairs = [["/request/body/delivery/schedule"], ["/settings/calendar_owner"], ["/request/body/delivery/date", "/request/body/delivery/schedule", "/settings/calendar_owner"]]

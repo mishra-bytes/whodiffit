@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "contract": "business",
+    "region": "eu",
+    "webhooks": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "currency": "EUR"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-client": "shop-app/5.2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-10001",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

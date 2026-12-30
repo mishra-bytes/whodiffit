@@ -1,0 +1,4 @@
+08:05 cust-12901 desk ledger GET /orders 200
+08:06 cust-12902 scheduled ledger GET /orders 410 history_out_of_range
+08:21 cust-12902 operator changed only the index to placed -> 410 history_out_of_range
+08:25 archive desk: Both saved searches were prepared for the spring binder.

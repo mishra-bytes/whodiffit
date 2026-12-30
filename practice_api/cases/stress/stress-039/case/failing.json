@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "forwarding": "digest"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-bridge": "catalogue"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "partner": {
+        "format": "itemised",
+        "copy": true,
+        "ack": "instant",
+        "operation": "handoff"
+      },
+      "delivery": {
+        "service": "collection"
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "handoff_incomplete",
+      "message": "The partner handoff could not be arranged."
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "settings": {},
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-cart": "builder"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "gift": {
+        "tag": "small",
+        "wrap": true
+      },
+      "bundle": {
+        "extras": [
+          "lid"
+        ],
+        "sleeve": "paper",
+        "allow_swap": true,
+        "name": "travel-cup"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-12701",
+      "item": "cup"
+    }
+  }
+}

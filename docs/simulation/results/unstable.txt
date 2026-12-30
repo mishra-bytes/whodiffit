@@ -1,0 +1,37 @@
+part unstable, seeds final from 9000000
+setting                    fault                trials   found%   refus%   drift%   limit%  F.final  F.label F.share%     late  min.cl%  min.tr%    F.min    reads      req      p95      max
+random 5%                  one cause             20000     88.1     11.5      0.4      0.0        0        0     0.00        0     99.8     99.8        6       67       67       82      416
+random 5%                  combined              20000     88.0     11.5      0.8      0.5        0        0     0.00        0     99.0     99.6        4      136      136      170      600
+random 5%                  independent           20000     87.7     11.5      0.8      0.3        0        0     0.00        0     99.4     99.7        6      120      120      144      600
+random 5%                  hidden by another     20000     88.1     11.5      0.4      0.1        0        0     0.00        0     99.8     99.7        3       71       71       98      600
+random 5%                  half-changed          20000     88.1     11.5      0.4      0.0        0        0     0.00        0     99.8     99.8        5       74       74      104      422
+random 10%                 one cause             20000     61.7     34.7      3.7      0.0        0        0     0.00        0     97.4     97.1       32       61       61       96      494
+random 10%                 combined              20000     60.5     34.7      7.7      1.7        0        0     0.00        0     90.0     96.2       26      125      125      268      600
+random 10%                 independent           20000     58.6     34.7      7.2      1.6        0        0     0.00        0     94.0     97.9       30      109      109      218      600
+random 10%                 hidden by another     20000     61.8     34.7      3.9      0.1        0        0     0.00        0     96.6     96.4       36       66       66      128      600
+random 10%                 half-changed          20000     61.8     34.7      3.7      0.0        0        0     0.00        0     97.1     97.0       32       67       67      128      518
+unclear 10%                one cause             20000     61.8     34.7      3.7      0.0        0        0     0.00        0     97.1     97.1        0       60       60       92      466
+unclear 10%                combined              20000     60.9     34.7      6.8      0.9        0        0     0.00        0     92.1     98.6        0      113      113      186      588
+unclear 10%                independent           20000     59.1     34.7      6.9      1.1        0        0     0.00        0     94.3     98.5        0      103      103      166      562
+unclear 10%                hidden by another     20000     61.9     34.7      3.6      0.0        0        0     0.00        0     96.9     96.9        0       62       62      110      484
+unclear 10%                half-changed          20000     61.8     34.7      3.7      0.0        0        0     0.00        0     97.1     97.3        0       64       64      112      476
+intermittent 20%           one cause             20000     36.4     50.0     14.8      0.0        0        0     0.00        0     88.9     87.9       77       54       54      135      526
+intermittent 20%           combined              20000     34.2     50.0     22.0      2.7        0        0     0.00        0     70.5     91.9       59       92       92      239      600
+intermittent 20%           independent           20000     27.1     50.0     24.0      4.2        1        1     0.02        0     68.9     91.9       27       98       98      470      600
+intermittent 20%           hidden by another     20000     36.2     50.0     15.0      0.0        0        0     0.00        0     89.1     88.1       72       55       55      138      508
+intermittent 20%           half-changed          20000     36.6     50.0     14.8      0.0        0        0     0.00        0     88.7     88.3       76       57       57      142      506
+intermittent 50%           one cause             20000      0.0     96.6      3.4      0.0        0        0      n/a        0      0.0      0.0        0       18       18       16      457
+intermittent 50%           combined              20000      0.0     96.6      3.3      0.1        0        0     0.00        0      0.0      0.0        0       19       19       16      499
+intermittent 50%           independent           20000      0.0     96.6      3.4      0.0        0        0      n/a        0      0.0      0.0        0       18       18       16      366
+intermittent 50%           hidden by another     20000      0.0     96.6      3.4      0.0        0        0      n/a        0      0.0      0.0        0       18       18       16      457
+intermittent 50%           half-changed          20000      0.0     96.6      3.4      0.0        0        0     0.00        0    100.0    100.0        0       18       18       16      454
+bursts, start chance 2%    one cause             20000     43.0     18.7     40.4      0.0        0        0     0.00        0     91.9     85.7      529       67       67      150      516
+bursts, start chance 2%    combined              20000     33.9     18.7     56.0      5.3        0        0     0.00        0     58.6     90.9      224      126      126      494      570
+bursts, start chance 2%    independent           20000     26.8     18.7     59.9      2.9        0        0     0.00        0     68.2     90.3      111      101      101      323      554
+bursts, start chance 2%    hidden by another     20000     42.3     18.7     41.5      0.0        0        0     0.00        0     90.8     84.5      530       70       70      165      485
+bursts, start chance 2%    half-changed          20000     42.3     18.7     41.2      0.0        0        0     0.00        0     91.4     85.9      507       74       74      168      494
+drift to 50/50             one cause             20000      0.9      0.0     99.1      0.0        0        0     0.00      175    100.0    100.0        0       58       58       84      315
+drift to 50/50             combined              20000      0.0      0.0    100.0      0.0        0        0     0.00        4      0.0    100.0        0       68       68       98      208
+drift to 50/50             independent           20000      0.0      0.0    100.0      0.0        0        0      n/a        0      0.0      0.0        0       64       64      106      232
+drift to 50/50             hidden by another     20000      0.6      0.0     99.4      0.0        0        0     0.00      127    100.0    100.0        0       60       60       87      315
+drift to 50/50             half-changed          20000      0.5      0.0     99.5      0.0        0        0     0.00      102    100.0    100.0        0       61       61       90      236

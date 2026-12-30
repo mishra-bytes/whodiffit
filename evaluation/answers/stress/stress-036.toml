@@ -1,0 +1,4 @@
+kind = "Misleading obvious cause"
+can_be_proven = true
+causes = [["/request/body/gift/box"]]
+repairs = [["/request/body/gift/box"]]

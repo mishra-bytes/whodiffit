@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "seat": "assigned",
+    "team_number": 7,
+    "sign_in_group": "ops-staff",
+    "data_region": "eu",
+    "session_length": "8h",
+    "address_rule": "off"
+  },
+  "permissions": {
+    "api_scope": "orders:read"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "newest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-team": "ops",
+      "x-api-version": "2026-06",
+      "x-client": "desk-app/3.2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cust-10401",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

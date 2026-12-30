@@ -1,0 +1,4 @@
+15:40 cust-12401 bench GET /orders 200
+15:41 cust-12402 wall GET /orders 409 page_not_available
+15:46 cust-12402 same wall request with page_size=20 -> 409 page_not_available
+15:50 handover: The wall display normally steps back one page at shift change.

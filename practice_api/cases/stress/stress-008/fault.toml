@@ -1,0 +1,83 @@
+# One setting hiding another: engine 2 cannot add totals for an account that rounds to five cents; the compatibility header hides this only for an account whose price data is not moved.
+matters = ["setting.rounding", "query.expand", "header.x-compatibility", "setting.price_data"]
+
+[customers]
+working = { id = "cust-10801", token = "made-up-token-for-10801" }
+failing = { id = "cust-10802", token = "made-up-token-for-10802" }
+
+[differences]
+"setting.rounding" = ["to_cent", "to_five"]
+"query.expand" = [{ missing = true }, "totals"]
+"header.x-compatibility" = [{ missing = true }, "engine-1"]
+"setting.price_data" = ["engine-1", "engine-2"]
+"query.currency" = ["EUR", "CHF"]
+"query.sort" = ["newest", "oldest"]
+"header.x-api-version" = ["2026-06", "2026-03"]
+"header.x-client" = ["shop-app/7.0", "till-app/2.4"]
+"header.accept-language" = ["de", "fr"]
+"setting.region" = ["eu", "ch"]
+"setting.invoice_layout" = ["short", "long"]
+"setting.webhooks" = [true, false]
+
+[[rules]]
+when = { "setting.rounding" = "to_five", "query.expand" = "totals", "header.x-compatibility" = "engine-1", "setting.price_data" = "engine-1" }
+
+[[rules]]
+when = { "setting.rounding" = "to_five", "query.expand" = "totals" }
+status = 500
+code = "request_not_completed"
+message = "The request could not be completed."
+
+[[expected]]
+when = { "setting.rounding" = "to_cent", "query.expand" = { missing = true }, "header.x-compatibility" = { missing = true }, "setting.price_data" = "engine-1" }
+
+[[expected]]
+when = { "setting.rounding" = "to_cent", "query.expand" = { missing = true }, "header.x-compatibility" = { missing = true }, "setting.price_data" = "engine-2" }
+
+[[expected]]
+when = { "setting.rounding" = "to_cent", "query.expand" = { missing = true }, "header.x-compatibility" = "engine-1", "setting.price_data" = "engine-1" }
+
+[[expected]]
+when = { "setting.rounding" = "to_cent", "query.expand" = { missing = true }, "header.x-compatibility" = "engine-1", "setting.price_data" = "engine-2" }
+
+[[expected]]
+when = { "setting.rounding" = "to_cent", "query.expand" = "totals", "header.x-compatibility" = { missing = true }, "setting.price_data" = "engine-1" }
+
+[[expected]]
+when = { "setting.rounding" = "to_cent", "query.expand" = "totals", "header.x-compatibility" = { missing = true }, "setting.price_data" = "engine-2" }
+
+[[expected]]
+when = { "setting.rounding" = "to_cent", "query.expand" = "totals", "header.x-compatibility" = "engine-1", "setting.price_data" = "engine-1" }
+
+[[expected]]
+when = { "setting.rounding" = "to_cent", "query.expand" = "totals", "header.x-compatibility" = "engine-1", "setting.price_data" = "engine-2" }
+
+[[expected]]
+when = { "setting.rounding" = "to_five", "query.expand" = { missing = true }, "header.x-compatibility" = { missing = true }, "setting.price_data" = "engine-1" }
+
+[[expected]]
+when = { "setting.rounding" = "to_five", "query.expand" = { missing = true }, "header.x-compatibility" = { missing = true }, "setting.price_data" = "engine-2" }
+
+[[expected]]
+when = { "setting.rounding" = "to_five", "query.expand" = { missing = true }, "header.x-compatibility" = "engine-1", "setting.price_data" = "engine-1" }
+
+[[expected]]
+when = { "setting.rounding" = "to_five", "query.expand" = { missing = true }, "header.x-compatibility" = "engine-1", "setting.price_data" = "engine-2" }
+
+[[expected]]
+when = { "setting.rounding" = "to_five", "query.expand" = "totals", "header.x-compatibility" = { missing = true }, "setting.price_data" = "engine-1" }
+status = 500
+code = "request_not_completed"
+
+[[expected]]
+when = { "setting.rounding" = "to_five", "query.expand" = "totals", "header.x-compatibility" = { missing = true }, "setting.price_data" = "engine-2" }
+status = 500
+code = "request_not_completed"
+
+[[expected]]
+when = { "setting.rounding" = "to_five", "query.expand" = "totals", "header.x-compatibility" = "engine-1", "setting.price_data" = "engine-1" }
+
+[[expected]]
+when = { "setting.rounding" = "to_five", "query.expand" = "totals", "header.x-compatibility" = "engine-1", "setting.price_data" = "engine-2" }
+status = 500
+code = "request_not_completed"

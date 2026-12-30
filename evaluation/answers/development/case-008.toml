@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/settings/tax_mode"]]
+repairs = [["/settings/tax_mode"], ["/settings/invoices"]]

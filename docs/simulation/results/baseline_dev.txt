@@ -1,0 +1,14 @@
+part baseline, seeds dev from 1000000
+setting                    fault                trials   found%   refus%   drift%   limit%  F.final  F.label F.share%     late  min.cl%  min.tr%    F.min    reads      req      p95      max
+unchanged 2, random 5%     combined              10000     86.8     10.9      4.6      0.2        0        0     0.00        0     96.9     99.4        1      119      119      150      600
+unchanged 2, random 10%    combined              10000     57.4     34.2     14.4      1.2        0        0     0.00        0     85.3     95.1       14      106      106      216      600
+unchanged 2, bursts, start combined              10000     37.4     18.7     53.4      3.9        0        0     0.00        0     64.1     92.4      101      111      111      439      583
+unchanged 2, drift to 50/5 combined              10000      0.3      0.0    100.0      0.0        0        0     0.00       17      0.0    100.0        0       68       68      105      231
+unchanged 3, random 5%     combined              10000     88.6     10.9      0.8      0.6        0        0     0.00        0     98.8     99.3        4      137      137      170      600
+unchanged 3, random 10%    combined              10000     60.8     34.2      7.8      1.7        1        1     0.02        0     90.6     96.1       13      125      125      270      600
+unchanged 3, bursts, start combined              10000     34.2     18.7     55.5      5.0        0        0     0.00        0     60.0     91.0       88      126      126      494      580
+unchanged 3, drift to 50/5 combined              10000      0.0      0.0    100.0      0.0        0        0     0.00        2      0.0    100.0        0       68       68       99      219
+unchanged 7of8, random 5%  combined              10000     54.7     10.9     55.0      0.1        0        0     0.00        0     61.9     98.2        1      154      154      236      600
+unchanged 7of8, random 10% combined              10000     10.9     34.2     63.6      0.2        0        0     0.00        0     18.7     95.1        0       86       86      206      528
+unchanged 7of8, bursts, st combined              10000     18.3     18.7     68.8      5.2        0        0     0.00        0     40.1     88.2       52      137      137      494      600
+unchanged 7of8, drift to 5 combined              10000      0.0      0.0    100.0      0.0        0        0      n/a        0      0.0      0.0        0       64       64       89      146

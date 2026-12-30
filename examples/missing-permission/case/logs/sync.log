@@ -1,0 +1,5 @@
+2026-05-04T08:00:01Z INFO  sync started for 2 customers
+2026-05-04T08:00:01Z INFO  cust-7001 GET /orders currency=EUR -> 200 in 38 ms
+2026-05-04T08:00:02Z WARN  cust-7002 GET /orders currency=USD -> 403 in 10 ms
+2026-05-04T08:00:02Z WARN  cust-7002 code=permission_missing
+2026-05-04T08:00:02Z ERROR sync finished, 1 of 2 customers without orders

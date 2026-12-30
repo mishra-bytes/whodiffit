@@ -1,0 +1,4 @@
+2026-11-27T10:02:00Z admin     INFO  cust-11702 head_office_lookup: false -> true
+2026-12-01T17:40:00Z admin     INFO  cust-11702 catalogue_feed: full -> delta (note: "night run too long")
+2026-12-10T01:00:00Z move      INFO  data_home of cust-11702: eu-1 -> eu-2, started
+2026-12-10T01:52:00Z move      INFO  data_home of cust-11702: eu-1 -> eu-2, done. Orders and settings copied.

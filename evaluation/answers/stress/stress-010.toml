@@ -1,0 +1,4 @@
+kind = "Cannot be proven"
+can_be_proven = false
+causes = []
+repairs = [["/request/body/delivery/address_from"], ["/settings/checkout_beta"]]

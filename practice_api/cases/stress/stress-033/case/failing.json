@@ -1,0 +1,30 @@
+{
+  "settings": {},
+  "permissions": {
+    "proof_access": "trial"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "carrier": "relay",
+      "include": "proofs",
+      "page_size": "50",
+      "shipped_on": "2026-12-02",
+      "sort": "delivered",
+      "view": "delivery-history"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-dashboard": "claims"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "history_unavailable",
+      "message": "This part of delivery history is unavailable."
+    }
+  }
+}

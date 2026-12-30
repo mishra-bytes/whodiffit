@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "forwarding": "direct"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-bridge": "till"
+    },
+    "body": {
+      "item": "cup",
+      "marker": "{marker}",
+      "partner": {
+        "format": "compact",
+        "copy": false,
+        "ack": "deferred",
+        "operation": "handoff"
+      },
+      "delivery": {
+        "service": "collection"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "cust-13901",
+      "item": "cup"
+    }
+  }
+}
