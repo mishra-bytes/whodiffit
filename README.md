@@ -4,7 +4,7 @@
 
 `whodiffit` is an open-source AI agent that finds why an API integration works in one setup but fails in another.
 
-> **Status:** Early development. The search without AI and the AI agent both work from the command line. A local web page shows the saved cases and follows a running one. [How well it works](#how-well-it-works) has the measured results, all of them on made-up cases. On 40 harder cases, the search without AI found the right cause more often than the AI agent, and it is free. So start with `--no-ai`. [What's new](CHANGELOG.md) lists the changes of each version.
+> **Status:** Early development. The search without AI and the AI agent both work from the command line. A local web page shows the saved cases and follows a running one. [How well it works](#how-well-it-works) has the measured results, all of them on made-up cases. On 40 harder cases, the search without AI gave the correct diagnosis more often than the AI agent, and it is free. So start with `--no-ai`. [What's new](CHANGELOG.md) lists the changes of each version.
 
 ## The problem
 
@@ -117,7 +117,7 @@ Delete the sample's files in `logs/` and `docs/`, or put your own there. Then ru
 
 ## With the AI agent
 
-This part costs money, at most $2 for each case. In the checks with made-up cases, a case cost half a cent on average and one cent at most. Set `ANTHROPIC_API_KEY` to a key of the Anthropic API and leave out `--no-ai`. Before anything is sent to the AI model, `whodiffit` hides the secrets, shows you what it would send, and asks you.
+This part costs money. A case stops before the AI use that whodiffit measures can cost more than $2. You can change this limit in `case.toml`, and it is not a promise about the bill of the provider. In the checks with made-up cases, a case cost half a cent on average and one cent at most. Set `ANTHROPIC_API_KEY` to a key of the Anthropic API and leave out `--no-ai`. Before anything is sent to the AI model, `whodiffit` hides the secrets, shows you what it would send, and asks you.
 
 If you have finished cases with the same API, endpoint, status and error code, `whodiffit` asks whether the agent may see them. This is off unless you say yes, because an old case can hold data of another customer. You see the newest five by name and date, can read what would be sent, and choose each one. An old case is only a hint. It never proves anything.
 
@@ -144,7 +144,8 @@ Please do not open a public issue. [Report it in private on GitHub](https://gith
 - **Damaged JSON with a secret in it is not saved in full.** If JSON has a mistake, nobody can tell where a secret in it ends. So everything after the first secret field is left out, up to the end of that JSON. If the JSON just stops at the end of a line, the lines after it can belong to the secret too. They are left out up to the first line that clearly starts something new, such as a line with a time or a log level. A name that ends in `:left-out` stands in its place, and the report says so. Damaged text of another kind, such as a Python dictionary with a missing quotation mark, can still show a secret.
 - If you press Ctrl-C while a setting is just being put back, whodiffit does not send that request twice. The setting can then stay changed, and `whodiffit restore` helps you to put it back.
 - The search in logs finds a letter with one accent whether or not you type the accent. It finds a letter with two accents, or a word right next to a new emoji, only as it is written in the file.
-- Past cases are found only by an exact match. A case that was saved by a version before 0.1.2 is not found, because the error code was not saved with it.
+- **A failure without any reply, such as a timeout, cannot be investigated yet.** The case needs a last reply from both setups.
+- Past cases are found only by an exact match, and only if the case names an error code in the reply. A case that was saved by a version before 0.1.2 is not found, because the error code was not saved with it.
 - It cannot prove a cause that it cannot change, such as a hidden setting at the API provider.
 
 ## How well it works
@@ -155,16 +156,16 @@ Two checks with the real AI model (Claude Haiku 5.5) compared three ways to find
 - **Search without AI:** `--no-ai`. The test runner tries the differences in a fixed order.
 - **AI agent:** whodiffit as described above.
 
-Each case ran three times with each of them.
+Each case ran three times with each of them. A diagnosis is correct only if it names exactly the cause, without extra settings. If a case has several independent causes, one of them or all together are correct. In a few cases the cause is hidden at the API provider. There, only the answer "none of these differences" is correct.
 
 **The same 14 cases, before and after a correction.** In the first check, 8 of the 42 runs of the agent stopped early, all because of one unclear error message. The second check ran after this was corrected.
 
 | 14 cases, 42 runs each | One AI prompt | Search without AI | AI agent |
 | --- | --- | --- | --- |
-| Right cause named, first check (0.1.3) | 36 | 39 | 36 |
-| Right cause named, second check | 35 | 39 | 42 |
-| Wrong cause named, first check | 6 | 0 | 0 |
-| Wrong cause named, second check | 7 | 0 | 0 |
+| Correct diagnosis, first check (0.1.3) | 36 | 39 | 36 |
+| Correct diagnosis, second check | 35 | 39 | 42 |
+| Wrong diagnosis, first check | 6 | 0 | 0 |
+| Wrong diagnosis, second check | 7 | 0 | 0 |
 | Runs that stopped early, first check | 0 | 0 | 8 |
 | Runs that stopped early, second check | 0 | 0 | 0 |
 
@@ -172,8 +173,8 @@ Each case ran three times with each of them.
 
 | 40 cases, 120 runs each | One AI prompt | Search without AI | AI agent |
 | --- | --- | --- | --- |
-| Right cause named | 37 | 96 | 78 |
-| Wrong cause named | 83 | 3 | 25 |
+| Correct diagnosis | 37 | 96 | 78 |
+| Wrong diagnosis | 83 | 3 | 25 |
 | Of these: the right cause with extra settings | 8 | 3 | 11 |
 | No cause named, although there was one | 0 | 21 | 17 |
 | Runs that stopped early | 0 | 30 | 40 |
@@ -197,7 +198,7 @@ Each case ran three times with each of them.
 | Runs with a Verified answer | 36 of 42 | 36 of 42 | 78 of 120 | 75 of 120 |
 | Runs whose final Verified answer held extra settings | 0 | 0 | 0 | 7 |
 
-In the other runs with extra settings, a smaller Verified change followed that was exactly the cause. In these 7 runs, the requests ran out first. Their reports say "Verified, may not be minimal". The table above counts them as wrong causes.
+In the other runs with extra settings, a smaller Verified change followed that was exactly the cause. In these 7 runs, the requests ran out first. Their reports say "Verified, may not be minimal". The table of the 40 harder cases counts them as wrong diagnoses.
 
 **What this does not show.** All cases are made up. The first 14 were used while whodiffit was built. The 40 harder ones were written for this project before whodiffit ran on them, so they are not an independent test either. The results say nothing certain about failures of real APIs. That nothing was wrongly labelled Verified does not mean that it cannot happen. A separate set of 56 new cases will be scored before version 1.0.0.
 

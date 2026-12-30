@@ -4,9 +4,14 @@ The AI agent works with the real AI model, but it is not better than the search 
 
 ## 0.2.0
 
-**The AI agent is measured with the real AI model**, on the first 14 practice cases and on 40 harder ones. The results and what they do not show are in the README under "How well it works". On the harder cases, the search without AI named the right cause in 96 of 120 runs, the agent in 78, and one AI prompt in 37. Every change labelled Verified (114 by the search, 146 by the agent) really repaired one setup and broke the other. But 41 of the agent's 146 held extra settings that are not part of the cause, and in 7 runs this was the final answer.
+**The AI agent is measured with the real AI model**, on the first 14 practice cases and on 40 harder ones. The results and what they do not show are in the README under "How well it works". On the harder cases, the search without AI gave the correct diagnosis in 96 of 120 runs, the agent in 78, and one AI prompt in 37. Every change labelled Verified (114 by the search, 146 by the agent) really repaired one setup and broke the other. But 41 of the agent's 146 held extra settings that are not part of the cause, and in 7 runs this was the final answer.
 
-**Corrected:** The empty web page suggested a command that uses the paid AI. It now suggests the search without AI.
+**Corrected**
+
+- The empty web page suggested a command that uses the paid AI. It now suggests the search without AI.
+- Two different failures could count as the same for past cases, if neither named an error code. Such cases are no longer offered.
+- The sample case suggested `timeout = true` for a failure without a reply. Such a case is always refused. The sample and the README now say so.
+- The scoring program: it writes no report if a case was added, removed or changed after the runs, compares nothing while runs are missing, and takes a folder for the results that is named from the current one.
 
 **Reviews.** Reading logs and documents, the loop of the AI agent, and past cases had fresh internal reviews. They had no external independent review.
 
@@ -27,8 +32,8 @@ The AI agent works with the real AI model, but it is not better than the search 
 
 | | One AI prompt | Search without AI | AI agent |
 | --- | --- | --- | --- |
-| Right cause named | 36 of 42 | 39 of 42 | 36 of 42 |
-| Wrong cause named | 6 of 42 | 0 of 42 | 0 of 42 |
+| Correct diagnosis | 36 of 42 | 39 of 42 | 36 of 42 |
+| Wrong diagnosis | 6 of 42 | 0 of 42 | 0 of 42 |
 | Wrongly labelled Verified | cannot verify | 0 | 0 |
 
 The agent is not shown to be better than the search without AI. These cases were used while whodiffit was built, so they say nothing about failures of real APIs.
