@@ -209,7 +209,17 @@ def freeze(plan: Plan, model: Model | None, results: Path) -> None:
             raise ScoringFailed("The folder for the results is not empty.")
         write(file, settings)
         return
-    saved = json.loads(file.read_text("utf-8"))
+    refuse_changes(settings, results)
+
+
+def check_finished(plan: Plan, results: Path) -> None:
+    """The same for a start that runs nothing. It asks for no key, so the model is not known."""
+    settings = json.loads(json.dumps(settings_of(plan, None)))
+    refuse_changes({name: settings[name] for name in settings if name != "model"}, results)
+
+
+def refuse_changes(settings: dict[str, Any], results: Path) -> None:
+    saved = json.loads((results / SETTINGS).read_text("utf-8"))
     changed = sorted(name for name in settings if settings[name] != saved.get(name))
     if changed:
         raise ScoringFailed(f"This changed after the first run started: {', '.join(changed)}.")

@@ -12,6 +12,7 @@ from practice_runs import NAMES, Clock, Player, answer, case_named, quick, words
 from scripted_model import CENTS_5, SEARCH, ScriptedModel, asks, says
 from terminal import at_a_terminal
 
+from evaluation import __main__ as commands
 from evaluation import one_run, schedule
 from evaluation.approval import ScoringFailed
 from evaluation.details import details_of, outcome, same_result
@@ -469,6 +470,23 @@ def test_nothing_may_change_after_the_first_run(tmp_path, no_check, monkeypatch)
     (tmp_path / "used" / "notes.txt").touch()
     with pytest.raises(ScoringFailed, match="not empty"):
         run_all(plan, ScriptedModel(), tmp_path / "used", run=FakeRuns())
+
+
+def test_the_reports_are_not_written_again_for_other_cases(tmp_path, no_check, monkeypatch):
+    """All runs are there, so nothing starts. Without a case, the result would look better."""
+    sets = {"development": ["case-001", "case-002"], "stress": ["stress-001"]}
+    monkeypatch.setattr(commands, "names_of", sets.get)
+    cases, budget = ("case-001", "case-002", "stress-001"), Budget(900_000_000, 600_000)
+    monkeypatch.setattr(commands, "details_of", lambda *_: "")
+    plan = Plan("development", cases, (1, 2, 3), 3, budget)
+    assert run_all(plan, ScriptedModel(), tmp_path, run=FakeRuns()) is None
+    commands.check(tmp_path, 900, 10_000)
+    report = tmp_path / "report-development.md"
+    before = report.read_text("utf-8")
+    sets["development"].pop()
+    with pytest.raises(ScoringFailed, match="changed after the first run started: cases"):
+        commands.check(tmp_path, 900, 10_000)
+    assert report.read_text("utf-8") == before
 
 
 def test_the_saved_settings_depend_on_every_file_that_decides_a_result():

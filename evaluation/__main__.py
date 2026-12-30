@@ -20,6 +20,7 @@ from evaluation.schedule import (
     SETTINGS,
     Budget,
     Plan,
+    check_finished,
     confirm_cost,
     named_records_in,
     records_in,
@@ -126,6 +127,7 @@ def check(
         except KeyboardInterrupt:
             ended = "It was stopped by hand. The same command goes on with the missing runs."
     else:
+        check_finished(plan, results)  # with other cases, the same runs would give another result
         ended = None
     screen.show(ended or "All runs are finished.")
     if records := records_in(results):
