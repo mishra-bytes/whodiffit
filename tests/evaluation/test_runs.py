@@ -5,6 +5,7 @@ import subprocess
 import sys
 from dataclasses import replace
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -748,6 +749,13 @@ def test_the_time_of_a_run_has_the_stop_of_the_practice_api_in_it(tmp_path, monk
     monkeypatch.setattr(one_run.PracticeApi, "__exit__", slow)
     clocks = {"clock": clock.elapsed, "now": clock.now, "sleep": clock.sleep}
     assert run_once(case_named(1), 2, 1, None, tmp_path, **clocks).seconds > 9_000
+
+
+def test_the_folder_of_the_results_can_be_named_from_here(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("results").mkdir()
+    with own_database(Path("results")):
+        assert (tmp_path / "results" / ".whodiffit" / "whodiffit.db").exists()
 
 
 def test_a_run_needs_its_own_new_folder(tmp_path):

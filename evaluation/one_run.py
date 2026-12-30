@@ -83,7 +83,7 @@ def own_database(folder: Path) -> Iterator[Database]:
     """
     before = os.environ.get("HOME")
     with ExitStack() as opened:
-        os.environ["HOME"] = str(folder)
+        os.environ["HOME"] = str(folder.absolute())
         try:
             database = opened.enter_context(open_database())
         finally:
