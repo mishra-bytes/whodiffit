@@ -114,6 +114,15 @@ def test_only_a_case_with_the_same_failure_is_found(start, database, other, repl
     assert cause["settings"] == ["/request/headers/x-version"]
 
 
+def test_without_an_error_code_nobody_knows_if_the_failure_is_the_same(start, database):
+    """`exists` only says that something is there. Two such failures can be different ones."""
+    code = 'body = { "/code" = "permission_missing" }'
+    for place in ("permission_missing", "account_disabled"):
+        started = start((code, f'exists = ["/{place}"]'), reply=(403, {place: True}))
+        assert matching_cases(database, started.case_id, started.access.hider) == ([], 0)
+        database.update("cases", started.case_id, state="finished", finished_at=DAY_0)
+
+
 def test_a_case_that_did_not_finish_is_not_found(start, database):
     first, now = solved(start()), start()
     for state in ("running", "stopped", "refused"):
