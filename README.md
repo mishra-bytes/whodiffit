@@ -8,7 +8,11 @@
 
 ## The problem
 
-The same API works for customer A but fails for customer B. Their settings, permissions and requests can all differ. Support engineers often check these by hand and end up guessing at the cause.
+A call works in Postman, but the same call from your code gets a 401 or 403. Or it works in the test environment and fails in production.
+
+Comparing the two setups shows what is different: a header, a permission, a setting. Often there are several differences, and the comparison does not say which one broke the call. So people change one thing after another and guess.
+
+`whodiffit` tests the differences instead of guessing. It cannot solve every such case: it can only prove a cause that it can change and test. [Known limits](#known-limits) says more.
 
 ## How it works
 
