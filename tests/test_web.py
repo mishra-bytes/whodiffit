@@ -517,6 +517,14 @@ def test_only_the_sign_of_a_running_case_moves():
     assert "svg:has(>.spin){animation:spin" in style and "\n.spin{" not in style
 
 
+def test_rows_are_not_marked_while_the_page_scrolls():
+    with web_page() as page:
+        style, script = (page.get(f"/static/{name}").text for name in ("app.css", "app.js"))
+    assert "document.body.dataset.scrolls = ''" in script
+    for marked in (".reports tr:hover", ".reports .name:hover", ".ticket:hover"):
+        assert f"[data-scrolls] {marked}" in style
+
+
 def test_new_steps_can_be_read_while_the_agent_works(tmp_path, database):
     """A call that still waits for its answer is not a step yet."""
     api = table_case(tmp_path / "case", database, "ab")

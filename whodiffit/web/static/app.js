@@ -59,6 +59,13 @@
       addEventListener('pagehide', () => sessionStorage.setItem('wd-top', scrollY));
     } catch { /* storage is off */ }
     find.addEventListener('input', update);
+    // While the page scrolls, the row under the mouse is not marked. A click still works.
+    let rest;
+    addEventListener('scroll', () => {
+      clearTimeout(rest);
+      if (!('scrolls' in document.body.dataset)) document.body.dataset.scrolls = '';
+      rest = setTimeout(() => { delete document.body.dataset.scrolls; }, 100);
+    }, { passive: true });
   } else if (live) {
     // "Back to cases" returns to the view, status and search that were open.
     try { all('[data-back]').forEach(a => { a.search = sessionStorage.getItem('wd-cases') || ''; }); } catch { /* storage is off */ }
