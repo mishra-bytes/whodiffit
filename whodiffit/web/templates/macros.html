@@ -1,0 +1,50 @@
+{# Every icon is drawn in the same 16 by 16 square, and takes its colour from the text around it. #}
+{% set shapes = {
+  "ok": '<circle cx="8" cy="8" r="7" fill="currentColor"/><path class="cut" d="M4.9 8.3l2.1 2.1 4.1-4.6"/>',
+  "bad": '<circle cx="8" cy="8" r="7" fill="currentColor"/><path class="cut" d="M8 4.5v4M8 11.3v.1"/>',
+  "warn": '<circle cx="8" cy="8" r="6.2"/><path d="M5.4 8h5.2"/>',
+  "live": '<circle cx="8" cy="8" r="6.2" opacity=".35"/><path class="spin" d="M8 1.8A6.2 6.2 0 018 14.2"/>',
+  "dot": '<circle class="beat" cx="8" cy="8" r="4" fill="currentColor" stroke="none"/>',
+  "out": '<circle cx="8" cy="8" r="6.2"/><path d="M6 6l4 4M10 6l-4 4"/>',
+  "none": '<circle cx="8" cy="8" r="6.2" stroke-dasharray="2.4 3.2"/>',
+  "tick": '<path d="M3 8.5l3.2 3L13 5"/>',
+  "cross": '<path d="M4 4l8 8M12 4l-8 8"/>',
+  "copy": '<path d="M5.5 5.5h7v7h-7zM3.5 10.5v-7h7"/>',
+  "find": '<path d="M7 11.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9zM10.4 10.4L14 14"/>',
+  "list": '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
+  "board": '<path d="M3 3h3v10H3zM10 3h3v6h-3z"/>',
+  "back": '<path d="M10 3L5 8l5 5"/>',
+  "test": '<path d="M6.2 2.5h3.6M7 2.5v4L3.6 12a1 1 0 00.9 1.5h7a1 1 0 00.9-1.5L9 6.5v-4"/>',
+  "ai": '<path d="M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z"/>',
+} %}
+{% macro icon(name, size=16, class="") -%}
+<svg{% if class %} class="{{ class }}"{% endif %} aria-hidden="true" width="{{ size }}" height="{{ size }}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{{ shapes[name] | safe }}</svg>
+{%- endmacro %}
+
+{% macro mark(is_link=false) -%}
+{% if is_link %}<a class="name-mark" href="/">who<b>diff</b>it</a>{% else %}<span class="name-mark">who<b>diff</b>it</span>{% endif %}
+{%- endmacro %}
+
+{% macro state(kind, word, is_heading=false) -%}
+<span class="state state--{{ kind }}">{{ icon("dot" if is_heading and kind == "live" else kind) }}{{ word }}</span>
+{%- endmacro %}
+
+{# Text of a case stands only between the tags, and never inside one. `live.js` draws the same. #}
+{% macro words(pieces) -%}
+{% for kind, text in pieces -%}
+{% if kind == "text" %}{{ text }}
+{%- elif kind == "code" %}<code>{{ text }}</code>
+{%- elif kind in ("ok", "bad", "warn", "live", "out", "none") %}{{ state(kind, text) }}
+{%- elif kind in ("works", "fails") %}<span class="res res--{{ kind }}">{{ icon("tick" if kind == "works" else "cross", 14) }}{{ text }}</span>
+{%- elif kind in ("muted", "strong", "sub", "tag") %}<span class="{{ kind }}">{{ text }}</span>
+{%- endif %}
+{%- endfor %}
+{%- endmacro %}
+
+{% macro copy_button(what, label) -%}
+<button type="button" class="btn" data-copy="{{ what }}">{{ icon("copy") }}{{ icon("tick", class="tick") }}<span aria-live="polite">{{ label }}</span></button>
+{%- endmacro %}
+
+{% macro command(id, text) -%}
+<span class="cmd"><code id="{{ id }}">{{ text }}</code>{{ copy_button(id, "Copy") }}</span>
+{%- endmacro %}

@@ -1,0 +1,59 @@
+{% extends "frame.html" %}
+{% from "macros.html" import icon, mark, state, words %}
+{% block title %}Cases{% endblock %}
+{% block bar %}
+{{ mark() }}
+<div class="find"><label class="sr" for="find">Search cases</label>{{ icon("find") }}<input id="find" type="search" placeholder="Search cases" autocomplete="off"></div>
+<div class="switch" role="group" aria-label="View">
+<button type="button" data-view="list" aria-pressed="true">{{ icon("list", 14) }}List</button>
+<button type="button" data-view="board" aria-pressed="false">{{ icon("board", 14) }}Board</button>
+</div>
+{% endblock %}
+{% block page %}
+<main class="home" id="main" tabindex="-1">
+<h1 class="sr">Cases</h1>
+<p id="count" class="sr" role="status" aria-atomic="true">{{ cases | length }} {{ "case" if cases | length == 1 else "cases" }}</p>
+<div class="strip" role="group" aria-label="Show only">
+<button type="button" data-show="" aria-pressed="true">All<span class="n" data-count="">{{ cases | length }}</span></button>
+{% for name, (kind, word) in statuses.items() %}
+<button type="button" data-show="{{ name }}" aria-pressed="false">{{ state(kind, word, is_heading=true) }}<span class="n" data-count="{{ name }}">{{ cases | selectattr("status", "equalto", name) | list | length }}</span></button>
+{% endfor %}
+</div>
+<div class="list">
+<table class="table reports">
+<thead><tr><th scope="col">ID</th><th scope="col">Case</th><th scope="col">Error</th><th scope="col">Cause</th><th scope="col">Result</th><th scope="col">When</th></tr></thead>
+<tbody>
+{% for case in cases %}
+<tr data-status="{{ case.status }}" data-case="{{ case.id }}">
+<td class="id">Case {{ case.id }}</td>
+<th scope="row"><a class="name" href="/cases/{{ case.id }}">{{ case.name }}</a></th>
+<td class="error">{% if case.error %}<code>{{ case.error }}</code>{% endif %}</td>
+<td class="cause">{{ words(case.cause) }}</td>
+<td class="nowrap">{{ state(*statuses[case.status]) }}</td>
+<td class="when nowrap"><time datetime="{{ case.when.iso }}">{{ case.when.text }}</time></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<div class="board" hidden>
+{% for name, (kind, word) in statuses.items() %}
+<section class="lane" data-lane="{{ name }}">
+<h2>{{ state(kind, word, is_heading=true) }}<span class="n" data-count="{{ name }}">{{ cases | selectattr("status", "equalto", name) | list | length }}</span></h2>
+<div class="cards">
+{% for case in cases if case.status == name %}
+<article class="ticket" data-status="{{ name }}" data-case="{{ case.id }}">
+<p class="id">Case {{ case.id }}</p>
+<a class="name" href="/cases/{{ case.id }}">{{ case.name }}</a>
+<p>{{ words(case.cause) }}</p>
+<p><time datetime="{{ case.when.iso }}">{{ case.when.text }}</time></p>
+</article>
+{% endfor %}
+</div>
+<button type="button" class="more" data-more="{{ name }}" hidden><span>Show more</span><span class="sr"> in {{ word }}</span></button>
+</section>
+{% endfor %}
+</div>
+<div id="none" hidden><p class="muted">No matching cases.</p><button type="button" class="btn" data-clear>Clear search</button></div>
+</main>
+{% endblock %}

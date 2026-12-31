@@ -26,6 +26,7 @@ from whodiffit.db import CannotStart, Database, open_to_read
 from whodiffit.redact import SecretFound, check_saved, without_secrets
 from whodiffit.report import LABELS, content_of, shown_report
 from whodiffit.runner.proof import HOPED
+from whodiffit.web.state import STATUSES, lines_of
 
 MOST = 2**63 - 1  # the largest number of a row
 HEADERS = {
@@ -269,7 +270,12 @@ def as_json(content: Any, status: int = 200) -> Response:
 def message(request: Request, status: int, text: str) -> Response:
     if request.url.path.startswith("/api/"):
         return as_json({"error": text}, status)
-    return page("message.html", status, message=text)
+    if status != 404:
+        return page(
+            "blank.html", status, title="This page cannot be shown", text=text, is_home=False
+        )
+    text += " The address may be wrong, or the case may be in another database."
+    return page("blank.html", status, title="This page does not exist", text=text, is_home=False)
 
 
 def make_pages() -> FastAPI:
@@ -279,7 +285,15 @@ def make_pages() -> FastAPI:
     @app.get("/")
     def list_of_cases() -> Response:
         with open_to_read() as database:
-            return page("cases.html", cases=cases_of(database))
+            if lines := lines_of(database):
+                return page("home.html", cases=lines, statuses=STATUSES)
+        return page(
+            "blank.html",
+            title="No cases yet",
+            text="Give whodiffit one setup that works and one that fails. It finds out which "
+            "difference causes the failure.",
+            is_home=True,
+        )
 
     @app.get("/cases/{case_id}")
     def one_case(case_id: CaseNumber) -> Response:
@@ -338,7 +352,11 @@ def make_pages() -> FastAPI:
     @app.exception_handler(404)
     @app.exception_handler(RequestValidationError)
     def not_found(request: Request, _: Exception) -> Response:
-        return message(request, 404, "There is no such page or case.")
+        return message(
+            request,
+            404,
+            "There is no such page or case.",
+        )
 
     @app.exception_handler(CannotStart)
     @app.exception_handler(SecretFound)

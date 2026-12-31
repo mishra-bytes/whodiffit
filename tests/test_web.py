@@ -217,10 +217,11 @@ def test_the_page_loads_only_its_own_files(tmp_path, database):
     with web_page() as page:
         for path in ("/", "/cases/1", "/nothing"):
             for tag, values in Seen(page.get(path).text).elements:
-                assert tag not in ("script", "iframe", "img", "form", "object", "base"), tag
+                assert tag not in ("iframe", "img", "form", "object", "base"), tag
+                assert tag != "script" or values["src"] in ("/static/app.js", "/static/page.js")
                 assert not [name for name in values if name.startswith("on") or name == "style"]
                 for name in ("href", "src"):
-                    assert re.match(r"/(?!/)", values.get(name, "/")), values
+                    assert re.match(r"/(?!/)|#main$", values.get(name, "/")), values
         for name in ("app.css", "page.css"):
             style = page.get(f"/static/{name}")
             assert style.headers["Content-Type"].startswith("text/css")
@@ -275,7 +276,7 @@ def test_text_from_outside_is_shown_as_text(tmp_path, database):
             seen = Seen(reply.text)
             assert reply.status == 200 and seen.text.count("evil.test") >= least
             for tag, values in seen.elements:
-                assert tag not in ("img", "script")
+                assert tag != "img" and (tag != "script" or values["src"].startswith("/static/"))
                 assert "evil" not in str(values) and "javascript" not in str(values)
                 assert "onerror" not in values
 
@@ -395,7 +396,7 @@ def test_a_running_case_can_be_read_and_is_not_disturbed(tmp_path, database):
 
         solve(api, look)
         after = Seen(page.get("/cases/1").text).text
-        assert "Verified" in Seen(page.get("/").text).text
+        assert "Proven" in Seen(page.get("/").text).text
     assert len(set(seen)) > 1
     assert (
         "Result: a cause is Verified." in after and "Repair 1 pass Break 1 target failure" in after
@@ -471,7 +472,7 @@ def test_only_a_case_without_a_report_updates_itself(tmp_path, database):
     api = table_case(tmp_path / "second", database, "a")
     api.started.runner.check_start()
     with web_page() as page:
-        assert "<script" not in page.get("/").text + page.get("/cases/1").text
+        assert "page.js" not in page.get("/").text + page.get("/cases/1").text
         seen = Seen(page.get("/cases/2").text)
         scripts = [values for tag, values in seen.elements if tag == "script"]
         assert scripts == [{"src": "/static/page.js", "defer": None}]
@@ -547,7 +548,7 @@ def test_a_step_that_was_cut_off_is_named_once_there_is_a_report(tmp_path, datab
 def test_without_any_case_the_page_says_how_to_start(empty_home_folder):
     with web_page() as page:
         text = page.get("/").text
-        assert "There is no case yet" in text and "--no-ai" in text  # the AI costs money
+        assert "No cases yet" in text and "--no-ai" in text  # the AI costs money
         assert page.get("/cases/1").status == 404
     assert not (empty_home_folder / ".whodiffit").exists()  # nothing was made
 
@@ -575,7 +576,7 @@ def test_a_case_that_waits_for_the_user_is_not_called_refused(tmp_path, database
         running = Seen(page.get("/cases/1").text)
     assert seen
     for listed, shown in seen:
-        assert "not started" in listed and "refused" not in Seen(listed).text
+        assert "Not started" in listed and "refused" not in Seen(listed).text
         case = Seen(shown)
         assert "whodiffit is waiting for your answer in the terminal" in case.text
         # So the page can notice when it starts.
@@ -601,7 +602,7 @@ def test_a_browser_in_the_terminal_gets_the_page(tmp_path):
             if found.exists() and "</html>" in found.read_text():
                 break
             time.sleep(0.1)
-    assert "There is no case yet" in found.read_text()
+    assert "No cases yet" in found.read_text()
 
 
 @pytest.mark.parametrize("damage", ["newer", "damaged", "empty"])
