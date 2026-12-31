@@ -6,6 +6,12 @@
 
 > **Status:** Version 1.0.0. The search without AI and the AI agent both work from the command line. A local web page shows the saved cases and follows a running one. [How well it works](#how-well-it-works) has the measured results, all of them on made-up cases. [Which one to use](#with-or-without-ai) says when each way fits. [What's new](CHANGELOG.md) lists the changes of each version.
 
+
+
+https://github.com/user-attachments/assets/635839f0-5df9-4e31-ac49-b20fef1877ec
+
+
+
 ## The problem
 
 A call works in Postman, but the same call from your code gets a 401 or 403. Or it works in the test environment and fails in production.
