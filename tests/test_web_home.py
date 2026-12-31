@@ -217,7 +217,7 @@ def test_the_list_has_pages_that_wait_for_the_script(tmp_path, database):
     (pager,) = [v for _, v in seen.elements if v.get("class") == "pager"]
     assert "hidden" in pager
     given = [v["value"] for tag, v in seen.elements if tag == "option"]
-    assert given == ["", "", "today", "7", "30", "25", "50", "100", ""]  # cause, time, size, error
+    assert given == ["25", "50", "100", "", "", "", "today", "7", "30"]  # size, error, cause, time
     assert [v["data-turn"] for _, v in seen.elements if "data-turn" in v] == ["-1", "1"]
     assert not [v for tag, v in seen.elements if tag == "tr" and "hidden" in v]
 

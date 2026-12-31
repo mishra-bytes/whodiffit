@@ -29,6 +29,11 @@
 <span class="pick"><select id="{{ id }}" aria-label="{{ label }}" autocomplete="off">{{ caller() }}</select>{{ icon("down", 12) }}</span>
 {%- endmacro %}
 
+{# A column heading with a filter. Its options follow in the call block. #}
+{% macro column(id, word) -%}
+<span class="column">{{ word }}{{ icon("filter", 14) }}<select id="{{ id }}" aria-label="Filter: {{ word }}" autocomplete="off">{{ caller() }}</select></span>
+{%- endmacro %}
+
 {% macro mark(is_link=false) -%}
 {% if is_link %}<a class="name-mark" href="/">who<b>diff</b>it</a>{% else %}<span class="name-mark">who<b>diff</b>it</span>{% endif %}
 {%- endmacro %}

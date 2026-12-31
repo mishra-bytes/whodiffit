@@ -277,9 +277,8 @@ time{font-variant-numeric:tabular-nums}
 .pick{position:relative;display:inline-flex;align-items:center}
 .pick select{height:32px;max-width:200px;padding:0 28px 0 12px;border:1px solid var(--wd-line);border-radius:8px;background:var(--wd-raised);color:var(--wd-text);font:400 13px/1 var(--wd-sans);text-overflow:ellipsis;appearance:none;cursor:pointer}
 .pick select:hover{border-color:var(--wd-control)}
-.picks{display:flex;gap:8px}.picks select{max-width:180px;border-radius:9999px}
-/* a filter that is on */
-.picks select:not(:has([value=""]:checked)){border-color:var(--wd-brand);color:var(--wd-title);font-weight:500}
+/* the filters that are on */
+.picks{display:flex;gap:8px;min-width:0}.picks:not(:has(button:not([hidden]))){display:none}
 .pick svg{position:absolute;right:10px;color:var(--wd-muted);pointer-events:none}
 /* a column heading with a filter: the menu lies unseen over the word and its icon */
 .column{position:relative;display:inline-flex;align-items:center;gap:6px;margin:-6px -8px;padding:6px 8px;border-radius:8px}
@@ -287,9 +286,9 @@ time{font-variant-numeric:tabular-nums}
 .column:hover{background:var(--wd-hover);color:var(--wd-title)}
 .column:focus-within:has(:focus-visible){outline:2px solid var(--wd-focus)}
 .column:not(:has([value=""]:checked)){color:var(--wd-link);font-weight:600}
-.wd .chosen{display:inline-flex;align-items:center;gap:8px;height:32px;max-width:220px;padding:0 12px;border:1px solid var(--wd-brand);border-radius:9999px;background:var(--wd-raised);color:var(--wd-title);font:500 13px/1 var(--wd-sans);cursor:pointer}
+.wd .chosen{display:inline-flex;align-items:center;gap:8px;height:32px;min-width:0;max-width:220px;padding:0 12px;border:1px solid var(--wd-brand);border-radius:9999px;background:var(--wd-raised);color:var(--wd-title);font:500 13px/1 var(--wd-sans);cursor:pointer}
 .wd .chosen:hover{background:var(--wd-hover)}
-#chosen{overflow:hidden;line-height:1.4;text-overflow:ellipsis;white-space:nowrap}.chosen svg{flex:none;color:var(--wd-muted)}
+.chosen .value{overflow:hidden;line-height:1.4;text-overflow:ellipsis;white-space:nowrap}.chosen svg{flex:none;color:var(--wd-muted)}
 .home .table :is(th,td):first-child{padding-left:12px}.home .table :is(th,td):last-child{padding-right:12px}
 .reports :is(th,td){padding-right:16px}
 .reports .nowrap,.reports .id{white-space:nowrap}.reports :is(.error,.cause){overflow-wrap:anywhere}
@@ -337,7 +336,11 @@ time{font-variant-numeric:tabular-nums}
 /* on a phone the pages stay at hand below the list */
 @media(max-width:900px){
   .pager:not([hidden]){position:fixed;inset:auto 0 0;z-index:2;padding:4px 16px;border-top:1px solid var(--wd-line);background:var(--wd-surface)}
-  .picks{order:4;flex:1 1 100%;flex-wrap:wrap}.wd .chosen{height:44px}.picks .pick{flex:1 1 0;min-width:0}.picks select{width:100%;max-width:none}
+  .picks{order:4;flex:1 1 100%;flex-wrap:wrap}.wd .chosen{height:44px;max-width:100%}
+  /* the headings with a filter stay, as a row above the list */
+  .home .reports thead{display:block}.home .reports thead tr{display:flex;gap:24px;padding:0;border:0}
+  .home .reports thead th{position:static;display:none}.home .reports thead th:has(.column){display:block}.home .reports thead th::after{display:none}
+  .column{min-height:44px;margin:0;padding:0;font-size:14px}.column select{font-size:16px}
   .range{margin-left:auto}.wd .pager button{width:44px;height:44px}.pick select{height:44px;font-size:16px}
   .home:has(.pager:not([hidden])){padding-bottom:84px}
 }

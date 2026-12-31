@@ -1,13 +1,13 @@
 {% extends "frame.html" %}
-{% from "macros.html" import icon, mark, pick, state, words %}
+{% from "macros.html" import column, icon, mark, pick, state, words %}
 {% block title %}Cases{% endblock %}
 {% block bar %}
 {{ mark() }}
 <div class="find"><label class="sr" for="find">Search cases</label>{{ icon("find") }}<input id="find" type="search" placeholder="Search cases" autocomplete="off"></div>
-<div class="picks" role="group" aria-label="Filter">
-<button type="button" class="chosen" data-any-error hidden><span class="sr">Remove the filter </span><span id="chosen"></span>{{ icon("cross", 12) }}</button>
-{% call pick("cause", "Cause") %}<option value="">Any cause</option>{% endcall %}
-{% call pick("time", "Time") %}<option value="">Any time</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>{% endcall %}
+<div class="picks" role="group" aria-label="Filters that are on">
+{% for name in ("error", "cause", "time") %}
+<button type="button" class="chosen" data-any="{{ name }}" hidden><span class="sr">Remove the filter </span><span class="value"></span>{{ icon("cross", 12) }}</button>
+{% endfor %}
 </div>
 <div class="switch" role="group" aria-label="View">
 <button type="button" data-view="list" aria-pressed="true">{{ icon("list", 14) }}List</button>
@@ -34,7 +34,7 @@
 </div>
 <div class="list">
 <table class="table reports">
-<thead><tr><th scope="col">ID</th><th scope="col">Case</th><th scope="col"><span class="column">Error{{ icon("filter", 14) }}<select id="error" aria-label="Filter by error" autocomplete="off"><option value="">Any error</option></select></span></th><th scope="col">Cause</th><th scope="col">Result</th><th scope="col">When</th></tr></thead>
+<thead><tr><th scope="col">ID</th><th scope="col">Case</th><th scope="col">{% call column("error", "Error") %}<option value="">Any error</option>{% endcall %}</th><th scope="col">{% call column("cause", "Cause") %}<option value="">Any cause</option>{% endcall %}</th><th scope="col">Result</th><th scope="col">{% call column("time", "When") %}<option value="">Any time</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>{% endcall %}</th></tr></thead>
 <tbody>
 {% for case in cases %}
 <tr data-status="{{ case.status }}" data-case="{{ case.id }}">

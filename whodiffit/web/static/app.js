@@ -15,6 +15,7 @@
   const pressed = name => one(`[data-${name}][aria-pressed=true]`)?.dataset[name] || '';
   const press = (name, value) => all(`[data-${name}][aria-pressed]`).forEach(b => { b.ariaPressed = b.dataset[name] === value; });
   const size = one('#size'), pager = one('.pager'), cause = one('#cause'), time = one('#time'), error = one('#error');
+  const filters = [error, cause, time];
   const text = (s, row) => one(s, row).textContent.replace(/\s+/g, ' ').trim();
   // Each case has a row in the list and a card on the board. Both are found by the words of the row.
   const cards = new Map(all('.ticket').map(card => [card.dataset.case, card]));
@@ -63,9 +64,13 @@
     one('.list').hidden = board || !n;
     one('.board').hidden = !board || !n;
     one('#none').hidden = n > 0;
-    one('[data-clear]').hidden = !word && !cause.value && !time.value && !error.value;
-    one('[data-any-error]').hidden = !error.value;  // the board has no heading that shows it
-    one('#chosen').textContent = error.value;
+    one('[data-clear]').hidden = !word && !filters.some(f => f.value);
+    // The board has no headings, so what is chosen also stands beside the search.
+    filters.forEach(f => {
+      const chosen = one(`[data-any=${f.id}]`);
+      chosen.hidden = !f.value;
+      one('.value', chosen).textContent = f.selectedOptions[0].textContent;
+    });
     const total = n === 1 ? '1 case' : n + ' cases';
     one('#count').textContent = board || last === 1 ? total : `${start + 1} to ${end} of ${total}`;
     if (!live) return;
@@ -106,7 +111,7 @@
       addEventListener('pagehide', () => sessionStorage.setItem('wd-top', scrollY));
     } catch { /* storage is off */ }
     find.addEventListener('input', () => update());
-    [size, cause, time, error].forEach(list => list.addEventListener('change', () => update()));
+    [size, ...filters].forEach(list => list.addEventListener('change', () => update()));
     // While the page scrolls, the row under the mouse is not marked. A click still works.
     let rest;
     addEventListener('scroll', () => {
@@ -170,8 +175,14 @@
     const skip = e.target.closest('[data-skip]');
     if (skip) { e.preventDefault(); return one('main', skip.parentNode).focus(); }
     if (live && e.target.closest('[data-back]')) try { sessionStorage.setItem('wd-back', '1'); } catch { /* storage is off */ }
-    if (e.target.closest('[data-clear]')) { find.value = cause.value = time.value = error.value = ''; update(); return find.focus(); }
-    if (e.target.closest('[data-any-error]')) { error.value = ''; update(); return find.focus(); }
+    if (e.target.closest('[data-clear]')) { [find, ...filters].forEach(x => { x.value = ''; }); update(); return find.focus(); }
+    const any = e.target.closest('[data-any]');
+    if (any) {
+      const filter = one('#' + any.dataset.any);
+      filter.value = '';
+      update();
+      return (filter.offsetParent ? filter : find).focus({ preventScroll: true });
+    }
     const next = e.target.closest('[data-more]');
     if (next) {
       const k = next.dataset.more, shown = all('.ticket', next.parentNode).filter(x => !x.hidden);
