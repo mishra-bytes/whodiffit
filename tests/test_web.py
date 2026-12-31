@@ -97,7 +97,7 @@ def web_page(command=(COMMAND, "web"), browser="true"):
             line = process.stdout.readline()
             assert line, process.stderr.read()
             page.said += line
-        page.port = int(re.search(r"http://127\.0\.0\.1:(\d+)", page.said)[1])
+        page.port = int(re.search(r"http://localhost:(\d+)", page.said)[1])
         page.get = lambda path, **options: ask(page.port, path, **options)
         page.json = lambda path: json.loads(page.get(path).text)
         yield page

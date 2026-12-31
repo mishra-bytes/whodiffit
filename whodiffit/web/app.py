@@ -426,6 +426,6 @@ def serve(say_address: Callable[[str], None]) -> None:
     )
     with settings.bind_socket() as listener:
         listener.listen()  # before anybody gets the address
-        say_address(f"http://127.0.0.1:{listener.getsockname()[1]}")
+        say_address(f"http://localhost:{listener.getsockname()[1]}")
         with suppress(KeyboardInterrupt):  # Ctrl-C is how a person stops it
             uvicorn.Server(settings).run(sockets=[listener])
