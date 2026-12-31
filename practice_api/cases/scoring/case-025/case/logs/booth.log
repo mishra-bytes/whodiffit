@@ -1,0 +1,12 @@
+2026-08-29T09:32:00Z counter kiln-318 per_page=10 preflight=basic
+2026-08-29T09:32:00Z press kiln-902 per_page=20 preflight=artwork
+2026-08-29T09:32:01Z counter kiln-318 slot=1 GET orders 200 rows=1
+2026-08-29T09:32:02Z press   kiln-902 slot=2 GET orders 502 proof_store_unreachable
+2026-08-29T09:32:07Z press   kiln-902 slot=3 GET orders 502 proof_store_unreachable
+2026-08-29T09:32:12Z press   kiln-902 slot=4 GET orders 502 proof_store_unreachable
+2026-08-29T09:32:17Z press   kiln-902 slot=5 GET orders 502 proof_store_unreachable
+2026-08-29T09:32:22Z press   kiln-902 slot=6 GET orders 502 proof_store_unreachable
+2026-08-29T09:32:27Z press   kiln-902 slot=7 GET orders 502 proof_store_unreachable
+2026-08-29T09:32:32Z press   kiln-902 slot=8 GET orders 200 rows=1
+2026-08-29T09:32:37Z press   kiln-902 slot=1 GET orders 502 proof_store_unreachable
+2026-08-29T09:32:42Z press   kiln-902 slot=2 GET orders 502 proof_store_unreachable

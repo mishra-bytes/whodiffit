@@ -1,0 +1,30 @@
+{
+  "settings": {
+    "storefront": "published",
+    "theme": "slate"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "status": "open"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-store-view": "main"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "shop_ferngate",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

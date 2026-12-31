@@ -1,0 +1,27 @@
+{
+  "settings": {
+    "tenancy": "pooled",
+    "display_order": "time"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "scope": "hall",
+      "session": "evening"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-register-detail": "line",
+      "x-display": "wall"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "line_access_restricted",
+      "message": "This register cannot show individual entries across stalls."
+    }
+  }
+}

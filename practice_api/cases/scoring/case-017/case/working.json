@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "first": "oldest",
+      "rows": "12"
+    },
+    "headers": {
+      "x-sales-floor": "1820",
+      "x-handoff-floor": "391"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cubby-23",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

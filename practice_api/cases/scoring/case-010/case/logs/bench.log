@@ -1,0 +1,6 @@
+2026-07-02T06:40:18Z bench=2 tray-784 suspend screen=picking bookmark=leaf-29c
+2026-07-02T07:01:05Z bench=1 tray-531 open screen=picking source=menu sort=placed
+2026-07-02T07:01:05Z bench=1 tray-531 loaded rows=1
+2026-07-02T07:01:11Z bench=2 tray-784 resume screen=picking source=bookmark sort=item
+2026-07-02T07:01:11Z bench=2 tray-784 GET /v1/customers/tray-784/orders?sort=item 412 tray_changed
+2026-07-02T07:01:11Z bench=2 tray-784 kept screen locked to prevent duplicate picks

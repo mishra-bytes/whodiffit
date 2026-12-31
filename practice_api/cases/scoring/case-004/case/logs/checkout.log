@@ -1,0 +1,12 @@
+2026-10-06T13:01:12Z checkout kiln-0412 marker=co-7a10 quantity=8 reserve=partial hold=15 -> 201
+2026-10-06T13:02:40Z checkout kiln-0977 marker=co-7a11 quantity=24 reserve=all_or_nothing hold=240 -> 409 reservation_lost
+2026-10-06T13:02:45Z checkout kiln-0977 marker=co-7a12 quantity=24 reserve=all_or_nothing hold=240 -> 409 reservation_lost
+2026-10-06T13:02:55Z checkout kiln-0977 marker=co-7a13 quantity=24 reserve=all_or_nothing hold=240 -> 409 reservation_lost
+2026-10-06T13:03:15Z checkout kiln-0977 marker=co-7a14 quantity=24 reserve=all_or_nothing hold=240 -> 409 reservation_lost
+2026-10-06T13:03:55Z checkout kiln-0977 marker=co-7a15 quantity=24 reserve=all_or_nothing hold=240 -> 409 reservation_lost
+2026-10-06T13:05:15Z checkout kiln-0977 marker=co-7a16 quantity=24 reserve=all_or_nothing hold=240 -> 409 reservation_lost
+2026-10-06T13:07:55Z checkout kiln-0977 marker=co-7a17 quantity=24 reserve=all_or_nothing hold=240 -> 409 reservation_lost
+2026-10-06T13:13:15Z checkout kiln-0977 marker=co-7a18 quantity=24 reserve=all_or_nothing hold=240 -> 201
+2026-10-06T13:20:02Z checkout kiln-0977 marker=co-7a19 quantity=24 reserve=all_or_nothing hold=240 -> 409 reservation_lost
+2026-10-06T13:20:07Z checkout kiln-0977 marker=co-7a1a quantity=24 reserve=all_or_nothing hold=240 -> 409 reservation_lost
+2026-10-06T13:21:30Z stock report "glazed tile, moss": 310 pieces in all pools

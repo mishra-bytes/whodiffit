@@ -1,0 +1,4 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/settings/scan_class", "/request/query/verify_lots"], ["/settings/scan_class", "/request/query/check_returns"], ["/request/query/verify_lots", "/request/query/check_returns"], ["/settings/scan_class", "/request/query/verify_lots", "/request/query/check_returns"]]
+repairs = [["/settings/scan_class", "/request/query/verify_lots"], ["/settings/scan_class", "/request/query/check_returns"], ["/request/query/verify_lots", "/request/query/check_returns"], ["/settings/scan_class", "/request/query/verify_lots", "/request/query/check_returns"]]

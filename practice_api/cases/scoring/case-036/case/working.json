@@ -1,0 +1,30 @@
+{
+  "settings": {
+    "depot_fallback": "off"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json"
+    },
+    "body": {
+      "item": "notebook-a5",
+      "quantity": 40,
+      "depot": "ferry-road",
+      "fixed_depot": false,
+      "split_shipment": true,
+      "marker": "{marker}"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "dn-inkwell-07",
+      "item": "notebook-a5",
+      "marker": "reorder-inkwell-3301"
+    }
+  }
+}

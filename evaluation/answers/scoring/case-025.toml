@@ -1,0 +1,4 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/request/query/preflight"]]
+repairs = [["/request/query/preflight"]]

@@ -1,0 +1,9 @@
+[2026-04-02 01:00:00] reconcile: nightly run 5519
+[2026-04-02 01:00:00] reconcile: lb_20417 plan=daily status=open limit=50
+[2026-04-02 01:00:00] reconcile: lb_20417 http 200, 1 order
+[2026-04-02 01:00:01] reconcile: lb_20893 plan=quarter-end status=any limit=200
+[2026-04-02 01:00:04] reconcile: lb_20893 http 504 upstream_timeout
+[2026-04-02 01:01:04] reconcile: lb_20893 second try, status=any limit=200
+[2026-04-02 01:01:07] reconcile: lb_20893 http 504 upstream_timeout
+[2026-04-02 01:01:07] reconcile: lb_20893 gave up, ticket opened
+[2026-04-02 01:01:07] reconcile: last good run for lb_20893 was 5518 (plan=daily)

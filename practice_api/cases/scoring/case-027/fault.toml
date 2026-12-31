@@ -1,0 +1,43 @@
+# Two separate privacy rules, each with the same error: the customer must allow the access, and the
+# request must give a reason.
+matters = ["setting.helpdesk_access", "header.x-access-reason"]
+
+[customers]
+working = { id = "mw-5501", token = "made-up-token-mw-5501" }
+failing = { id = "mw-5538", token = "made-up-token-mw-5538" }
+
+[differences]
+"setting.helpdesk_access" = [true, false]
+"header.x-access-reason" = ["customer-call", { missing = true }]
+"setting.price_display" = ["with_tax", "without_tax"]
+"query.limit" = ["10", "25"]
+
+[[rules]]
+when = { "setting.helpdesk_access" = false }
+status = 403
+code = "access_denied"
+message = "Access to these orders is denied."
+
+[[rules]]
+when = { "header.x-access-reason" = { missing = true } }
+status = 403
+code = "access_denied"
+message = "Access to these orders is denied."
+
+[[expected]]
+when = { "setting.helpdesk_access" = true, "header.x-access-reason" = "customer-call" }
+
+[[expected]]
+when = { "setting.helpdesk_access" = false, "header.x-access-reason" = "customer-call" }
+status = 403
+code = "access_denied"
+
+[[expected]]
+when = { "setting.helpdesk_access" = true, "header.x-access-reason" = { missing = true } }
+status = 403
+code = "access_denied"
+
+[[expected]]
+when = { "setting.helpdesk_access" = false, "header.x-access-reason" = { missing = true } }
+status = 403
+code = "access_denied"

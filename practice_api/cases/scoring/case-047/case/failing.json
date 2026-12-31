@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "live_route": "paused"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "business_day": "2026-10-15",
+      "fallback": "snapshot",
+      "group_by": "shift",
+      "order": "newest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-balance-use": "certified",
+      "x-sheet": "office",
+      "x-paper-format": "wide"
+    }
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "status": 503,
+      "code": "balance_source_unavailable",
+      "message": "No eligible order source is ready for this balance."
+    }
+  }
+}

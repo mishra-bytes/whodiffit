@@ -1,0 +1,39 @@
+name = "Night desk cannot open the orders of Larkspur Freight Tools"
+api = "Copperbeech trade portal"
+endpoint = "GET /v1/customers/{customer}/orders"
+
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cb-trade-318"
+ignores_capitals = false
+credential = { name = "COPPERBEECH_318_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cb-trade-347"
+ignores_capitals = false
+credential = { name = "COPPERBEECH_347_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 423
+body = { "/code" = "orders_locked" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-acting-role"
+
+[[changes]]
+kind = "request"
+path = "/request/query/limit"
+
+# No entry for /settings/identity_check. Only the compliance team may set it, after it has seen the
+# papers of the company, and it does not do so for a test.

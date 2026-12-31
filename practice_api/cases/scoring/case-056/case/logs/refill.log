@@ -1,0 +1,6 @@
+2026-08-06T13:45:57Z grain-6 finch-61 bag=sage blend=winter tare=0g selected=450g
+2026-08-06T13:46:01Z grain-6 finch-61 POST orders 201 ord-2 tag=scoop-513-sage
+2026-08-06T13:49:18Z grain-9 lark-37 service flap latched, chute_mode=assisted
+2026-08-06T13:49:26Z grain-9 lark-37 bag=sand blend=orchard tare=0g selected=1250g
+2026-08-06T13:49:27Z grain-9 lark-37 POST orders 409 attendant_needed
+2026-08-06T13:49:27Z grain-9 lark-37 bell queued, label job held

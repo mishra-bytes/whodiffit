@@ -1,0 +1,38 @@
+# Reading the lines and notes of each order takes too long, but only on the slow kind of storage.
+matters = ["query.include", "setting.storage_tier"]
+
+[customers]
+working = { id = "acct-harwell", token = "made-up-token-harwell" }
+failing = { id = "acct-sundby", token = "made-up-token-sundby" }
+
+[differences]
+"query.include" = ["summary", "lines,notes"]
+"query.sort" = ["newest", "oldest"]
+"query.page_size" = ["100", "250"]
+"header.x-client" = ["atlas-desktop", "atlas-batch"]
+"header.accept-language" = ["en-GB", "sv-SE"]
+"setting.storage_tier" = ["fast", "economy"]
+"setting.timezone" = ["Europe/London", "Europe/Stockholm"]
+"setting.retention_months" = [24, 60]
+"setting.order_prefix" = ["H-", "S-"]
+"setting.exports_read" = [false, true]
+
+[[rules]]
+when = { "query.include" = "lines,notes", "setting.storage_tier" = "economy" }
+status = 504
+code = "read_timed_out"
+message = "The orders could not be read in time."
+
+[[expected]]
+when = { "query.include" = "summary", "setting.storage_tier" = "fast" }
+
+[[expected]]
+when = { "query.include" = "summary", "setting.storage_tier" = "economy" }
+
+[[expected]]
+when = { "query.include" = "lines,notes", "setting.storage_tier" = "fast" }
+
+[[expected]]
+when = { "query.include" = "lines,notes", "setting.storage_tier" = "economy" }
+status = 504
+code = "read_timed_out"

@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "ticket": "stub"
+    },
+    "headers": {
+      "x-imprint": "comet"
+    },
+    "body": {
+      "item": "festival notebook",
+      "marker": "{marker}",
+      "cover": {
+        "colour": "slate",
+        "foil": true,
+        "deboss": true,
+        "varnish": true
+      },
+      "pages": "dotted"
+    }
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "status": 503,
+      "code": "finish_capacity",
+      "message": "No finishing station can take this combination right now."
+    }
+  }
+}

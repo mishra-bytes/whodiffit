@@ -1,0 +1,11 @@
+kind = "Misleading obvious cause"
+can_be_proven = true
+causes = [
+  ["/request/query/measure", "/request/query/delta"],
+  ["/request/query/reference", "/request/query/measure", "/request/query/delta"],
+]
+repairs = [
+  ["/request/query/delta"],
+  ["/request/query/reference", "/request/query/measure"],
+  ["/request/query/reference", "/request/query/measure", "/request/query/delta"],
+]

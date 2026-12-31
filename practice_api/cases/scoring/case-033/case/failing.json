@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "storefront": "draft",
+    "theme": "linen"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "status": "all"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-store-view": "outlet"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "status": 404,
+      "code": "view_not_found",
+      "message": "There is no such store view."
+    }
+  }
+}

@@ -1,0 +1,101 @@
+name = "Depot reconciliation regularly misses its scan deadline"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "depot-73d"
+ignores_capitals = false
+credential = { name = "DEPOT_73D_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "depot-19v"
+ignores_capitals = false
+credential = { name = "DEPOT_19V_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 504
+body = { "/code" = "scan_deadline" }
+
+[[changes]]
+kind = "manual"
+path = "/settings/scan_class"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/scan_class" }
+value_at = "/value"
+what_to_do = "In the scheduler for depot-73d, change the Orders scan class to standard. Save and confirm standard on the active schedule."
+how_to_undo = "Open the depot-73d schedule and restore extended for Orders. Save and verify extended is active."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "manual"
+path = "/settings/scan_class"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/scan_class" }
+value_at = "/value"
+what_to_do = "Choose extended under Orders in the depot-19v scheduler. Save and refresh to check that extended is active."
+how_to_undo = "Switch the depot-19v Orders schedule back to standard. Save and read back standard on the active schedule."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "server"
+path = "/settings/label_stock"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/label_stock" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/label_stock", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/label_stock", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/label_stock"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/label_stock" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/label_stock", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/label_stock", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/query/verify_lots"
+
+[[changes]]
+kind = "request"
+path = "/request/query/check_returns"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/page_rows"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-panel"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-reader"

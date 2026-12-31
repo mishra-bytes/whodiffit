@@ -1,0 +1,33 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "ticket": "standard"
+    },
+    "headers": {
+      "x-imprint": "orchard"
+    },
+    "body": {
+      "item": "festival notebook",
+      "marker": "{marker}",
+      "cover": {
+        "colour": "clay",
+        "foil": false,
+        "deboss": false,
+        "varnish": false
+      },
+      "pages": "grid"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "vell-26",
+      "item": "festival notebook",
+      "marker": "proof-orbit-761"
+    }
+  }
+}

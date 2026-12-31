@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "mail_digest": "weekly"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "view": "recent"
+    },
+    "headers": {
+      "accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "gr-88412-k",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

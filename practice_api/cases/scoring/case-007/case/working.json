@@ -1,0 +1,30 @@
+{
+  "settings": {
+    "concession": "active"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "group": "stand",
+      "sort": "ticket",
+      "max_rows": "40"
+    },
+    "headers": {
+      "x-catalogue": "tour-b"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "plinth-49",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

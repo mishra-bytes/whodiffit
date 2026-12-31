@@ -1,0 +1,32 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "measure": "taps",
+      "reference": "trailer",
+      "delta": "absolute",
+      "credit": "first_touch",
+      "voids": "include"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-live-audience": "630",
+      "x-producer-seat": "gallery",
+      "x-video-feed": "studio"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cue-5N",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

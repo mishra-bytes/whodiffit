@@ -1,0 +1,7 @@
+2026-03-18T12:14:09+01:00 parcel-view 11.4 fh-c-2217 orders include=tracking status=shipped limit=60 sort=oldest
+2026-03-18T12:14:10+01:00 parcel-view 11.4 fh-c-2217 502 partner_error
+2026-03-18T12:14:40+01:00 parcel-view 11.4 fh-c-2217 orders include=tracking status=shipped limit=60 sort=oldest
+2026-03-18T12:14:41+01:00 parcel-view 11.4 fh-c-2217 502 partner_error
+2026-03-18T12:15:02+01:00 parcel-view 11.4 fh-c-2217 label printer: format zpl, 2 labels waiting
+2026-03-18T12:20:33+01:00 parcel-view 11.2 fh-c-2085 orders include=lines status=packed limit=25 sort=newest
+2026-03-18T12:20:33+01:00 parcel-view 11.2 fh-c-2085 200, 1 order

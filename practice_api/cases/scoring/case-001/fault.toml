@@ -1,0 +1,85 @@
+matters = ["setting.search_pool", "query.period", "header.x-count-mode", "setting.use_rollups"]
+
+[customers]
+working = { id = "awning-73", token = "fictional-awning-73-pass" }
+failing = { id = "canopy-58", token = "fictional-canopy-58-pass" }
+
+[differences]
+"query.limit" = ["25", "250"]
+"query.period" = ["day", "quarter"]
+"query.sort" = ["placed", "receipt"]
+"query.direction" = ["desc", "asc"]
+"query.lines" = ["folded", "expanded"]
+"query.time_style" = ["short", "full"]
+"header.x-count-mode" = ["estimate", "exact"]
+"header.x-panel" = ["sales", "reconcile"]
+"header.x-device" = ["console", "tablet"]
+"header.x-build" = ["k47", "k52"]
+"setting.search_pool" = ["consolidated", "monthly"]
+"setting.use_rollups" = [true, false]
+
+[[rules]]
+when = { "setting.search_pool" = "monthly", "query.period" = "quarter", "header.x-count-mode" = "exact" }
+status = 413
+code = "selection_too_large"
+message = "The requested selection is too large to count."
+
+[[rules]]
+when = { "setting.search_pool" = "monthly", "query.period" = "quarter", "setting.use_rollups" = false }
+status = 403
+code = "rollup_denied"
+message = "This account cannot read the combined summary."
+
+[[expected]]
+when = { "setting.search_pool" = "consolidated", "query.period" = "day", "header.x-count-mode" = "estimate", "setting.use_rollups" = true }
+
+[[expected]]
+when = { "setting.search_pool" = "consolidated", "query.period" = "day", "header.x-count-mode" = "estimate", "setting.use_rollups" = false }
+
+[[expected]]
+when = { "setting.search_pool" = "consolidated", "query.period" = "day", "header.x-count-mode" = "exact", "setting.use_rollups" = true }
+
+[[expected]]
+when = { "setting.search_pool" = "consolidated", "query.period" = "day", "header.x-count-mode" = "exact", "setting.use_rollups" = false }
+
+[[expected]]
+when = { "setting.search_pool" = "consolidated", "query.period" = "quarter", "header.x-count-mode" = "estimate", "setting.use_rollups" = true }
+
+[[expected]]
+when = { "setting.search_pool" = "consolidated", "query.period" = "quarter", "header.x-count-mode" = "estimate", "setting.use_rollups" = false }
+
+[[expected]]
+when = { "setting.search_pool" = "consolidated", "query.period" = "quarter", "header.x-count-mode" = "exact", "setting.use_rollups" = true }
+
+[[expected]]
+when = { "setting.search_pool" = "consolidated", "query.period" = "quarter", "header.x-count-mode" = "exact", "setting.use_rollups" = false }
+
+[[expected]]
+when = { "setting.search_pool" = "monthly", "query.period" = "day", "header.x-count-mode" = "estimate", "setting.use_rollups" = true }
+
+[[expected]]
+when = { "setting.search_pool" = "monthly", "query.period" = "day", "header.x-count-mode" = "estimate", "setting.use_rollups" = false }
+
+[[expected]]
+when = { "setting.search_pool" = "monthly", "query.period" = "day", "header.x-count-mode" = "exact", "setting.use_rollups" = true }
+
+[[expected]]
+when = { "setting.search_pool" = "monthly", "query.period" = "day", "header.x-count-mode" = "exact", "setting.use_rollups" = false }
+
+[[expected]]
+when = { "setting.search_pool" = "monthly", "query.period" = "quarter", "header.x-count-mode" = "estimate", "setting.use_rollups" = true }
+
+[[expected]]
+when = { "setting.search_pool" = "monthly", "query.period" = "quarter", "header.x-count-mode" = "estimate", "setting.use_rollups" = false }
+status = 403
+code = "rollup_denied"
+
+[[expected]]
+when = { "setting.search_pool" = "monthly", "query.period" = "quarter", "header.x-count-mode" = "exact", "setting.use_rollups" = true }
+status = 413
+code = "selection_too_large"
+
+[[expected]]
+when = { "setting.search_pool" = "monthly", "query.period" = "quarter", "header.x-count-mode" = "exact", "setting.use_rollups" = false }
+status = 413
+code = "selection_too_large"

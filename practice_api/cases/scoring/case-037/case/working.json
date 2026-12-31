@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "intake_phase": "trading"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-till": "gate"
+    },
+    "body": {
+      "marker": "{marker}",
+      "item": "frostbell packet",
+      "packets": 2
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "box-17g",
+      "item": "frostbell packet",
+      "marker": "counter-shift6-088"
+    }
+  }
+}

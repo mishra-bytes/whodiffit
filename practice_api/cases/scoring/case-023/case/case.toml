@@ -1,0 +1,116 @@
+name = "Partner order for one infrared lens is refused"
+api = "Fjellglass Optics API"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "OPT-22071"
+ignores_capitals = false
+credential = { name = "FJELLGLASS_22071_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "OPT-22954"
+ignores_capitals = false
+credential = { name = "FJELLGLASS_22954_TOKEN" }
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 451
+body = { "/code" = "review_required" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+# trade_screening is not listed. The legal team of the provider decides it, and it may not be changed
+# for a test, in neither account.
+
+[[changes]]
+kind = "request"
+path = "/request/body/goods_class"
+
+[[changes]]
+kind = "request"
+path = "/request/body/quantity"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/terms"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/speed"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-channel"
+
+[[changes]]
+kind = "server"
+path = "/settings/contact_language"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/contact_language" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/contact_language", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/contact_language", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/contact_language"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/contact_language" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/contact_language", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/contact_language", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/carton_size"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/carton_size" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/carton_size", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/carton_size", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/carton_size"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/carton_size" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/carton_size", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/carton_size", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

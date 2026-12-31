@@ -1,0 +1,59 @@
+name = "The shopping stream loses its order panel as the audience meter cuts out"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cue-5N"
+ignores_capitals = false
+credential = { name = "CUE_5N_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cue-8P"
+ignores_capitals = false
+credential = { name = "CUE_8P_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 500
+body = { "/code" = "zero_divisor" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/measure"
+
+[[changes]]
+kind = "request"
+path = "/request/query/reference"
+
+[[changes]]
+kind = "request"
+path = "/request/query/credit"
+
+[[changes]]
+kind = "request"
+path = "/request/query/delta"
+
+[[changes]]
+kind = "request"
+path = "/request/query/voids"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-video-feed"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-live-audience"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-producer-seat"

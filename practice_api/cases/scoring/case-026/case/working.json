@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "fee_detail": true,
+    "print_stubs": false,
+    "split_detail": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "view": "settlement",
+      "sequence": "posted",
+      "batch_size": "40"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-runner": "office"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "share-431",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

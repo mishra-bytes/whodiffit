@@ -1,0 +1,113 @@
+name = "First order from Norway is refused with a conflict"
+api = "Tarn & Mallow Boat Parts API"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 8
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "TM-300417"
+ignores_capitals = false
+credential = { name = "BOATPARTS_UK_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "TM-300892"
+ignores_capitals = false
+credential = { name = "BOATPARTS_NORWAY_TOKEN" }
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 409
+body = { "/code" = "rate_not_available" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/body/price_in"
+
+[[changes]]
+kind = "request"
+path = "/request/body/payment"
+
+[[changes]]
+kind = "request"
+path = "/request/body/quantity"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/country"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-source"
+
+[[changes]]
+kind = "server"
+path = "/settings/price_rounding"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/price_rounding" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/price_rounding", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/price_rounding", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/price_rounding"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/price_rounding" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/price_rounding", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/price_rounding", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/permissions/fx_quotes"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/fx_quotes" }
+value_at = "/value"
+what_to_do = "Ask the treasury team to take the permission fx_quotes away from the UK test customer."
+how_to_undo = "Ask the treasury team to give fx_quotes back to the UK test customer."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/permissions/fx_quotes"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/fx_quotes" }
+value_at = "/value"
+what_to_do = "Ask the treasury team to give the permission fx_quotes to the Norwegian test customer."
+how_to_undo = "Ask the treasury team to remove fx_quotes from the Norwegian test customer again."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10

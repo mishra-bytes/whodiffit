@@ -1,0 +1,43 @@
+matters = ["setting.fee_detail", "setting.split_detail"]
+
+[customers]
+working = { id = "share-431", token = "fictional-share-431-only" }
+failing = { id = "share-806", token = "fictional-share-806-only" }
+
+[differences]
+"setting.fee_detail" = [true, false]
+"setting.print_stubs" = [false, true]
+"setting.split_detail" = [true, false]
+"query.sequence" = ["posted", "lot"]
+"query.batch_size" = ["40", "60"]
+"header.x-runner" = ["office", "overnight"]
+
+[[rules]]
+when = { "setting.fee_detail" = false }
+status = 403
+code = "statement_denied"
+message = "The statement builder cannot open this selection."
+
+[[rules]]
+when = { "setting.split_detail" = false }
+status = 403
+code = "statement_denied"
+message = "The statement builder cannot open this selection."
+
+[[expected]]
+when = { "setting.fee_detail" = true, "setting.split_detail" = true }
+
+[[expected]]
+when = { "setting.fee_detail" = true, "setting.split_detail" = false }
+status = 403
+code = "statement_denied"
+
+[[expected]]
+when = { "setting.fee_detail" = false, "setting.split_detail" = true }
+status = 403
+code = "statement_denied"
+
+[[expected]]
+when = { "setting.fee_detail" = false, "setting.split_detail" = false }
+status = 403
+code = "statement_denied"

@@ -1,0 +1,27 @@
+# Both periods belong to the history. Only the working customer may read it. The age of the period
+# makes no difference: orders are online for 10 years.
+matters = ["setting.order_history"]
+
+[customers]
+working = { id = "alm-4402", token = "made-up-token-alm-4402" }
+failing = { id = "alm-4519", token = "made-up-token-alm-4519" }
+
+[differences]
+"setting.order_history" = [true, false]
+"setting.fiscal_year_start" = ["01-01", "04-01"]
+"setting.rounding" = ["per_line", "per_order"]
+"query.month" = ["2026-02", "2025-03"]
+
+[[rules]]
+when = { "setting.order_history" = false }
+status = 422
+code = "period_not_available"
+message = "The orders of this period are not available."
+
+[[expected]]
+when = { "setting.order_history" = true }
+
+[[expected]]
+when = { "setting.order_history" = false }
+status = 422
+code = "period_not_available"

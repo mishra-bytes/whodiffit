@@ -1,0 +1,60 @@
+# Without an active agreement nothing is released. Statistics may not get names, so they are refused
+# too, unless the names are masked. The failing customer masks them, which hides this second rule.
+matters = ["setting.data_agreement", "header.x-purpose", "setting.mask_names"]
+
+[customers]
+working = { id = "cwk-1190", token = "made-up-token-cwk-1190" }
+failing = { id = "cwk-1274", token = "made-up-token-cwk-1274" }
+
+[differences]
+"setting.data_agreement" = ["active", "lapsed"]
+"header.x-purpose" = ["fulfilment", "statistics"]
+"setting.mask_names" = [false, true]
+"setting.invoice_layout" = ["classic", "compact"]
+"query.include" = ["address", "totals"]
+
+[[rules]]
+when = { "setting.data_agreement" = "lapsed" }
+status = 451
+code = "data_not_released"
+message = "The data of this customer is not released for this request."
+
+[[rules]]
+when = { "header.x-purpose" = "statistics", "setting.mask_names" = false }
+status = 451
+code = "data_not_released"
+message = "The data of this customer is not released for this request."
+
+[[expected]]
+when = { "setting.data_agreement" = "active", "header.x-purpose" = "fulfilment", "setting.mask_names" = false }
+
+[[expected]]
+when = { "setting.data_agreement" = "active", "header.x-purpose" = "fulfilment", "setting.mask_names" = true }
+
+[[expected]]
+when = { "setting.data_agreement" = "active", "header.x-purpose" = "statistics", "setting.mask_names" = false }
+status = 451
+code = "data_not_released"
+
+[[expected]]
+when = { "setting.data_agreement" = "active", "header.x-purpose" = "statistics", "setting.mask_names" = true }
+
+[[expected]]
+when = { "setting.data_agreement" = "lapsed", "header.x-purpose" = "fulfilment", "setting.mask_names" = false }
+status = 451
+code = "data_not_released"
+
+[[expected]]
+when = { "setting.data_agreement" = "lapsed", "header.x-purpose" = "fulfilment", "setting.mask_names" = true }
+status = 451
+code = "data_not_released"
+
+[[expected]]
+when = { "setting.data_agreement" = "lapsed", "header.x-purpose" = "statistics", "setting.mask_names" = false }
+status = 451
+code = "data_not_released"
+
+[[expected]]
+when = { "setting.data_agreement" = "lapsed", "header.x-purpose" = "statistics", "setting.mask_names" = true }
+status = 451
+code = "data_not_released"

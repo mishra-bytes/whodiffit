@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "measure": "sales",
+      "reference": "radio",
+      "delta": "percent",
+      "credit": "last_touch",
+      "voids": "exclude"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-live-audience": "0",
+      "x-producer-seat": "portable",
+      "x-video-feed": "uplink"
+    }
+  },
+  "response": {
+    "status": 500,
+    "body": {
+      "status": 500,
+      "code": "zero_divisor",
+      "message": "A rate calculation attempted to divide by zero."
+    }
+  }
+}

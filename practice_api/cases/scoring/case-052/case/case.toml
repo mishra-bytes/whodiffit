@@ -1,0 +1,125 @@
+name = "Nursery 2874 cannot open its sales on the tablet"
+api = "Mossgate sales service"
+endpoint = "GET /v1/customers/{customer}/orders"
+
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "nursery-2231"
+ignores_capitals = false
+credential = { name = "MOSSGATE_2231_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "nursery-2874"
+ignores_capitals = false
+credential = { name = "MOSSGATE_2874_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 402
+body = { "/code" = "upgrade_needed" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/week"
+
+[[changes]]
+kind = "request"
+path = "/request/query/group_by"
+
+[[changes]]
+kind = "request"
+path = "/request/query/compare_with"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-app"
+
+# The billing desk does this. In the same month it can be changed back at no cost.
+[[changes]]
+kind = "manual"
+path = "/settings/plan"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/plan" }
+value_at = "/value"
+what_to_do = "Ask the billing desk to move nursery-2231 to the plan Starter (starter)."
+how_to_undo = "Ask the billing desk to move nursery-2231 back to the plan Business (business)."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+
+[[changes]]
+kind = "manual"
+path = "/settings/plan"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/plan" }
+value_at = "/value"
+what_to_do = "Ask the billing desk to move nursery-2874 to the plan Business (business)."
+how_to_undo = "Ask the billing desk to move nursery-2874 back to the plan Starter (starter)."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+
+[[changes]]
+kind = "server"
+path = "/settings/week_starts_on"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/week_starts_on" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/week_starts_on", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/week_starts_on", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/week_starts_on"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/week_starts_on" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/week_starts_on", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/week_starts_on", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/show_vat"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/show_vat" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/show_vat", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/show_vat", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/show_vat"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/show_vat" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/show_vat", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/show_vat", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10

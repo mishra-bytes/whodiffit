@@ -1,0 +1,72 @@
+matters = ["query.origin", "header.x-pair-order", "setting.grid_adapter"]
+
+[customers]
+working = { id = "reel-A6", token = "fictional-reel-A6-lot" }
+failing = { id = "reel-B8", token = "fictional-reel-B8-lot" }
+
+[differences]
+"setting.grid_adapter" = ["direct", "mk1"]
+"setting.lane_flow" = ["two_way", "one_way"]
+"query.origin" = ["6,27", "27,6"]
+"query.radius" = ["3", "5"]
+"query.travel" = ["foot", "cart"]
+"query.crossings" = ["any", "marked"]
+"query.ready_only" = ["yes", "no"]
+"header.x-pair-order" = ["RB", "BR"]
+"header.x-fix-source" = ["touch", "beacon"]
+
+[[rules]]
+when = { "query.origin" = "27,6", "header.x-pair-order" = "RB", "setting.grid_adapter" = "direct" }
+status = 400
+code = "off_plan"
+message = "The route begins outside the marked parking area."
+
+[[rules]]
+when = { "query.origin" = "6,27", "header.x-pair-order" = "BR", "setting.grid_adapter" = "direct" }
+status = 400
+code = "off_plan"
+message = "The route begins outside the marked parking area."
+
+[[rules]]
+when = { "query.origin" = "6,27", "header.x-pair-order" = "RB", "setting.grid_adapter" = "mk1" }
+status = 400
+code = "off_plan"
+message = "The route begins outside the marked parking area."
+
+[[rules]]
+when = { "query.origin" = "27,6", "header.x-pair-order" = "BR", "setting.grid_adapter" = "mk1" }
+status = 400
+code = "off_plan"
+message = "The route begins outside the marked parking area."
+
+[[expected]]
+when = { "query.origin" = "6,27", "header.x-pair-order" = "RB", "setting.grid_adapter" = "direct" }
+
+[[expected]]
+when = { "query.origin" = "6,27", "header.x-pair-order" = "RB", "setting.grid_adapter" = "mk1" }
+status = 400
+code = "off_plan"
+
+[[expected]]
+when = { "query.origin" = "6,27", "header.x-pair-order" = "BR", "setting.grid_adapter" = "direct" }
+status = 400
+code = "off_plan"
+
+[[expected]]
+when = { "query.origin" = "6,27", "header.x-pair-order" = "BR", "setting.grid_adapter" = "mk1" }
+
+[[expected]]
+when = { "query.origin" = "27,6", "header.x-pair-order" = "RB", "setting.grid_adapter" = "direct" }
+status = 400
+code = "off_plan"
+
+[[expected]]
+when = { "query.origin" = "27,6", "header.x-pair-order" = "RB", "setting.grid_adapter" = "mk1" }
+
+[[expected]]
+when = { "query.origin" = "27,6", "header.x-pair-order" = "BR", "setting.grid_adapter" = "direct" }
+
+[[expected]]
+when = { "query.origin" = "27,6", "header.x-pair-order" = "BR", "setting.grid_adapter" = "mk1" }
+status = 400
+code = "off_plan"

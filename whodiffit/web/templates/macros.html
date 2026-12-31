@@ -1,0 +1,143 @@
+{# Every icon is drawn in the same 16 by 16 square, and takes its colour from the text around it. #}
+{% set shapes = {
+  "ok": '<circle cx="8" cy="8" r="7" fill="currentColor"/><path class="cut" d="M4.9 8.3l2.1 2.1 4.1-4.6"/>',
+  "bad": '<circle cx="8" cy="8" r="7" fill="currentColor"/><path class="cut" d="M8 4.5v4M8 11.3v.1"/>',
+  "warn": '<circle cx="8" cy="8" r="6.2"/><path d="M5.4 8h5.2"/>',
+  "live": '<circle cx="8" cy="8" r="6.2" opacity=".35"/><path class="spin" d="M8 1.8A6.2 6.2 0 018 14.2"/>',
+  "dot": '<circle class="beat" cx="8" cy="8" r="4" fill="currentColor" stroke="none"/>',
+  "out": '<circle cx="8" cy="8" r="6.2"/><path d="M6 6l4 4M10 6l-4 4"/>',
+  "none": '<circle cx="8" cy="8" r="6.2" stroke-dasharray="2.4 3.2"/>',
+  "tick": '<path d="M3 8.5l3.2 3L13 5"/>',
+  "cross": '<path d="M4 4l8 8M12 4l-8 8"/>',
+  "copy": '<path d="M5.5 5.5h7v7h-7zM3.5 10.5v-7h7"/>',
+  "find": '<path d="M7 11.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9zM10.4 10.4L14 14"/>',
+  "list": '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
+  "board": '<path d="M3 3h3v10H3zM10 3h3v6h-3z"/>',
+  "next": '<path d="M6 3l5 5-5 5"/>',
+  "filter": '<path d="M2.5 4.5h11M5 8h6M7 11.5h2"/>',
+  "down": '<path d="M4 6l4 4 4-4"/>',
+  "back": '<path d="M10 3L5 8l5 5"/>',
+  "test": '<path d="M6.2 2.5h3.6M7 2.5v4L3.6 12a1 1 0 00.9 1.5h7a1 1 0 00.9-1.5L9 6.5v-4"/>',
+  "ai": '<path d="M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z"/>',
+} %}
+{% macro icon(name, size=16, class="") -%}
+<svg{% if class %} class="{{ class }}"{% endif %} aria-hidden="true" width="{{ size }}" height="{{ size }}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{{ shapes[name] | safe }}</svg>
+{%- endmacro %}
+
+{# A choice from a list. Its options follow in the call block. #}
+{% macro pick(id, label) -%}
+<span class="pick"><select id="{{ id }}" aria-label="{{ label }}" autocomplete="off">{{ caller() }}</select>{{ icon("down", 12) }}</span>
+{%- endmacro %}
+
+{# A column heading with a filter. Its options follow in the call block. #}
+{% macro column(id, word) -%}
+<span class="column">{{ word }}{{ icon("filter", 14) }}<select id="{{ id }}" aria-label="Filter: {{ word }}" autocomplete="off">{{ caller() }}</select></span>
+{%- endmacro %}
+
+{% macro mark(is_link=false) -%}
+{% if is_link %}<a class="name-mark" href="/">who<b>diff</b>it</a>{% else %}<span class="name-mark">who<b>diff</b>it</span>{% endif %}
+{%- endmacro %}
+
+{% macro state(kind, word, is_heading=false) -%}
+<span class="state state--{{ kind }}">{{ icon("dot" if is_heading and kind == "live" else kind) }}{{ word }}</span>
+{%- endmacro %}
+
+{# Text of a case stands only between the tags, and never inside one. `live.js` draws the same. #}
+{% macro words(pieces) -%}
+{% for kind, text in pieces -%}
+{% if kind == "text" %}{{ text }}
+{%- elif kind == "code" %}<code>{{ text }}</code>
+{%- elif kind in ("ok", "bad", "warn", "live", "out", "none") %}{{ state(kind, text) }}
+{%- elif kind in ("works", "fails") %}<span class="res res--{{ kind }}">{{ icon("tick" if kind == "works" else "cross", 14) }}{{ text }}</span>
+{%- elif kind in ("muted", "strong", "sub", "tag") %}<span class="{{ kind }}">{{ text }}</span>
+{%- endif %}
+{%- endfor %}
+{%- endmacro %}
+
+{% macro copy_button(what, label) -%}
+<button type="button" class="btn" data-copy="{{ what }}">{{ icon("copy") }}{{ icon("tick", class="tick") }}<span aria-live="polite">{{ label }}</span></button>
+{%- endmacro %}
+
+{% macro command(id, text) -%}
+<span class="cmd"><code id="{{ id }}">{{ text }}</code>{{ copy_button(id, "Copy") }}</span>
+{%- endmacro %}
+
+{# The cells of a table say their column again, because a phone shows them below each other. #}
+{% macro table(name, data) -%}
+<table class="table" id="t-{{ name }}">
+<thead><tr>{% for column in data.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in data.rows %}
+<tr>{% for cell in row %}{% if loop.first %}<th scope="row">{{ words(cell) }}</th>{% else %}<td data-l="{{ data.columns[loop.index0] }}">{{ words(cell) }}</td>{% endif %}{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table>
+{%- endmacro %}
+
+{% macro stages(data) -%}
+<ol class="stages" id="stages" aria-label="Progress">
+{% for stage in data %}
+<li{% if stage.is %} class="{{ stage.is }}"{% endif %}{% if stage.is == "now" %} aria-current="step"{% endif %}>{% if stage.is == "done" %}{{ icon("tick", 12) }}{% endif %}<b>{{ stage.name }}</b><span>{{ stage.fact }}</span></li>
+{% endfor %}
+</ol>
+{%- endmacro %}
+
+{% macro proof(rows) -%}
+<table class="proof" id="proof"{% if not rows %} hidden{% endif %}>
+<thead><tr><th scope="col"><span class="sr">Setup and change</span></th><th scope="col">Before</th><th scope="col">With the change</th><th scope="col">Change undone</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><th scope="row"><span class="strong">{{ row.setup }}</span><br><span class="muted">{{ words(row.change) }}</span></th>
+{%- for cell in row.cells %}
+<td class="{{ cell.is }}{% if cell.name == "Changed" and cell.reply %} key{% endif %}" data-l="{{ cell.name }}">{% if cell.reply %}<b>{{ icon("tick" if cell.is == "works" else "cross") }}{{ cell.words }}</b><code>{{ cell.reply }}</code>{% else %}{{ cell.words }}{% endif %}</td>
+{%- endfor %}</tr>
+{% endfor %}
+</tbody>
+</table>
+{%- endmacro %}
+
+{% macro blocks(data) -%}
+<div class="next" id="blocks"{% if not data %} hidden{% endif %}>
+{% for block in data %}
+<div><h3>{{ words(block.title) }}</h3>{% for line in block.lines %}<p>{{ words(line) }}</p>{% endfor %}{% if block.command %}<p>{{ command("cmd-r", block.command) }}</p>{% endif %}</div>
+{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro steps(data) -%}
+<ol class="steps" id="steps">
+{% for step in data %}
+<li>{{ icon(step.icon) }}<div><p>{{ words(step.title) }}</p>{% if step.text %}<p>{{ step.text }}</p>{% endif %}{% for quote in step.quotes %}<blockquote class="quote"><code>{{ quote.text }}</code>{{ quote.place }}</blockquote>{% endfor %}</div><time>{{ step.time }}</time></li>
+{% endfor %}
+</ol>
+{%- endmacro %}
+
+{% macro pairs(name, data) -%}
+<dl class="kv" id="{{ name }}">
+{% for each in data %}
+<dt>{{ each.name }}</dt><dd>{{ words(each.words) }}</dd>
+{% endfor %}
+</dl>
+{%- endmacro %}
+
+{# The saved report. Text of a case is only ever in a block of its own. #}
+{% macro report(parts) %}
+{% for part in parts %}
+{% if part.kind == "heading" %}
+<h3>{{ part.text }}</h3>
+{% elif part.kind == "code" %}
+<pre tabindex="0">{{ part.text }}</pre>
+{% elif part.kind == "list" %}
+<ul>{% for item in part["items"] %}<li>{{ words(item) }}</li>{% endfor %}</ul>
+{% elif part.kind == "table" %}
+<div class="wide" tabindex="0" role="region" aria-label="{{ part.names | join(", ") }}">
+<table>
+<thead><tr>{% for name in part.names %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in part.rows %}<tr>{% for cell in row %}<td>{{ words(cell) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table>
+</div>
+{% else %}
+<p>{{ words(part.words) }}</p>
+{% endif %}
+{% endfor %}
+{% endmacro %}

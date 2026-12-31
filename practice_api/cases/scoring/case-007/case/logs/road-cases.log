@@ -1,0 +1,4 @@
+2026-11-23T11:10:12Z plinth-49 loaded tour-b group=stand sort=ticket max_rows=40
+2026-11-23T11:10:14Z plinth-49 order viewer ready HTTP 200
+2026-11-23T11:18:34Z alcove-65 restored tour-a group=coach sort=date max_rows=60
+2026-11-23T11:18:35Z alcove-65 GET orders HTTP 410 catalogue_retired

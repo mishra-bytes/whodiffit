@@ -1,0 +1,50 @@
+# The only carrier of the plan "basic" cannot collect money at a locker. The other carriers can.
+matters = ["body.delivery.method", "body.payment.terms", "setting.carrier_plan"]
+
+[customers]
+working = { id = "hw-harbourlight", token = "made-up-token-harbourlight" }
+failing = { id = "hw-pebblethyme", token = "made-up-token-pebblethyme" }
+
+[differences]
+"body.delivery.method" = ["home", "locker"]
+"body.payment.terms" = ["prepaid", "on_delivery"]
+"setting.carrier_plan" = ["complete", "basic"]
+"setting.stock_buffer" = [5, 0]
+"body.item" = ["storm-lantern", "herb-planter"]
+"body.quantity" = [1, 3]
+"body.gift_wrap" = [false, true]
+"body.voucher" = [{ missing = true }, "SPRING-10"]
+"body.delivery.postcode" = ["1099", "9988"]
+"header.accept-language" = ["en-GB", "nl-NL"]
+
+[[rules]]
+when = { "body.delivery.method" = "locker", "body.payment.terms" = "on_delivery", "setting.carrier_plan" = "basic" }
+status = 422
+code = "delivery_not_offered"
+message = "No carrier can take this order."
+
+[[expected]]
+when = { "body.delivery.method" = "home", "body.payment.terms" = "prepaid", "setting.carrier_plan" = "complete" }
+
+[[expected]]
+when = { "body.delivery.method" = "home", "body.payment.terms" = "prepaid", "setting.carrier_plan" = "basic" }
+
+[[expected]]
+when = { "body.delivery.method" = "home", "body.payment.terms" = "on_delivery", "setting.carrier_plan" = "complete" }
+
+[[expected]]
+when = { "body.delivery.method" = "home", "body.payment.terms" = "on_delivery", "setting.carrier_plan" = "basic" }
+
+[[expected]]
+when = { "body.delivery.method" = "locker", "body.payment.terms" = "prepaid", "setting.carrier_plan" = "complete" }
+
+[[expected]]
+when = { "body.delivery.method" = "locker", "body.payment.terms" = "prepaid", "setting.carrier_plan" = "basic" }
+
+[[expected]]
+when = { "body.delivery.method" = "locker", "body.payment.terms" = "on_delivery", "setting.carrier_plan" = "complete" }
+
+[[expected]]
+when = { "body.delivery.method" = "locker", "body.payment.terms" = "on_delivery", "setting.carrier_plan" = "basic" }
+status = 422
+code = "delivery_not_offered"

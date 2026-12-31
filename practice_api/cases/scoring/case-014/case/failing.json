@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "term": "mug",
+      "search_in": "packing_note",
+      "match": "contains",
+      "history_days": "180",
+      "limit": "75"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-client-view": "returns"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "search_span_exceeded",
+      "message": "The requested search covers too much history."
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "settings": {
+    "saved_sort": "rack",
+    "week_start": "mon"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "rack",
+      "direction": "down",
+      "page_size": "20",
+      "use_saved_sort": "yes",
+      "include_voids": "yes"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-worksheet": "shelving",
+      "x-reader-build": "5.1"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "status": 400,
+      "code": "retired_column",
+      "message": "The ordering column is no longer in the order index."
+    }
+  }
+}

@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/request/headers/x-sales-floor"], ["/request/headers/x-handoff-floor"], ["/request/headers/x-sales-floor", "/request/headers/x-handoff-floor"]]
+repairs = [["/request/headers/x-sales-floor", "/request/headers/x-handoff-floor"]]

@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "search_pool": "monthly"
+  },
+  "permissions": {
+    "use_rollups": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "limit": "250",
+      "period": "quarter",
+      "sort": "receipt",
+      "direction": "asc",
+      "lines": "expanded",
+      "time_style": "full"
+    },
+    "headers": {
+      "x-count-mode": "exact",
+      "x-panel": "reconcile",
+      "x-device": "tablet",
+      "x-build": "k52"
+    }
+  },
+  "response": {
+    "status": 413,
+    "body": {
+      "status": 413,
+      "code": "selection_too_large",
+      "message": "The requested selection is too large to count."
+    }
+  }
+}

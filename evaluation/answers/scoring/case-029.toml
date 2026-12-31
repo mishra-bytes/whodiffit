@@ -1,0 +1,4 @@
+kind = "Misleading obvious cause"
+can_be_proven = true
+causes = [["/permissions/order_history"]]
+repairs = [["/permissions/order_history"]]

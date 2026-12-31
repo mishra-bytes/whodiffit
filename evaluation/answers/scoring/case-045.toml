@@ -1,0 +1,7 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/permissions/partner_prices", "/settings/gateway_mode"]]
+repairs = [
+    ["/permissions/partner_prices"],
+    ["/permissions/partner_prices", "/settings/gateway_mode"],
+]

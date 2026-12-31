@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "monthly_budget": 350,
+    "statement_by": "mail"
+  },
+  "permissions": {
+    "rush_orders": false
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-ordered-by": "wardrobe"
+    },
+    "body": {
+      "item": "face powder, ivory",
+      "quantity": 1,
+      "delivery": "standard",
+      "marker": "{marker}"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "order_not_allowed",
+      "message": "This account may not place this order at the moment."
+    }
+  }
+}

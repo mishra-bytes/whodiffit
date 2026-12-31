@@ -1,0 +1,31 @@
+# The new software no longer knows the schema 2025-06. One server still runs the old one, so one of
+# eight requests works.
+matters = ["header.x-schema"]
+answers = [
+    { gives = "right", times = 4 },
+    { gives = "works" },
+    { gives = "right", times = 3 },
+]
+
+[customers]
+working = { id = "kp-660", token = "made-up-token-kp-660" }
+failing = { id = "kp-671", token = "made-up-token-kp-671" }
+
+[differences]
+"header.x-schema" = ["2026-02", "2025-06"]
+"header.x-pool" = ["blue", "green"]
+"query.limit" = ["20", "100"]
+
+[[rules]]
+when = { "header.x-schema" = "2025-06" }
+status = 410
+code = "no_longer_served"
+message = "This is no longer served."
+
+[[expected]]
+when = { "header.x-schema" = "2026-02" }
+
+[[expected]]
+when = { "header.x-schema" = "2025-06" }
+status = 410
+code = "no_longer_served"

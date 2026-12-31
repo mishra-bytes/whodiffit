@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "carrier_plan": "complete",
+    "stock_buffer": 5
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-GB"
+    },
+    "body": {
+      "item": "storm-lantern",
+      "quantity": 1,
+      "gift_wrap": false,
+      "marker": "{marker}",
+      "delivery": {
+        "method": "home",
+        "postcode": "1099"
+      },
+      "payment": {
+        "terms": "prepaid",
+        "currency": "EUR"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "hw-harbourlight",
+      "item": "storm-lantern",
+      "marker": "web-77120"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "preflight": "artwork",
+      "per_page": "20"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-console": "press"
+    }
+  },
+  "response": {
+    "status": 502,
+    "body": {
+      "status": 502,
+      "code": "proof_store_unreachable",
+      "message": "Could not reach the proof store during preflight."
+    }
+  }
+}

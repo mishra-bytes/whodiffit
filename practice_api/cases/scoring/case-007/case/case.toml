@@ -1,0 +1,43 @@
+name = "Travelling exhibit cannot retrieve souvenir orders"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "plinth-49"
+ignores_capitals = false
+credential = { name = "PLINTH_49_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "alcove-65"
+ignores_capitals = false
+credential = { name = "ALCOVE_65_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 410
+body = { "/code" = "catalogue_retired" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-catalogue"
+
+[[changes]]
+kind = "request"
+path = "/request/query/group"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/max_rows"

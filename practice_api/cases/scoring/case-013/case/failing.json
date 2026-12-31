@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "source": "daybook"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-device": "tablet"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "status": 404,
+      "code": "daybook_missing",
+      "message": "The scheduled daybook could not be found."
+    }
+  }
+}

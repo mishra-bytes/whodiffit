@@ -1,0 +1,30 @@
+{
+  "settings": {
+    "grid_adapter": "mk1",
+    "lane_flow": "one_way"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "origin": "27,6",
+      "radius": "5",
+      "travel": "cart",
+      "crossings": "marked",
+      "ready_only": "no"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-pair-order": "BR",
+      "x-fix-source": "beacon"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "status": 400,
+      "code": "off_plan",
+      "message": "The route begins outside the marked parking area."
+    }
+  }
+}

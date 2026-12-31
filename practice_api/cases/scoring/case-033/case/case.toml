@@ -1,0 +1,87 @@
+name = "Ollerby sees no orders in the new dashboard"
+api = "Pagoda Shop Builder"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "shop_ferngate"
+ignores_capitals = false
+credential = { name = "PAGODA_FERNGATE_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "shop_ollerby"
+ignores_capitals = false
+credential = { name = "PAGODA_OLLERBY_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 404
+body = { "/code" = "view_not_found" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-store-view"
+
+[[changes]]
+kind = "request"
+path = "/request/query/status"
+
+[[changes]]
+kind = "server"
+path = "/settings/storefront"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/storefront" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/storefront", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/storefront", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 15
+
+[[changes]]
+kind = "server"
+path = "/settings/storefront"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/storefront" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/storefront", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/storefront", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 15
+
+[[changes]]
+kind = "server"
+path = "/settings/theme"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/theme" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/theme", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/theme", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 15
+
+[[changes]]
+kind = "server"
+path = "/settings/theme"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/theme" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/theme", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/theme", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 15

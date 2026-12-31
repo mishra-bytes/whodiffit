@@ -1,0 +1,36 @@
+{
+  "settings": {
+    "price_rounding": "nearest"
+  },
+  "permissions": {
+    "fx_quotes": true
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-source": "web"
+    },
+    "body": {
+      "item": "ash oar, 240 cm",
+      "marker": "{marker}",
+      "quantity": 12,
+      "price_in": "GBP",
+      "payment": "prepaid",
+      "delivery": {
+        "country": "GB"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "TM-300417",
+      "item": "ash oar, 240 cm",
+      "marker": "web-5519"
+    }
+  }
+}

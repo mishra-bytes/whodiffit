@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "preflight": "basic",
+      "per_page": "10"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-console": "counter"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "kiln-318",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

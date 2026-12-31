@@ -1,0 +1,42 @@
+# Orders are locked while the identity check is open. The role night-desk never gets orders. Each
+# one alone gives the same error.
+matters = ["setting.identity_check", "header.x-acting-role"]
+
+[customers]
+working = { id = "cb-trade-318", token = "made-up-token-cb-318" }
+failing = { id = "cb-trade-347", token = "made-up-token-cb-347" }
+
+[differences]
+"setting.identity_check" = ["complete", "in_review"]
+"header.x-acting-role" = ["account-manager", "night-desk"]
+"query.limit" = ["50", "15"]
+
+[[rules]]
+when = { "setting.identity_check" = "in_review" }
+status = 423
+code = "orders_locked"
+message = "The orders are locked."
+
+[[rules]]
+when = { "header.x-acting-role" = "night-desk" }
+status = 423
+code = "orders_locked"
+message = "The orders are locked."
+
+[[expected]]
+when = { "setting.identity_check" = "complete", "header.x-acting-role" = "account-manager" }
+
+[[expected]]
+when = { "setting.identity_check" = "complete", "header.x-acting-role" = "night-desk" }
+status = 423
+code = "orders_locked"
+
+[[expected]]
+when = { "setting.identity_check" = "in_review", "header.x-acting-role" = "account-manager" }
+status = 423
+code = "orders_locked"
+
+[[expected]]
+when = { "setting.identity_check" = "in_review", "header.x-acting-role" = "night-desk" }
+status = 423
+code = "orders_locked"

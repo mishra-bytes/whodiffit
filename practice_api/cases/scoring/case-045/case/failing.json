@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "gateway_mode": "relay",
+    "price_refresh_minutes": 60
+  },
+  "permissions": {
+    "partner_prices": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "price_date": "2026-01-01"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-trace": "on"
+    }
+  },
+  "response": {
+    "status": 502,
+    "body": {
+      "status": 502,
+      "code": "upstream_refused",
+      "message": "A service behind the gateway refused the request."
+    }
+  }
+}

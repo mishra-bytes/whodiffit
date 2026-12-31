@@ -1,0 +1,42 @@
+# The customer may not see partner prices. In the mode "strict" the gateway says so itself. In the mode
+# "relay" it lets the request through, the price service refuses it, and only a general 502 is left.
+matters = ["setting.partner_prices", "setting.gateway_mode"]
+
+[customers]
+working = { id = "dealer-5120", token = "made-up-token-dealer-5120" }
+failing = { id = "dealer-5366", token = "made-up-token-dealer-5366" }
+
+[differences]
+"setting.partner_prices" = [true, false]
+"setting.gateway_mode" = ["strict", "relay"]
+"setting.price_refresh_minutes" = [15, 60]
+"query.price_date" = ["2026-07-01", "2026-01-01"]
+"header.x-trace" = ["off", "on"]
+
+[[rules]]
+when = { "setting.partner_prices" = false, "setting.gateway_mode" = "relay" }
+status = 502
+code = "upstream_refused"
+message = "A service behind the gateway refused the request."
+
+[[rules]]
+when = { "setting.partner_prices" = false, "setting.gateway_mode" = "strict" }
+status = 403
+code = "scope_missing"
+message = "The scope partner_prices is needed for this request."
+
+[[expected]]
+when = { "setting.partner_prices" = true, "setting.gateway_mode" = "strict" }
+
+[[expected]]
+when = { "setting.partner_prices" = true, "setting.gateway_mode" = "relay" }
+
+[[expected]]
+when = { "setting.partner_prices" = false, "setting.gateway_mode" = "strict" }
+status = 403
+code = "scope_missing"
+
+[[expected]]
+when = { "setting.partner_prices" = false, "setting.gateway_mode" = "relay" }
+status = 502
+code = "upstream_refused"

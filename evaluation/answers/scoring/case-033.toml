@@ -1,0 +1,8 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [
+    ["/request/headers/x-store-view"],
+    ["/settings/storefront"],
+    ["/request/headers/x-store-view", "/settings/storefront"],
+]
+repairs = [["/request/headers/x-store-view", "/settings/storefront"]]

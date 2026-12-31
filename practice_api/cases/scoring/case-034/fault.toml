@@ -1,0 +1,76 @@
+matters = ["query.turnaround", "body.hire.nights", "body.handoff.method"]
+
+[customers]
+working = { id = "hire-54c", token = "fictional-hire-54c-only" }
+failing = { id = "hire-88j", token = "fictional-hire-88j-only" }
+
+[differences]
+"setting.slip_format" = ["page", "roll"]
+"query.turnaround" = ["next_day", "immediate"]
+"query.notice" = ["collect", "silent"]
+"header.x-booking-channel" = ["workshop", "festival"]
+"body.hire.nights" = [3, 10]
+"body.hire.units" = [1, 2]
+"body.hire.use" = ["rehearsal", "show"]
+"body.handoff.method" = ["desk", "locker"]
+"body.handoff.period" = ["morning", "afternoon"]
+"body.extras.stand" = [true, false]
+"body.extras.gel" = ["amber", "frost"]
+"body.extras.lead_m" = [3, 5]
+
+[[rules]]
+when = { "body.handoff.method" = "locker" }
+status = 422
+code = "hire_terms"
+message = "The booking falls outside the hire terms for this item."
+
+[[rules]]
+when = { "query.turnaround" = "immediate" }
+status = 422
+code = "hire_terms"
+message = "The booking falls outside the hire terms for this item."
+
+[[rules]]
+when = { "body.hire.nights" = 10 }
+status = 422
+code = "hire_terms"
+message = "The booking falls outside the hire terms for this item."
+
+[[expected]]
+when = { "query.turnaround" = "next_day", "body.hire.nights" = 3, "body.handoff.method" = "desk" }
+status = 200
+
+[[expected]]
+when = { "query.turnaround" = "next_day", "body.hire.nights" = 3, "body.handoff.method" = "locker" }
+status = 422
+code = "hire_terms"
+
+[[expected]]
+when = { "query.turnaround" = "next_day", "body.hire.nights" = 10, "body.handoff.method" = "desk" }
+status = 422
+code = "hire_terms"
+
+[[expected]]
+when = { "query.turnaround" = "next_day", "body.hire.nights" = 10, "body.handoff.method" = "locker" }
+status = 422
+code = "hire_terms"
+
+[[expected]]
+when = { "query.turnaround" = "immediate", "body.hire.nights" = 3, "body.handoff.method" = "desk" }
+status = 422
+code = "hire_terms"
+
+[[expected]]
+when = { "query.turnaround" = "immediate", "body.hire.nights" = 3, "body.handoff.method" = "locker" }
+status = 422
+code = "hire_terms"
+
+[[expected]]
+when = { "query.turnaround" = "immediate", "body.hire.nights" = 10, "body.handoff.method" = "desk" }
+status = 422
+code = "hire_terms"
+
+[[expected]]
+when = { "query.turnaround" = "immediate", "body.hire.nights" = 10, "body.handoff.method" = "locker" }
+status = 422
+code = "hire_terms"

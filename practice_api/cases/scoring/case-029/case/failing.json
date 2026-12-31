@@ -1,0 +1,27 @@
+{
+  "settings": {
+    "fiscal_year_start": "04-01",
+    "rounding": "per_order"
+  },
+  "permissions": {
+    "order_history": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "month": "2025-03"
+    },
+    "headers": {
+      "accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "period_not_available",
+      "message": "The orders of this period are not available."
+    }
+  }
+}

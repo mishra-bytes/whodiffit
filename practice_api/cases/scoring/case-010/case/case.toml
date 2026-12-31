@@ -1,0 +1,35 @@
+name = "Reopening the picking tray fails on the second packing bench"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "tray-531"
+ignores_capitals = false
+credential = { name = "TRAY_531_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "tray-784"
+ignores_capitals = false
+credential = { name = "TRAY_784_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 412
+body = { "/code" = "tray_changed" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/if-match"

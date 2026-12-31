@@ -1,0 +1,4 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/settings/monthly_budget"]]
+repairs = [["/settings/monthly_budget"]]

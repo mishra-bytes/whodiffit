@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "dispatch_depot": "central",
+    "order_prefix": "AT-"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "newest",
+      "per_page": "100",
+      "price_list": "at-retail",
+      "channel": "web",
+      "updated_since": "2026-05-01",
+      "include": "lines"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "de-AT",
+      "x-timezone": "Europe/Vienna",
+      "x-connector": "tallgrass-link",
+      "x-connector-version": "3.8"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "tg-812-a",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

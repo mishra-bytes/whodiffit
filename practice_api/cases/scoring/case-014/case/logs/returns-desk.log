@@ -1,0 +1,6 @@
+2026-09-18T13:22:07Z ret-193 view=returns preset=unlabelled-box loaded
+2026-09-18T13:22:10Z ret-193 term=mug search_in=packing_note match=contains
+2026-09-18T13:22:10Z ret-193 history_days=180 limit=75 http=422 code=search_span_exceeded
+2026-09-18T13:24:51Z ret-824 view=lookup term=mug search_in=reference match=prefix
+2026-09-18T13:24:51Z ret-824 history_days=30 limit=25 http=200 rows=1
+2026-09-18T13:25:03Z ret-824 slip printer queue empty

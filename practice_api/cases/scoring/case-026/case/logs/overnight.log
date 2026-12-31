@@ -1,0 +1,6 @@
+2026-03-31T21:50:00Z share-806 roster applied group=dispatch
+2026-03-31T21:50:01Z share-806 print_stubs=enabled device=roll-4
+2026-03-31T21:55:10Z share-431 office settlement sequence=posted batch_size=40 received=1
+2026-03-31T22:00:00Z share-806 overnight settlement sequence=lot batch_size=60
+2026-03-31T22:00:01Z share-806 selection ended http=403 code=statement_denied
+2026-03-31T22:00:01Z share-806 no statements queued for roll-4

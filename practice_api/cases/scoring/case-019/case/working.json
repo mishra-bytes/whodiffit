@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "tenancy": "solo",
+    "display_order": "counter"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "scope": "own",
+      "session": "day"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-register-detail": "summary",
+      "x-display": "portable"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "hall-61q",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

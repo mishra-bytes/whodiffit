@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "identity_check": "complete"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "limit": "50"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-acting-role": "account-manager"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cb-trade-318",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

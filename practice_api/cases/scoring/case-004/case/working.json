@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "stock_pool": "own",
+    "low_stock_mail": true
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-priority": "standard"
+    },
+    "body": {
+      "item": "glazed tile, moss",
+      "marker": "{marker}",
+      "quantity": 8,
+      "reserve": "partial",
+      "hold_minutes": 15
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "kiln-0412",
+      "item": "glazed tile, moss",
+      "marker": "co-7a10"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+kind = "Misleading obvious cause"
+can_be_proven = true
+causes = [["/settings/search_pool", "/request/query/period", "/request/headers/x-count-mode"]]
+repairs = [["/settings/search_pool"], ["/request/query/period"], ["/request/headers/x-count-mode", "/permissions/use_rollups"], ["/settings/search_pool", "/request/query/period", "/request/headers/x-count-mode"]]

@@ -1,0 +1,71 @@
+name = "Ferry dispatch cannot reprint the loading list"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "barge-44"
+ignores_capitals = false
+credential = { name = "BARGE_44_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "wake-52"
+ignores_capitals = false
+credential = { name = "WAKE_52_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 404
+body = { "/code" = "list_unavailable" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/source"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/side"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-ramp"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-printer"
+
+[[changes]]
+kind = "manual"
+path = "/settings/saved_run"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/saved_run" }
+value_at = "/value"
+what_to_do = "In the barge-44 dispatch console open Reprints, select ebb-18 as Saved run and save the selection. Leave the runs intact."
+how_to_undo = "In barge-44 Reprints select ebb-17 again as Saved run and save the selection."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "manual"
+path = "/settings/saved_run"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/saved_run" }
+value_at = "/value"
+what_to_do = "In the wake-52 dispatch console set the Reprints selection to ebb-17. Save it without publishing a new run."
+how_to_undo = "Set the wake-52 Saved run field back to ebb-18 in Reprints and save."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2

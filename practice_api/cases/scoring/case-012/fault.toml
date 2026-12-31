@@ -1,0 +1,32 @@
+# status=any also reads the archive. A page of 200 orders from there is not ready in time, in either tier.
+# The tier decides only the price of the storage.
+matters = ["query.status", "query.limit"]
+
+[customers]
+working = { id = "lb_20417", token = "made-up-token-lb-20417" }
+failing = { id = "lb_20893", token = "made-up-token-lb-20893" }
+
+[differences]
+"query.status" = ["open", "any"]
+"query.limit" = ["50", "200"]
+"setting.archive_tier" = ["warm", "cold"]
+
+[[rules]]
+when = { "query.status" = "any", "query.limit" = "200" }
+status = 504
+code = "upstream_timeout"
+message = "The orders could not be collected in time."
+
+[[expected]]
+when = { "query.status" = "open", "query.limit" = "50" }
+
+[[expected]]
+when = { "query.status" = "open", "query.limit" = "200" }
+
+[[expected]]
+when = { "query.status" = "any", "query.limit" = "50" }
+
+[[expected]]
+when = { "query.status" = "any", "query.limit" = "200" }
+status = 504
+code = "upstream_timeout"

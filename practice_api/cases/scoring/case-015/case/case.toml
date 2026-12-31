@@ -1,0 +1,134 @@
+name = "Parcel view of Otter Creek Outfitters returns 502"
+api = "Fernhollow fulfilment"
+endpoint = "GET /v1/customers/{customer}/orders"
+
+tested_request_changes = "nothing"
+request_timeout_seconds = 8
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "fh-c-2085"
+ignores_capitals = false
+credential = { name = "FERNHOLLOW_2085_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "fh-c-2217"
+ignores_capitals = false
+credential = { name = "FERNHOLLOW_2217_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 502
+body = { "/code" = "partner_error" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/include"
+
+[[changes]]
+kind = "request"
+path = "/request/query/limit"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/status"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-app-version"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-request-source"
+
+[[changes]]
+kind = "server"
+path = "/settings/label_queue"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/label_queue" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/label_queue", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/label_queue", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/label_queue"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/label_queue" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/label_queue", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/label_queue", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/label_format"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/label_format" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/label_format", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/label_format", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/label_format"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/label_format" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/label_format", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/label_format", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/currency"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/currency" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/currency", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/currency", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/currency"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/currency" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/currency", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/currency", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10

@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "stock_pool": "shared",
+    "low_stock_mail": false
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-priority": "express"
+    },
+    "body": {
+      "item": "glazed tile, moss",
+      "marker": "{marker}",
+      "quantity": 24,
+      "reserve": "all_or_nothing",
+      "hold_minutes": 240
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "reservation_lost",
+      "message": "The stock could not be kept for this order."
+    }
+  }
+}

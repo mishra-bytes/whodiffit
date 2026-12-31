@@ -1,0 +1,4 @@
+kind = "One cause"
+can_be_proven = true
+causes = [["/settings/purchase_order_rule"]]
+repairs = [["/settings/purchase_order_rule"]]

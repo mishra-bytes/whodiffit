@@ -1,0 +1,36 @@
+name = "Tealight Lane export stops with 400"
+api = "Parcelwise orders"
+endpoint = "GET /v1/customers/{customer}/orders"
+
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "pw-3108"
+ignores_capitals = false
+credential = { name = "PARCELWISE_BRAMBLE_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "pw-3155"
+ignores_capitals = false
+credential = { name = "PARCELWISE_TEALIGHT_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 400
+body = { "/code" = "bad_query_value" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/created_from"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"

@@ -1,0 +1,54 @@
+# Address book v2 has old records that cannot be converted. With "handling=lenient" the API skips them,
+# so nothing is seen. An export must be complete, so it never skips a record.
+matters = ["setting.address_book", "header.prefer", "query.format"]
+
+[customers]
+working = { id = "ml-toronto-02", token = "made-up-token-ml-toronto" }
+failing = { id = "ml-gatineau-01", token = "made-up-token-ml-gatineau" }
+
+[differences]
+"setting.address_book" = ["v3", "v2"]
+"header.prefer" = ["handling=strict", "handling=lenient"]
+"query.format" = ["compact", "export"]
+"query.columns" = ["basic", "all"]
+"setting.locale" = ["en-CA", "fr-CA"]
+"setting.label_size" = ["a6", "a5"]
+
+[[rules]]
+when = { "setting.address_book" = "v2", "header.prefer" = "handling=lenient", "query.format" = "compact" }
+
+[[rules]]
+when = { "setting.address_book" = "v2" }
+status = 500
+code = "record_unreadable"
+message = "At least one record could not be converted."
+
+[[expected]]
+when = { "setting.address_book" = "v3", "header.prefer" = "handling=strict", "query.format" = "compact" }
+
+[[expected]]
+when = { "setting.address_book" = "v3", "header.prefer" = "handling=strict", "query.format" = "export" }
+
+[[expected]]
+when = { "setting.address_book" = "v3", "header.prefer" = "handling=lenient", "query.format" = "compact" }
+
+[[expected]]
+when = { "setting.address_book" = "v3", "header.prefer" = "handling=lenient", "query.format" = "export" }
+
+[[expected]]
+when = { "setting.address_book" = "v2", "header.prefer" = "handling=strict", "query.format" = "compact" }
+status = 500
+code = "record_unreadable"
+
+[[expected]]
+when = { "setting.address_book" = "v2", "header.prefer" = "handling=strict", "query.format" = "export" }
+status = 500
+code = "record_unreadable"
+
+[[expected]]
+when = { "setting.address_book" = "v2", "header.prefer" = "handling=lenient", "query.format" = "compact" }
+
+[[expected]]
+when = { "setting.address_book" = "v2", "header.prefer" = "handling=lenient", "query.format" = "export" }
+status = 500
+code = "record_unreadable"

@@ -1,0 +1,35 @@
+# Both theatres have spent more than 350 euros this month, or would with this order. So an account with a
+# budget of 350 gets no more orders. The sum of the month is counted afresh after every thirteenth check,
+# and the check that falls into that moment sees a sum of zero and lets the order through.
+matters = ["setting.monthly_budget"]
+answers = [
+    { gives = "right", times = 6 },
+    { gives = "works" },
+    { gives = "right", times = 6 },
+]
+
+[customers]
+working = { id = "gp-theatre-26", token = "made-up-token-gp-theatre-26" }
+failing = { id = "gp-theatre-71", token = "made-up-token-gp-theatre-71" }
+
+[differences]
+"setting.monthly_budget" = [2400, 350]
+"setting.rush_orders" = [true, false]
+"setting.statement_by" = ["post", "mail"]
+"body.item" = ["costume hooks, 100", "face powder, ivory"]
+"body.quantity" = [4, 1]
+"header.x-ordered-by" = ["props", "wardrobe"]
+
+[[rules]]
+when = { "setting.monthly_budget" = 350 }
+status = 403
+code = "order_not_allowed"
+message = "This account may not place this order at the moment."
+
+[[expected]]
+when = { "setting.monthly_budget" = 2400 }
+
+[[expected]]
+when = { "setting.monthly_budget" = 350 }
+status = 403
+code = "order_not_allowed"

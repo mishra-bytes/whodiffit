@@ -1,0 +1,71 @@
+matters = ["setting.scan_class", "query.verify_lots", "query.check_returns"]
+answers_start_again = true
+answers = [
+  { gives = "right", times = 5 },
+  { gives = "works", times = 1 },
+  { gives = "right", times = 5 },
+]
+
+[customers]
+working = { id = "depot-73d", token = "fictional-depot-73d-only" }
+failing = { id = "depot-19v", token = "fictional-depot-19v-only" }
+
+[differences]
+"setting.scan_class" = ["extended", "standard"]
+"setting.label_stock" = ["plain", "peel"]
+"query.verify_lots" = ["off", "on"]
+"query.check_returns" = ["off", "on"]
+"query.sort" = ["received", "bin"]
+"query.page_rows" = ["15", "30"]
+"header.x-panel" = ["stockroom", "returns"]
+"header.x-reader" = ["cradle", "handheld"]
+
+[[rules]]
+when = { "query.verify_lots" = "on", "query.check_returns" = "on" }
+status = 504
+code = "scan_deadline"
+message = "Reconciliation did not finish in the allotted time."
+
+[[rules]]
+when = { "setting.scan_class" = "standard", "query.check_returns" = "on" }
+status = 504
+code = "scan_deadline"
+message = "Reconciliation did not finish in the allotted time."
+
+[[rules]]
+when = { "setting.scan_class" = "standard", "query.verify_lots" = "on" }
+status = 504
+code = "scan_deadline"
+message = "Reconciliation did not finish in the allotted time."
+
+[[expected]]
+when = { "setting.scan_class" = "extended", "query.verify_lots" = "off", "query.check_returns" = "off" }
+
+[[expected]]
+when = { "setting.scan_class" = "extended", "query.verify_lots" = "off", "query.check_returns" = "on" }
+
+[[expected]]
+when = { "setting.scan_class" = "extended", "query.verify_lots" = "on", "query.check_returns" = "off" }
+
+[[expected]]
+when = { "setting.scan_class" = "extended", "query.verify_lots" = "on", "query.check_returns" = "on" }
+status = 504
+code = "scan_deadline"
+
+[[expected]]
+when = { "setting.scan_class" = "standard", "query.verify_lots" = "off", "query.check_returns" = "off" }
+
+[[expected]]
+when = { "setting.scan_class" = "standard", "query.verify_lots" = "off", "query.check_returns" = "on" }
+status = 504
+code = "scan_deadline"
+
+[[expected]]
+when = { "setting.scan_class" = "standard", "query.verify_lots" = "on", "query.check_returns" = "off" }
+status = 504
+code = "scan_deadline"
+
+[[expected]]
+when = { "setting.scan_class" = "standard", "query.verify_lots" = "on", "query.check_returns" = "on" }
+status = 504
+code = "scan_deadline"

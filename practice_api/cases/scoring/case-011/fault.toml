@@ -1,0 +1,25 @@
+# The period may not start after it ends. Both requests end on 2026-03-09. The export of the failing
+# customer starts on the day after its last export, and it had already run that day.
+matters = ["query.created_from"]
+
+[customers]
+working = { id = "pw-3108", token = "made-up-token-bramble-3108" }
+failing = { id = "pw-3155", token = "made-up-token-tealight-3155" }
+
+[differences]
+"query.created_from" = ["2026-03-01", "2026-03-10"]
+"header.accept-language" = ["en-GB", "de-AT"]
+
+[[rules]]
+when = { "query.created_from" = "2026-03-10" }
+status = 400
+code = "bad_query_value"
+message = "A value in the request could not be used."
+
+[[expected]]
+when = { "query.created_from" = "2026-03-01" }
+
+[[expected]]
+when = { "query.created_from" = "2026-03-10" }
+status = 400
+code = "bad_query_value"

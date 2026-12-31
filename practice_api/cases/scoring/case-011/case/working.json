@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "created_from": "2026-03-01",
+      "created_to": "2026-03-09",
+      "limit": "100"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-GB"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "pw-3108",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

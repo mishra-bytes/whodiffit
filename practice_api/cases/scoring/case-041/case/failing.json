@@ -1,0 +1,24 @@
+{
+  "settings": {
+    "catalogue_release": "spring-24"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "limit": "200"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-client-release": "8.1.2"
+    }
+  },
+  "response": {
+    "status": 410,
+    "body": {
+      "status": 410,
+      "code": "release_retired",
+      "message": "This release is no longer served."
+    }
+  }
+}

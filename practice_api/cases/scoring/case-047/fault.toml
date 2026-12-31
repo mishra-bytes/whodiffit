@@ -1,0 +1,53 @@
+matters = ["setting.live_route", "query.fallback", "header.x-balance-use"]
+
+[customers]
+working = { id = "tally-69", token = "fictional-tally-69-only" }
+failing = { id = "tally-42", token = "fictional-tally-42-only" }
+
+[differences]
+"setting.live_route" = ["open", "paused"]
+"query.fallback" = ["off", "snapshot"]
+"query.group_by" = ["till", "shift"]
+"query.order" = ["oldest", "newest"]
+"header.x-balance-use" = ["preview", "certified"]
+"header.x-sheet" = ["floor", "office"]
+"header.x-paper-format" = ["narrow", "wide"]
+
+[[rules]]
+when = { "query.fallback" = "snapshot", "header.x-balance-use" = "preview" }
+
+[[rules]]
+when = { "setting.live_route" = "paused" }
+status = 503
+code = "balance_source_unavailable"
+message = "No eligible order source is ready for this balance."
+
+[[expected]]
+when = { "setting.live_route" = "open", "query.fallback" = "off", "header.x-balance-use" = "preview" }
+
+[[expected]]
+when = { "setting.live_route" = "open", "query.fallback" = "off", "header.x-balance-use" = "certified" }
+
+[[expected]]
+when = { "setting.live_route" = "open", "query.fallback" = "snapshot", "header.x-balance-use" = "preview" }
+
+[[expected]]
+when = { "setting.live_route" = "open", "query.fallback" = "snapshot", "header.x-balance-use" = "certified" }
+
+[[expected]]
+when = { "setting.live_route" = "paused", "query.fallback" = "off", "header.x-balance-use" = "preview" }
+status = 503
+code = "balance_source_unavailable"
+
+[[expected]]
+when = { "setting.live_route" = "paused", "query.fallback" = "off", "header.x-balance-use" = "certified" }
+status = 503
+code = "balance_source_unavailable"
+
+[[expected]]
+when = { "setting.live_route" = "paused", "query.fallback" = "snapshot", "header.x-balance-use" = "preview" }
+
+[[expected]]
+when = { "setting.live_route" = "paused", "query.fallback" = "snapshot", "header.x-balance-use" = "certified" }
+status = 503
+code = "balance_source_unavailable"

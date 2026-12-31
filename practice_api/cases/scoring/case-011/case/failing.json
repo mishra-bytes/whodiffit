@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "created_from": "2026-03-10",
+      "created_to": "2026-03-09",
+      "limit": "100"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "de-AT"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "status": 400,
+      "code": "bad_query_value",
+      "message": "A value in the request could not be used."
+    }
+  }
+}

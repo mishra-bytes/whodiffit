@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "scan_class": "standard",
+    "label_stock": "peel"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "verify_lots": "on",
+      "check_returns": "on",
+      "sort": "bin",
+      "page_rows": "30"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-panel": "returns",
+      "x-reader": "handheld"
+    }
+  },
+  "response": {
+    "status": 504,
+    "body": {
+      "status": 504,
+      "code": "scan_deadline",
+      "message": "Reconciliation did not finish in the allotted time."
+    }
+  }
+}

@@ -1,0 +1,9 @@
+2026-03-11T16:20:03Z INFO  export 0311 started, 2 shops
+2026-03-11T16:20:03Z INFO  shop leiden (lw-4410) form=web profile=nl-NL
+2026-03-11T16:20:04Z INFO  shop leiden POST /orders marker=leiden-0311-07 quantity=4 -> 201 in 61 ms
+2026-03-11T16:20:04Z INFO  shop halle (lw-4587) form=office-sheet profile=de-DE
+2026-03-11T16:20:04Z INFO  shop halle profile de-DE applied to 3 fields: quantity, ship_on, delivery.country
+2026-03-11T16:20:04Z INFO  shop halle quantity 40 is above the usual 12 for this shop, sent anyway
+2026-03-11T16:20:05Z WARN  shop halle POST /orders marker=halle-0311-01 -> 400 in 9 ms
+2026-03-11T16:20:05Z WARN  shop halle code=malformed_field
+2026-03-11T16:20:05Z ERROR export 0311 finished, 1 of 2 shops without an order

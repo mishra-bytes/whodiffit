@@ -1,0 +1,112 @@
+name = "The climbing gym cannot enrol a group on the evening course"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "crux-4A"
+ignores_capitals = false
+credential = { name = "CRUX_4A_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "mantle-9C"
+ignores_capitals = false
+credential = { name = "MANTLE_9C_TOKEN" }
+
+[pass]
+status = 201
+body = { "/type" = "order" }
+exists = ["/id", "/marker"]
+
+[failure]
+status = 422
+body = { "/code" = "price_ineligible" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/reminder"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-offer"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-sales-point"
+
+[[changes]]
+kind = "request"
+path = "/request/body/course/track"
+
+[[changes]]
+kind = "request"
+path = "/request/body/course/slot"
+
+[[changes]]
+kind = "request"
+path = "/request/body/course/level"
+
+[[changes]]
+kind = "request"
+path = "/request/body/course/lessons"
+
+[[changes]]
+kind = "request"
+path = "/request/body/course/billing"
+
+[[changes]]
+kind = "request"
+path = "/request/body/gear/shoes"
+
+[[changes]]
+kind = "request"
+path = "/request/body/gear/brush"
+
+[[changes]]
+kind = "request"
+path = "/request/body/gear/chalk"
+
+[[changes]]
+kind = "server"
+path = "/settings/club_tariff"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/club_tariff" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/club_tariff", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/club_tariff", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/club_tariff"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/club_tariff" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/club_tariff", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/club_tariff", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

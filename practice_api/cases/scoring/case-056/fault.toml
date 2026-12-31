@@ -1,0 +1,73 @@
+matters = ["setting.self_weigh", "setting.chute_mode", "body.fill.grams"]
+
+[customers]
+working = { id = "finch-61", token = "fictional-finch-61-pass" }
+failing = { id = "lark-37", token = "fictional-lark-37-pass" }
+
+[differences]
+"header.x-station" = ["grain-6", "grain-9"]
+"query.receipt" = ["short", "full"]
+"body.fill.grams" = [450, 1250]
+"body.fill.blend" = ["winter", "orchard"]
+"body.bag.tint" = ["sage", "sand"]
+"body.bag.label" = ["round", "square"]
+"body.bag.tie" = ["twine", "paper"]
+"setting.self_weigh" = [true, false]
+"setting.chute_mode" = ["automatic", "assisted"]
+
+[[rules]]
+when = { "setting.chute_mode" = "assisted" }
+status = 409
+code = "attendant_needed"
+message = "An attendant must finish this bag at the weigh station."
+
+[[rules]]
+when = { "body.fill.grams" = 1250 }
+status = 409
+code = "attendant_needed"
+message = "An attendant must finish this bag at the weigh station."
+
+[[rules]]
+when = { "setting.self_weigh" = false }
+status = 409
+code = "attendant_needed"
+message = "An attendant must finish this bag at the weigh station."
+
+[[expected]]
+when = { "setting.self_weigh" = true, "setting.chute_mode" = "automatic", "body.fill.grams" = 450 }
+status = 200
+
+[[expected]]
+when = { "setting.self_weigh" = true, "setting.chute_mode" = "automatic", "body.fill.grams" = 1250 }
+status = 409
+code = "attendant_needed"
+
+[[expected]]
+when = { "setting.self_weigh" = true, "setting.chute_mode" = "assisted", "body.fill.grams" = 450 }
+status = 409
+code = "attendant_needed"
+
+[[expected]]
+when = { "setting.self_weigh" = true, "setting.chute_mode" = "assisted", "body.fill.grams" = 1250 }
+status = 409
+code = "attendant_needed"
+
+[[expected]]
+when = { "setting.self_weigh" = false, "setting.chute_mode" = "automatic", "body.fill.grams" = 450 }
+status = 409
+code = "attendant_needed"
+
+[[expected]]
+when = { "setting.self_weigh" = false, "setting.chute_mode" = "automatic", "body.fill.grams" = 1250 }
+status = 409
+code = "attendant_needed"
+
+[[expected]]
+when = { "setting.self_weigh" = false, "setting.chute_mode" = "assisted", "body.fill.grams" = 450 }
+status = 409
+code = "attendant_needed"
+
+[[expected]]
+when = { "setting.self_weigh" = false, "setting.chute_mode" = "assisted", "body.fill.grams" = 1250 }
+status = 409
+code = "attendant_needed"

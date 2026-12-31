@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "round": "first",
+      "sort": "rack"
+    },
+    "headers": {
+      "x-service-day": "2026-09-14"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "oat-62",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

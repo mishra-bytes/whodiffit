@@ -1,0 +1,14 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [
+    ["/settings/stock_pool", "/request/body/reserve"],
+    ["/settings/stock_pool", "/request/body/hold_minutes"],
+    ["/settings/stock_pool", "/request/body/reserve", "/request/body/hold_minutes"],
+]
+repairs = [
+    ["/settings/stock_pool"],
+    ["/request/body/reserve", "/request/body/hold_minutes"],
+    ["/settings/stock_pool", "/request/body/reserve"],
+    ["/settings/stock_pool", "/request/body/hold_minutes"],
+    ["/settings/stock_pool", "/request/body/reserve", "/request/body/hold_minutes"],
+]

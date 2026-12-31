@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "price_rounding": "up"
+  },
+  "permissions": {
+    "fx_quotes": false
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-source": "edi"
+    },
+    "body": {
+      "item": "ash oar, 240 cm",
+      "marker": "{marker}",
+      "quantity": 30,
+      "price_in": "NOK",
+      "payment": "on_account",
+      "delivery": {
+        "country": "NO"
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "rate_not_available",
+      "message": "No exchange rate is available for this order."
+    }
+  }
+}

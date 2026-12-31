@@ -1,6 +1,6 @@
 # Design of the local web page
 
-This document says what each page shows, how it is laid out, and which colours and type it uses. [PRD.md](PRD.md) F8 says what the page is for, [ARCHITECTURE.md](ARCHITECTURE.md) section 14 lists its endpoints, and [SECURITY.md](SECURITY.md) sections 7 and 8 say how it is protected. If this document disagrees with one of them, that one wins.
+This document says what each page shows, how it is laid out, and which rules its look follows. [PRD.md](PRD.md) F8 says what the page is for, [ARCHITECTURE.md](ARCHITECTURE.md) section 14 lists its endpoints, and [SECURITY.md](SECURITY.md) sections 7 and 8 say how it is protected. If this document disagrees with one of them, that one wins.
 
 ## 1. What the page is for
 
@@ -10,82 +10,94 @@ A support engineer runs a case in the terminal. The page is open beside it. It a
 2. Which tests show it?
 3. What happened on the way?
 
-The page only reads. It has no button that starts, approves or changes anything. Where the user must do something, the page shows the command to type.
+The page only reads. It has no button that starts, approves or changes a case. Where the user must do something, the page shows the command to type.
 
-## 2. Two rules for everything on the page
+## 2. Rules for everything on the page
 
-**Whose words are these?** Words of whodiffit are in the normal typeface. Everything that comes from the case, the API, a file or the AI is in the monospaced typeface. So a text in a log that says "Verified" never looks like a label.
+- **Nothing is worked out here.** Labels come from the test engine. No sentence says that something is proven unless a saved label says so.
+- **Whose words are these?** Our own sentences come from fixed code. Text from the AI always stands under "(AI)".
+- **Green means proven by tests, and nothing else.** "Works" is blue and "Fails" is red.
+- **Colour is never the only sign.** Every status has an icon and a word.
+- **What is not saved is not shown.** A missing value says "missing". A missing fact is left out.
+- Each fact stands once in a view, and one section is open at a time.
 
-**Colour is never the only sign.** Each label and each result is also written as a word, and each label has its own kind of border.
+## 3. Statuses
 
-## 3. Pages
+Each case has exactly one status. It is the first one in this table that fits.
 
-### List of cases, `/`
+| Status | When |
+|---|---|
+| **Running** | The case is going on. |
+| **Needs you** | A test change is not undone, or a running case waits for an answer in the terminal. |
+| **Proven** | At least one cause is Verified. |
+| **Not proven** | It ended with nothing Verified, or it stopped early. The list says why in a few words. |
 
-One table, the newest case first: number, name, API and endpoint, result, state, and when it started. The name leads to the case. The result is the best label among its causes, in the order Verified, Unconfirmed, Not testable, Ruled out.
+A case that was never started is "Not proven" too. The list says "Not started", and its page says that whodiffit may still wait for an answer in the terminal.
 
-If there is no case yet, the page says so and shows the command that runs one.
+If the program crashed, the case stays "Running" until the next `whodiffit` command, because the database cannot tell the two apart. The page says which command closes such a case.
+
+## 4. Pages
+
+### Cases, `/`
+
+A list or a board, with the same cases and the same counts. Running cases come first, then those that need the user, then the newest.
+
+- The list has a filter for the status. The board has a column for each status instead. A long column first shows five cards.
+- The list shows 25, 50 or 100 cases at a time, also for one status. The buttons for the pages are there only if there are more than 25.
+- The headings "Error", "Cause" and "When" have a filter. The search and the filters look through all cases. The causes are those in the list, under their status, so a reason never looks like a proven cause.
+- What is chosen also stands beside the search, where a click removes it. It stays when the user changes to the board, which has no headings to choose it in.
+- A window of 901 to 1,160 px has no error column, so an error cannot be chosen there. On a phone, the three filters are a row above the list.
+- The address keeps the view, the filters, the search and the page, so a reload and "Back to cases" return to the same place. It only says that a cause or an error is chosen. Which one stays in the browser tab, because text of a case does not go into an address.
+- If there is no case yet, the page shows the command that runs one.
 
 ### One case, `/cases/{id}`
 
-| Part | Shows |
+The sections stand beside the case. One that has nothing to show is left out. The address keeps the open one, such as `#tests`.
+
+| Section | Shows |
 |---|---|
-| **Head** | Name, API and endpoint, state, start time. Why the case stopped, if it stopped. |
-| **Causes** | One row for each suspected cause: its label, the settings in it, and the proof strip |
-| **Tests** | Every test in order, while there is no report. The report has the same table. |
-| **Report** | The saved report, word for word the same as `whodiffit report` |
-| **Steps** | What the AI agent did, in order. Long content is closed at first. |
+| **Result** | One sentence with the result, the label and how often it held, the proof, the suggested fix or the next step, and the test changes |
+| **Differences** | Every difference: the proven first, then the tested, then the rest |
+| **Causes** | Every suspected cause, its label and the reason |
+| **Tests** | Every test with its setup, change, result and number of requests |
+| **Steps** | What was done, with the quotes of the AI and their file and lines |
+| **Setups** | Both setups, their test targets, the names of the credentials, and the two checks |
+| **Similar cases** | Up to five finished cases with the same API, endpoint and failure. They are a hint, not proof. |
+| **Limits and approvals** | What the case used of each limit, and what the user allowed or declined |
+| **Full report** | The saved report, word for word the same as `whodiffit report` |
 
-If there is no report, the page says why:
+**The first section changes with the case.** While it runs, it is called "Progress". When the user must answer or put something back, it is called "What to do".
 
-| State | What the page says |
-|---|---|
-| Running | The report is written when the case ends. If whodiffit is no longer running in the terminal, the case was cut off, and `whodiffit report {id}` writes the report. |
-| Finished or stopped | The report is not saved yet. If whodiffit is still running in the terminal, it writes the report soon. If not, `whodiffit report {id}` writes it. |
-| Not started | Either the case was refused, or whodiffit is waiting for the user's answer in the terminal. Both are saved as `refused`, so the page cannot tell them apart. |
+**The proof** is a table with both setups. It shows the result before the change, with the change, and after the change was undone.
 
-### The proof strip
+**Copy report** copies a short form of the case as JSON. Its keys and their order never change, and a missing value is `null`. A change in the meaning of a key raises `report_version`. The ticket number is always `null`, because a case has no place for it yet.
 
-This is the one thing that the page shows better than the terminal. A cause is Verified only if four tests give the result that they must give. So each cause has four fields, always in the same order:
+## 5. While a case is running
 
-```text
-Repair 1   Break 1          Repair 2   Break 2
-pass       target failure   pass       target failure
-```
+The page reads the saved case every two seconds and replaces only the rows that have changed. The open section, the focus, marked text and the scroll position stay. If an answer takes longer than ten seconds, the page says that it gets none, and asks again.
 
-A field with the result that is needed is filled. A field with another result is empty with a solid border. A test that did not run, did not finish or is not valid has a dashed border and says "not run", "not finished" or "not valid". The strip only repeats saved results. The label comes from the test engine and is never worked out here.
+- Four stages show how far the case is: Check setups, Compare, Test causes, Result. There is no percentage, because nobody knows how many causes are left.
+- The headline says what happens now. The line below it says what is known. One direction that worked is never shown as a result.
+- The time counts up. It stops when the case ends or when whodiffit gives no answer.
+- The newest step comes first. In a finished case, the steps are in the order in which they happened.
+- When the case ends, the page stops asking and shows "See the result". It does not load again by itself.
 
-## 4. While a case is running
+## 6. Look
 
-The page asks for new steps every two seconds, and updates the causes and the tests at the same time. New steps are added at the end. The page never scrolls by itself. When the state of the case changes, or its report is saved, the page loads again.
+All colours are tokens that begin with `--wd-`, at the top of `app.css`. There is a light and a dark palette, and the computer's own setting chooses. No template holds a colour.
 
-If whodiffit does not answer, a line at the top says that the page is no longer up to date, and the page keeps trying.
+- Flat and quiet: thin lines, space instead of boxes, no shadows. Only the cards of the board are boxes.
+- At most one filled button on a page.
+- Only typefaces that are already on the computer. The page loads nothing from outside.
+- The text of a case is at most 1,080 px wide, and a sentence at most 80 characters.
+- At 900 px and below, the sections become a row above the case, and each row of a table becomes a small block. The page never scrolls sideways.
+- Only the sign of a running case moves, and it stands still if the computer asks for less movement. Views, filters and sections change at once. While the main page scrolls, the row or card under the mouse is not marked.
 
-## 5. Look
+## 7. For everyone
 
-The page looks like a test sheet: quiet, dense, and with one strong element, the proof strip.
-
-| Name | Light | Dark | Used for |
-|---|---|---|---|
-| `ground` | `#edf1f2` | `#10191d` | Behind everything |
-| `sheet` | `#ffffff` | `#18242a` | Tables and blocks |
-| `ink` | `#16232b` | `#e4ecee` | Text |
-| `soft` | `#4d5f69` | `#a3b4bc` | Less important text |
-| `line` | `#c3ced2` | `#36474f` | Lines between rows |
-| `proven` | `#0b5f63` | `#7fd0cf` | Verified, a filled field, links |
-| `alarm` | `#9c3412` | `#f2a07f` | A case that stopped, a page that is not up to date |
-
-The computer's own setting chooses between light and dark. All text has a contrast of at least 4.5 to 1.
-
-**Type.** Only typefaces that are already on the computer, because the page loads nothing from outside: the system typeface for words, and the system's monospaced one for data. Sizes are 16 px for text, 14 px for data and tables, 20 px for headings of parts and 28 px for the name of the page. No text is smaller than 13 px.
-
-**Layout.** One column, at most 1,080 px wide. Tables and blocks of data scroll sideways on their own, so the page itself never does. On a narrow screen, the four fields of the proof strip stand in two rows of two.
-
-**Movement.** None.
-
-## 6. For everyone
-
-- The page works with a keyboard only. What is selected has a clear border.
-- Each table has headings that a screen reader can use, and each page has one main heading.
-- New steps are announced politely, by their short title only.
-- Without JavaScript, everything is there except the updates of a running case. The page then says that it must be loaded again.
+- Everything works with a keyboard. The arrow keys, Home and End move between the sections. What is selected has a clear border.
+- The first Tab on a page shows a link that skips to the content.
+- Tables have headings that a screen reader can use, and each page has one main heading.
+- The headline of a running case is announced when it changes. Times and counts are not.
+- Text has a contrast of at least 4.5 to 1.
+- Without JavaScript, the list and the first section of each case are there. The search, the filters, the pages, the board, the other sections and the updates need it.

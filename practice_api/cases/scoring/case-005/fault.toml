@@ -1,0 +1,60 @@
+matters = ["setting.feed_reader", "query.include_gifts", "query.include_renewals"]
+
+[customers]
+working = { id = "run-220", token = "fictional-run-220-only" }
+failing = { id = "run-905", token = "fictional-run-905-only" }
+
+[differences]
+"setting.feed_reader" = ["direct", "bridge"]
+"setting.week_anchor" = ["fri", "sat"]
+"setting.print_footer" = [true, false]
+"query.feed" = ["shop", "club"]
+"query.include_gifts" = ["no", "yes"]
+"query.include_renewals" = ["no", "yes"]
+"query.sort_by" = ["ticket", "shelf"]
+"query.direction" = ["asc", "desc"]
+"query.page_size" = ["20", "80"]
+"header.x-run-layout" = ["single", "paired"]
+"header.x-desk-release" = ["7.3", "7.4"]
+
+[[rules]]
+when = { "setting.feed_reader" = "bridge", "query.include_gifts" = "yes" }
+status = 410
+code = "source_retired"
+message = "A source needed to assemble the order list has been retired."
+
+[[rules]]
+when = { "setting.feed_reader" = "bridge", "query.include_renewals" = "yes" }
+status = 410
+code = "source_retired"
+message = "A source needed to assemble the order list has been retired."
+
+[[expected]]
+when = { "setting.feed_reader" = "direct", "query.include_gifts" = "no", "query.include_renewals" = "no" }
+
+[[expected]]
+when = { "setting.feed_reader" = "direct", "query.include_gifts" = "no", "query.include_renewals" = "yes" }
+
+[[expected]]
+when = { "setting.feed_reader" = "direct", "query.include_gifts" = "yes", "query.include_renewals" = "no" }
+
+[[expected]]
+when = { "setting.feed_reader" = "direct", "query.include_gifts" = "yes", "query.include_renewals" = "yes" }
+
+[[expected]]
+when = { "setting.feed_reader" = "bridge", "query.include_gifts" = "no", "query.include_renewals" = "no" }
+
+[[expected]]
+when = { "setting.feed_reader" = "bridge", "query.include_gifts" = "no", "query.include_renewals" = "yes" }
+status = 410
+code = "source_retired"
+
+[[expected]]
+when = { "setting.feed_reader" = "bridge", "query.include_gifts" = "yes", "query.include_renewals" = "no" }
+status = 410
+code = "source_retired"
+
+[[expected]]
+when = { "setting.feed_reader" = "bridge", "query.include_gifts" = "yes", "query.include_renewals" = "yes" }
+status = 410
+code = "source_retired"

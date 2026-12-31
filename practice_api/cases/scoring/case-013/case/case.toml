@@ -1,0 +1,35 @@
+name = "Mobile sales van cannot download the morning order book"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "van-82n"
+ignores_capitals = false
+credential = { name = "VAN_82N_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "van-31x"
+ignores_capitals = false
+credential = { name = "VAN_31X_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 404
+body = { "/code" = "daybook_missing" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/source"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-device"

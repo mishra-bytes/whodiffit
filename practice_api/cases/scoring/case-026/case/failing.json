@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "fee_detail": false,
+    "print_stubs": true,
+    "split_detail": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "view": "settlement",
+      "sequence": "lot",
+      "batch_size": "60"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-runner": "overnight"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "statement_denied",
+      "message": "The statement builder cannot open this selection."
+    }
+  }
+}

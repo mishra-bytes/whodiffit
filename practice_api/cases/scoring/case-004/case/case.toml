@@ -1,0 +1,109 @@
+name = "Most tile orders of kiln-0977 lose their stock"
+api = "Emberly Ceramics Trade API"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "kiln-0412"
+ignores_capitals = false
+credential = { name = "EMBERLY_SHOP_0412" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "kiln-0977"
+ignores_capitals = false
+credential = { name = "EMBERLY_SHOP_0977" }
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 409
+body = { "/code" = "reservation_lost" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/body/reserve"
+
+[[changes]]
+kind = "request"
+path = "/request/body/hold_minutes"
+
+[[changes]]
+kind = "request"
+path = "/request/body/quantity"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-priority"
+
+[[changes]]
+kind = "server"
+path = "/settings/stock_pool"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/stock_pool" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/stock_pool", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/stock_pool", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/stock_pool"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/stock_pool" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/stock_pool", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/stock_pool", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/low_stock_mail"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/low_stock_mail" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/low_stock_mail", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/low_stock_mail", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/low_stock_mail"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/low_stock_mail" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/low_stock_mail", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/low_stock_mail", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

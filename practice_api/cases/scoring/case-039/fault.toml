@@ -1,0 +1,59 @@
+matters = ["query.reference", "query.measure", "query.delta"]
+
+[customers]
+working = { id = "cue-5N", token = "fictional-cue-5N-stream" }
+failing = { id = "cue-8P", token = "fictional-cue-8P-stream" }
+
+[differences]
+"query.measure" = ["taps", "sales"]
+"query.reference" = ["trailer", "radio"]
+"query.delta" = ["absolute", "percent"]
+"query.credit" = ["first_touch", "last_touch"]
+"query.voids" = ["include", "exclude"]
+"header.x-live-audience" = ["630", "0"]
+"header.x-producer-seat" = ["gallery", "portable"]
+"header.x-video-feed" = ["studio", "uplink"]
+
+[[rules]]
+when = { "query.measure" = "sales", "query.delta" = "percent" }
+status = 500
+code = "zero_divisor"
+message = "A rate calculation attempted to divide by zero."
+
+[[rules]]
+when = { "query.reference" = "radio", "query.measure" = "taps" }
+status = 500
+code = "counter_absent"
+message = "The reference spot has no counter for this measure."
+
+[[expected]]
+when = { "query.reference" = "trailer", "query.measure" = "taps", "query.delta" = "absolute" }
+
+[[expected]]
+when = { "query.reference" = "trailer", "query.measure" = "taps", "query.delta" = "percent" }
+
+[[expected]]
+when = { "query.reference" = "trailer", "query.measure" = "sales", "query.delta" = "absolute" }
+
+[[expected]]
+when = { "query.reference" = "trailer", "query.measure" = "sales", "query.delta" = "percent" }
+status = 500
+code = "zero_divisor"
+
+[[expected]]
+when = { "query.reference" = "radio", "query.measure" = "taps", "query.delta" = "absolute" }
+status = 500
+code = "counter_absent"
+
+[[expected]]
+when = { "query.reference" = "radio", "query.measure" = "taps", "query.delta" = "percent" }
+status = 500
+code = "counter_absent"
+
+[[expected]]
+when = { "query.reference" = "radio", "query.measure" = "sales", "query.delta" = "absolute" }
+
+[[expected]]
+when = { "query.reference" = "radio", "query.measure" = "sales", "query.delta" = "percent" }
+status = 500
+code = "zero_divisor"

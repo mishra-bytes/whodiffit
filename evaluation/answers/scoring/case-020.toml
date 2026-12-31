@@ -1,0 +1,4 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/request/body/cover/foil", "/request/body/cover/deboss"], ["/request/body/cover/foil", "/request/body/cover/deboss", "/request/body/cover/varnish"]]
+repairs = [["/request/body/cover/foil"], ["/request/body/cover/deboss"], ["/request/body/cover/foil", "/request/body/cover/deboss", "/request/body/cover/varnish"]]

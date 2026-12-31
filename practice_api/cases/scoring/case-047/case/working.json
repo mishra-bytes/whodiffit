@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "live_route": "open"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "business_day": "2026-10-15",
+      "fallback": "off",
+      "group_by": "till",
+      "order": "oldest"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-balance-use": "preview",
+      "x-sheet": "floor",
+      "x-paper-format": "narrow"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "tally-69",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

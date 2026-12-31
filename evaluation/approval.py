@@ -10,6 +10,7 @@ from evaluation.practice_cases import PracticeCase
 from practice_api.launcher import PracticeApi
 from whodiffit.case import ROLES, Case, ManualChange, Role
 from whodiffit.compare import compare_setups
+from whodiffit.redact import Hider
 from whodiffit.runner.guard import Refused, plan_of
 
 CUSTOMER = "/v1/customers/{customer}/"
@@ -35,6 +36,7 @@ class ScoringApproval:
     def __init__(self, practice: PracticeCase, api: PracticeApi, case: Case):
         """It refuses a case that wants anything else than the fault file defines."""
         self._api = api
+        self.failure: ScoringFailed | None = None  # what undoing afterwards could cover
         customers = practice.fault.customers
         differences = compare_setups(case)
         kept = [name.partition("setting.")[2] for name in practice.names.values()]
@@ -55,6 +57,13 @@ class ScoringApproval:
         self._by_hand = by_hand(practice, case)
 
     def answer(self, question: str) -> bool:
+        try:
+            return self._answer(question)
+        except ScoringFailed as problem:
+            self.failure = problem
+            raise
+
+    def _answer(self, question: str) -> bool:
         self._check_the_api_runs()
         if question in self._by_hand:
             self._api.change_setting(*self._by_hand[question])
@@ -78,6 +87,12 @@ class ScoringApproval:
 
 def by_hand(practice: PracticeCase, case: Case) -> dict[str, tuple]:
     """What to change for each request to the user: the customer, the setting and the new value."""
+    customers = practice.fault.customers
+    tokens: dict[Role, str] = {
+        "working": customers.working.token,
+        "failing": customers.failing.token,
+    }
+    hider = Hider(case.known_values(tokens))  # whodiffit hides the text in its question too
     found: dict[str, tuple] = {}
     for change in case.rules.changes:
         if not isinstance(change, ManualChange):
@@ -88,7 +103,7 @@ def by_hand(practice: PracticeCase, case: Case) -> dict[str, tuple]:
             own, other = other, own
         customer = case.rules.targets[change.setup].customer
         for text, value in ((change.what_to_do, other), (change.how_to_undo, own)):
-            question = please_do(change.setup, text)
+            question = please_do(change.setup, hider.hide(text).text)
             if question in found:
                 raise ScoringFailed(f"Two manual changes of {practice.name} have the same text.")
             found[question] = (customer, name.partition(".")[2], value)

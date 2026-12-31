@@ -1,0 +1,16 @@
+{% extends "frame.html" %}
+{% from "macros.html" import command, mark %}
+{% block title %}{{ title }}{% endblock %}
+{% block bar %}{{ mark(is_link=not is_home) }}{% endblock %}
+{% block page %}
+<main class="blank" id="main" tabindex="-1">
+<h1>{{ title }}</h1>
+<p>{{ text }}</p>
+{% if is_home %}
+{{ command("cmd-n", "whodiffit run my-cases/first-case --no-ai") }}
+<p class="muted">The README shows how to prepare this first case.</p>
+{% else %}
+<a class="btn btn--brand" href="/">See all cases</a>
+{% endif %}
+</main>
+{% endblock %}

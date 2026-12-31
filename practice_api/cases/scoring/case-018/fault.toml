@@ -1,0 +1,23 @@
+matters = ["body.roster.bibs"]
+
+[customers]
+working = { id = "stride-K7", token = "fictional-stride-K7-only" }
+failing = { id = "stride-M4", token = "fictional-stride-M4-only" }
+
+[differences]
+"body.clock.start" = ["gun", "mat"]
+"body.roster.bibs" = ["256,271-275,249-254", "184,202-206,182-187"]
+
+[[rules]]
+when = { "body.roster.bibs" = "184,202-206,182-187" }
+status = 409
+code = "allocation_conflict"
+message = "The timing crew cannot reconcile the assignments in this batch."
+
+[[expected]]
+when = { "body.roster.bibs" = "256,271-275,249-254" }
+
+[[expected]]
+when = { "body.roster.bibs" = "184,202-206,182-187" }
+status = 409
+code = "allocation_conflict"

@@ -1,0 +1,7 @@
+2026-07-03 17:04:11 survey screen=1 rows=1..12 bays=1..40
+2026-07-03 17:06:33 survey screen=2 rows=1..12 bays=1..40
+2026-07-03 17:18:00 reel-B8 receiver exchange complete, retained cart profile mk1
+2026-07-03 19:31:54 reel-A6 screen=1 attendant check row=6 bay=27 source=touch
+2026-07-03 19:31:56 reel-A6 origin=6,27 pair=RB travel=foot radius=3 http=200 orders=1
+2026-07-03 21:25:08 reel-B8 screen=2 post beacon row=6 bay=27 signal=steady
+2026-07-03 21:25:09 reel-B8 origin=27,6 pair=BR travel=cart radius=5 http=400 off_plan

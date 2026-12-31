@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "source": "journal"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-device": "till"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "van-82n",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

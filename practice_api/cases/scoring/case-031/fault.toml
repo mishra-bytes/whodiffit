@@ -1,0 +1,56 @@
+matters = ["setting.cutting_table", "body.cut.width_mm", "body.cut.edge"]
+
+[customers]
+working = { id = "mat-47b", token = "fictional-mat-47b-only" }
+failing = { id = "mat-16r", token = "fictional-mat-16r-only" }
+
+[differences]
+"setting.proof_queue" = ["inbox", "floor"]
+"setting.cutting_table" = ["longbed", "bench"]
+"query.priority" = ["normal", "rush"]
+"header.x-job-source" = ["studio", "kiosk"]
+"body.cut.width_mm" = [280, 310]
+"body.cut.height_mm" = [190, 205]
+"body.cut.edge" = ["straight", "bevel"]
+"body.surface" = ["chalk", "linen"]
+"body.pack.sheets" = [1, 3]
+"body.pack.sleeve" = ["clear", "kraft"]
+
+[[rules]]
+when = { "body.cut.edge" = "bevel", "setting.cutting_table" = "bench", "body.cut.width_mm" = 310 }
+status = 409
+code = "stock_overhang"
+message = "The blank cannot be secured for this job."
+
+[[expected]]
+when = { "setting.cutting_table" = "longbed", "body.cut.width_mm" = 280, "body.cut.edge" = "straight" }
+status = 200
+
+[[expected]]
+when = { "setting.cutting_table" = "longbed", "body.cut.width_mm" = 280, "body.cut.edge" = "bevel" }
+status = 200
+
+[[expected]]
+when = { "setting.cutting_table" = "longbed", "body.cut.width_mm" = 310, "body.cut.edge" = "straight" }
+status = 200
+
+[[expected]]
+when = { "setting.cutting_table" = "longbed", "body.cut.width_mm" = 310, "body.cut.edge" = "bevel" }
+status = 200
+
+[[expected]]
+when = { "setting.cutting_table" = "bench", "body.cut.width_mm" = 280, "body.cut.edge" = "straight" }
+status = 200
+
+[[expected]]
+when = { "setting.cutting_table" = "bench", "body.cut.width_mm" = 280, "body.cut.edge" = "bevel" }
+status = 200
+
+[[expected]]
+when = { "setting.cutting_table" = "bench", "body.cut.width_mm" = 310, "body.cut.edge" = "straight" }
+status = 200
+
+[[expected]]
+when = { "setting.cutting_table" = "bench", "body.cut.width_mm" = 310, "body.cut.edge" = "bevel" }
+status = 409
+code = "stock_overhang"

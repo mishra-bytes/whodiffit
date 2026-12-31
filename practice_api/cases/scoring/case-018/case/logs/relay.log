@@ -1,0 +1,8 @@
+07:46:01 stride-K7 brook  import late=1 club_east=5 club_west=6 places=12
+07:46:02 stride-K7 brook  post marker=brook-heat-036 start=gun
+07:46:02 stride-K7 brook  201 ord-2
+08:13:44 stride-M4 ridge  start mat paired, pulse received
+08:14:06 stride-M4 ridge  import late=1 club_east=5 club_west=6 places=12
+08:14:06 stride-M4 ridge  merge order=late,club_east,club_west
+08:14:09 stride-M4 ridge  post marker=ridge-heat-037 start=mat
+08:14:09 stride-M4 ridge  409 allocation_conflict

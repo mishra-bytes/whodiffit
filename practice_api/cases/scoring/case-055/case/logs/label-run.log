@@ -1,0 +1,13 @@
+2026-02-09 06:30:00 INFO  [ml-gatineau-01] daily list, format=compact columns=all prefer=handling=lenient
+2026-02-09 06:30:00 INFO  [ml-gatineau-01] 200, labels printed on a5
+2026-02-10 06:30:00 INFO  [ml-gatineau-01] daily list, format=compact columns=all prefer=handling=lenient
+2026-02-10 06:30:01 INFO  [ml-gatineau-01] 200, labels printed on a5
+2026-02-10 06:45:00 INFO  [ml-toronto-02] daily list, format=compact columns=basic prefer=handling=strict
+2026-02-10 06:45:00 INFO  [ml-toronto-02] 200, labels printed on a6
+2026-02-10 06:45:09 WARN  [ml-toronto-02] printer 2 is low on paper
+2026-02-10 14:02:33 INFO  [ml-gatineau-01] yearly file for the accountant, format=export columns=all prefer=handling=lenient
+2026-02-10 14:02:33 ERROR [ml-gatineau-01] 500 record_unreadable
+2026-02-10 14:05:10 INFO  [ml-gatineau-01] yearly file for the accountant, format=export columns=all prefer=handling=lenient
+2026-02-10 14:05:10 ERROR [ml-gatineau-01] 500 record_unreadable
+2026-02-11 06:30:00 INFO  [ml-gatineau-01] daily list, format=compact columns=all prefer=handling=lenient
+2026-02-11 06:30:00 INFO  [ml-gatineau-01] 200, labels printed on a5

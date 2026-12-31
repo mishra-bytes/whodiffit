@@ -1,0 +1,8 @@
+11:44:10 depot-73d stockroom read=1 plan=extended elapsed_ms=304 http=200
+11:44:12 depot-19v returns   read=2 plan=standard elapsed_ms=502 http=504 scan_deadline
+11:44:14 depot-19v returns   read=3 plan=standard elapsed_ms=503 http=504 scan_deadline
+11:44:16 depot-19v returns   read=4 plan=standard elapsed_ms=501 http=504 scan_deadline
+11:44:18 depot-19v returns   read=5 plan=standard elapsed_ms=502 http=504 scan_deadline
+11:44:20 depot-19v returns   read=6 plan=standard elapsed_ms=41  http=200 source=prepared
+11:44:22 depot-19v returns   read=7 plan=standard elapsed_ms=503 http=504 scan_deadline
+11:44:24 depot-19v returns   read=8 plan=standard elapsed_ms=501 http=504 scan_deadline

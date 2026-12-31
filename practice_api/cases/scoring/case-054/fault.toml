@@ -1,0 +1,76 @@
+# Three values from the old shop system are not supported here. Each one alone is refused.
+matters = ["query.sort", "query.per_page", "header.x-timezone"]
+
+[customers]
+working = { id = "tg-812-a", token = "made-up-token-tg-812" }
+failing = { id = "tg-839-c", token = "made-up-token-tg-839" }
+
+[differences]
+"query.sort" = ["newest", "-created"]
+"query.per_page" = ["100", "500"]
+"query.price_list" = ["at-retail", "se-retail"]
+"query.channel" = ["web", "marketplace"]
+"query.updated_since" = ["2026-05-01", "2026-05-04"]
+"query.include" = ["lines", { missing = true }]
+"header.accept-language" = ["de-AT", "sv-SE"]
+"header.x-timezone" = ["Europe/Vienna", "CEST"]
+"header.x-connector" = ["tallgrass-link", "lingon-sync"]
+"header.x-connector-version" = ["3.8", "0.9"]
+"setting.dispatch_depot" = ["central", "north"]
+"setting.order_prefix" = ["AT-", "SE-"]
+
+[[rules]]
+when = { "query.sort" = "-created" }
+status = 400
+code = "unsupported_value"
+message = "The request has a value that is not supported."
+
+[[rules]]
+when = { "query.per_page" = "500" }
+status = 400
+code = "unsupported_value"
+message = "The request has a value that is not supported."
+
+[[rules]]
+when = { "header.x-timezone" = "CEST" }
+status = 400
+code = "unsupported_value"
+message = "The request has a value that is not supported."
+
+[[expected]]
+when = { "query.sort" = "newest", "query.per_page" = "100", "header.x-timezone" = "Europe/Vienna" }
+
+[[expected]]
+when = { "query.sort" = "newest", "query.per_page" = "100", "header.x-timezone" = "CEST" }
+status = 400
+code = "unsupported_value"
+
+[[expected]]
+when = { "query.sort" = "newest", "query.per_page" = "500", "header.x-timezone" = "Europe/Vienna" }
+status = 400
+code = "unsupported_value"
+
+[[expected]]
+when = { "query.sort" = "newest", "query.per_page" = "500", "header.x-timezone" = "CEST" }
+status = 400
+code = "unsupported_value"
+
+[[expected]]
+when = { "query.sort" = "-created", "query.per_page" = "100", "header.x-timezone" = "Europe/Vienna" }
+status = 400
+code = "unsupported_value"
+
+[[expected]]
+when = { "query.sort" = "-created", "query.per_page" = "100", "header.x-timezone" = "CEST" }
+status = 400
+code = "unsupported_value"
+
+[[expected]]
+when = { "query.sort" = "-created", "query.per_page" = "500", "header.x-timezone" = "Europe/Vienna" }
+status = 400
+code = "unsupported_value"
+
+[[expected]]
+when = { "query.sort" = "-created", "query.per_page" = "500", "header.x-timezone" = "CEST" }
+status = 400
+code = "unsupported_value"

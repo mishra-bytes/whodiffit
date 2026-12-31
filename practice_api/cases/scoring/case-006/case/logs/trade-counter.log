@@ -1,0 +1,13 @@
+22/10/2026 07:00:02 | statement | gp-theatre-26 | October so far 1312.40 EUR | sent by post
+22/10/2026 07:00:02 | statement | gp-theatre-71 | October so far 348.10 EUR | sent by mail
+22/10/2026 10:12:08 | order     | gp-theatre-26 | props    | 4 x costume hooks, 100, 24.80 EUR, standard | tc-2210-01 | 201
+22/10/2026 14:31:40 | order     | gp-theatre-71 | wardrobe | 1 x face powder, ivory, 14.50 EUR, standard | tc-2210-02 | 403 order_not_allowed
+22/10/2026 14:32:05 | order     | gp-theatre-71 | wardrobe | 1 x face powder, ivory, 14.50 EUR, standard | tc-2210-03 | 403 order_not_allowed
+22/10/2026 14:36:51 | order     | gp-theatre-71 | wardrobe | 1 x face powder, ivory, 14.50 EUR, standard | tc-2210-04 | 403 order_not_allowed
+22/10/2026 14:40:19 | note      | gp-theatre-71 | caller says: premiere on Saturday, the powder is needed by then
+22/10/2026 14:41:02 | order     | gp-theatre-71 | wardrobe | 1 x face powder, ivory, 14.50 EUR, standard | tc-2210-05 | 201
+22/10/2026 14:47:33 | order     | gp-theatre-71 | wardrobe | 1 x face powder, ivory, 14.50 EUR, standard | tc-2210-06 | 403 order_not_allowed
+22/10/2026 14:48:10 | order     | gp-theatre-71 | wardrobe | 1 x face powder, ivory, 14.50 EUR, standard | tc-2210-07 | 403 order_not_allowed
+22/10/2026 14:55:27 | note      | gp-theatre-71 | caller says: one box is confirmed, the second one is refused again and again
+22/10/2026 14:56:44 | order     | gp-theatre-71 | wardrobe | 1 x face powder, ivory, 14.50 EUR, standard | tc-2210-08 | 403 order_not_allowed
+22/10/2026 15:20:00 | stock     | face powder, ivory: 64 boxes

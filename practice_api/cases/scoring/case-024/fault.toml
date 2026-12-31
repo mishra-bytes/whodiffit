@@ -1,0 +1,26 @@
+# The provider moved the data of some accounts at night. For one of them the search index was not built to
+# the end. Only the provider can see or repair that.
+matters = ["hidden.index_build"]
+
+[customers]
+working = { id = "gr-88412-k", token = "made-up-token-gr-88412" }
+failing = { id = "gr-90375-m", token = "made-up-token-gr-90375" }
+
+[differences]
+"hidden.index_build" = ["complete", "stopped"]
+"query.view" = ["recent", "archive"]
+"setting.mail_digest" = ["weekly", "daily"]
+
+[[rules]]
+when = { "hidden.index_build" = "stopped" }
+status = 500
+code = "unexpected_state"
+message = "The request could not be completed. Please contact support."
+
+[[expected]]
+when = { "hidden.index_build" = "complete" }
+
+[[expected]]
+when = { "hidden.index_build" = "stopped" }
+status = 500
+code = "unexpected_state"

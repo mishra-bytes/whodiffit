@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "storage_tier": "fast",
+    "timezone": "Europe/London",
+    "retention_months": 24,
+    "order_prefix": "H-"
+  },
+  "permissions": {
+    "exports_read": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include": "summary",
+      "sort": "newest",
+      "page_size": "100"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-GB",
+      "x-client": "atlas-desktop"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "acct-harwell",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

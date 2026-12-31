@@ -1,0 +1,11 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [
+    ["/request/body/delivery/method", "/request/body/payment/terms", "/settings/carrier_plan"],
+]
+repairs = [
+    ["/request/body/delivery/method"],
+    ["/request/body/payment/terms"],
+    ["/settings/carrier_plan"],
+    ["/request/body/delivery/method", "/request/body/payment/terms", "/settings/carrier_plan"],
+]
