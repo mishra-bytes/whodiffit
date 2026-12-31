@@ -44,8 +44,9 @@ A list or a board, with the same cases and the same counts. Running cases come f
 
 - The list has a filter for the status. The board has a column for each status instead. A long column first shows five cards.
 - The list shows 25, 50 or 100 cases at a time, also for one status. The buttons for the pages are there only if there are more than 25.
-- The search and the filters for the cause and the time work in both, and look through all cases. The causes are those in the list, under their status, so a reason never looks like a proven cause.
-- The heading "Error" has a filter too. The chosen error also stands beside the search, where a click removes it, because the board has no such heading. A window of 1,160 px or less has no error column, so an error cannot be chosen there.
+- The headings "Error", "Cause" and "When" have a filter. The search and the filters look through all cases. The causes are those in the list, under their status, so a reason never looks like a proven cause.
+- What is chosen also stands beside the search, where a click removes it. It stays when the user changes to the board, which has no headings to choose it in.
+- A window of 901 to 1,160 px has no error column, so an error cannot be chosen there. On a phone, the three filters are a row above the list.
 - The address keeps the view, the filters, the search and the page, so a reload and "Back to cases" return to the same place. It only says that a cause or an error is chosen. Which one stays in the browser tab, because text of a case does not go into an address.
 - If there is no case yet, the page shows the command that runs one.
 
