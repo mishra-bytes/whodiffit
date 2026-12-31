@@ -1,0 +1,32 @@
+matters = ["query.history_days", "query.search_in"]
+
+[customers]
+working = { id = "ret-824", token = "fictional-ret-824-only" }
+failing = { id = "ret-193", token = "fictional-ret-193-only" }
+
+[differences]
+"query.search_in" = ["reference", "packing_note"]
+"query.match" = ["prefix", "contains"]
+"query.history_days" = ["30", "180"]
+"query.limit" = ["25", "75"]
+"header.x-client-view" = ["lookup", "returns"]
+
+[[rules]]
+when = { "query.history_days" = "180", "query.search_in" = "packing_note" }
+status = 422
+code = "search_span_exceeded"
+message = "The requested search covers too much history."
+
+[[expected]]
+when = { "query.history_days" = "30", "query.search_in" = "reference" }
+
+[[expected]]
+when = { "query.history_days" = "30", "query.search_in" = "packing_note" }
+
+[[expected]]
+when = { "query.history_days" = "180", "query.search_in" = "reference" }
+
+[[expected]]
+when = { "query.history_days" = "180", "query.search_in" = "packing_note" }
+status = 422
+code = "search_span_exceeded"

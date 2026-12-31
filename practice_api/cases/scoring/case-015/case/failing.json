@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "label_queue": "east",
+    "label_format": "zpl",
+    "currency": "PLN"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include": "tracking",
+      "limit": "60",
+      "sort": "oldest",
+      "status": "shipped"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "pl-PL",
+      "x-app-version": "11.4",
+      "x-request-source": "warehouse"
+    }
+  },
+  "response": {
+    "status": 502,
+    "body": {
+      "status": 502,
+      "code": "partner_error",
+      "message": "A partner service gave no usable reply."
+    }
+  }
+}

@@ -1,0 +1,113 @@
+name = "Cooperative statement builder loses the list of payable orders"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "share-431"
+ignores_capitals = false
+credential = { name = "SHARE_431_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "share-806"
+ignores_capitals = false
+credential = { name = "SHARE_806_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 403
+body = { "/code" = "statement_denied" }
+
+[[changes]]
+kind = "manual"
+path = "/permissions/fee_detail"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/fee_detail" }
+value_at = "/value"
+what_to_do = "In the cooperative ledger for share-431, clear Fee detail on the statement access tab. Save and verify the box stays clear after refresh."
+how_to_undo = "Select Fee detail again for share-431. Save, reopen statement access and verify the check mark."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "manual"
+path = "/permissions/fee_detail"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/fee_detail" }
+value_at = "/value"
+what_to_do = "Enable Fee detail for share-806 on the statement access tab. Save and reopen the tab to confirm the grant."
+how_to_undo = "Clear Fee detail for share-806, save the access card and reload it to confirm the grant is off."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "server"
+path = "/permissions/print_stubs"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/print_stubs" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/print_stubs", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/print_stubs", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/print_stubs"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/print_stubs" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/print_stubs", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/print_stubs", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/permissions/split_detail"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/split_detail" }
+value_at = "/value"
+what_to_do = "Open the allocation panel for share-431 and turn off Split detail. Apply and confirm the panel shows Off."
+how_to_undo = "Restore Split detail to On in the share-431 allocation panel. Apply, then read back On."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "manual"
+path = "/permissions/split_detail"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/split_detail" }
+value_at = "/value"
+what_to_do = "On the allocation panel for share-806, turn on Split detail and apply. Verify On in the refreshed panel."
+how_to_undo = "Return Split detail to Off for share-806. Apply and check the saved allocation panel shows Off."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "request"
+path = "/request/query/sequence"
+
+[[changes]]
+kind = "request"
+path = "/request/query/batch_size"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-runner"

@@ -1,0 +1,4 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/settings/cutting_table", "/request/body/cut/width_mm", "/request/body/cut/edge"]]
+repairs = [["/settings/cutting_table"], ["/request/body/cut/width_mm"], ["/request/body/cut/edge"], ["/settings/cutting_table", "/request/body/cut/width_mm", "/request/body/cut/edge"]]

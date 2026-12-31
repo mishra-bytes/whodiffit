@@ -1,0 +1,11 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [
+    ["/settings/data_agreement"],
+    ["/request/headers/x-purpose"],
+    ["/request/headers/x-purpose", "/settings/data_agreement"],
+]
+repairs = [
+    ["/settings/data_agreement"],
+    ["/request/headers/x-purpose", "/settings/data_agreement"],
+]

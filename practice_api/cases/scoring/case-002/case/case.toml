@@ -1,0 +1,113 @@
+name = "Monthly statistics of Foxglove Attic get 451"
+api = "Commonwick retail data"
+endpoint = "GET /v1/customers/{customer}/orders"
+
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cwk-1190"
+ignores_capitals = false
+credential = { name = "COMMONWICK_1190_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cwk-1274"
+ignores_capitals = false
+credential = { name = "COMMONWICK_1274_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 451
+body = { "/code" = "data_not_released" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-purpose"
+
+[[changes]]
+kind = "request"
+path = "/request/query/include"
+
+[[changes]]
+kind = "server"
+path = "/settings/mask_names"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/mask_names" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/mask_names", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/mask_names", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 20
+
+[[changes]]
+kind = "server"
+path = "/settings/mask_names"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/mask_names" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/mask_names", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/mask_names", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 20
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_layout"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_layout" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_layout", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_layout", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 20
+
+[[changes]]
+kind = "server"
+path = "/settings/invoice_layout"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/invoice_layout" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_layout", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/invoice_layout", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 20
+
+# The status of the agreement is set in the contract desk, not through the API.
+[[changes]]
+kind = "manual"
+path = "/settings/data_agreement"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/data_agreement" }
+value_at = "/value"
+what_to_do = "Contract desk, test account cwk-1190, page Data agreement: choose the status 'lapsed' and save."
+how_to_undo = "Contract desk, test account cwk-1190, page Data agreement: choose the status 'active' again and save."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+
+[[changes]]
+kind = "manual"
+path = "/settings/data_agreement"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/data_agreement" }
+value_at = "/value"
+what_to_do = "Contract desk, test account cwk-1274, page Data agreement: choose the status 'active' and save."
+how_to_undo = "Contract desk, test account cwk-1274, page Data agreement: choose the status 'lapsed' again and save."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3

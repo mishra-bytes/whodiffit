@@ -1,0 +1,116 @@
+name = "Mount board order stops at the cutting estimate"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "anything, in a disposable environment"
+request_timeout_seconds = 5
+
+[disposable]
+why_safe = "Both accounts are in the layout studio simulator. No job reaches a cutter or consumes stock. Each job has its own marker, and the simulator discards the order books at close."
+unique_name = true
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "mat-47b"
+ignores_capitals = false
+credential = { name = "MAT_47B_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "mat-16r"
+ignores_capitals = false
+credential = { name = "MAT_16R_TOKEN" }
+
+[pass]
+status = 201
+body = { "/type" = "order" }
+exists = ["/id", "/marker"]
+
+[failure]
+status = 409
+body = { "/code" = "stock_overhang" }
+
+[[changes]]
+kind = "server"
+path = "/settings/proof_queue"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/proof_queue" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/proof_queue", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/proof_queue", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/proof_queue"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/proof_queue" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/proof_queue", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/proof_queue", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/cutting_table"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/cutting_table" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/cutting_table", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/cutting_table", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/cutting_table"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/cutting_table" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/cutting_table", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/cutting_table", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/query/priority"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-job-source"
+
+[[changes]]
+kind = "request"
+path = "/request/body/cut/width_mm"
+
+[[changes]]
+kind = "request"
+path = "/request/body/cut/height_mm"
+
+[[changes]]
+kind = "request"
+path = "/request/body/cut/edge"
+
+[[changes]]
+kind = "request"
+path = "/request/body/surface"
+
+[[changes]]
+kind = "request"
+path = "/request/body/pack/sheets"
+
+[[changes]]
+kind = "request"
+path = "/request/body/pack/sleeve"

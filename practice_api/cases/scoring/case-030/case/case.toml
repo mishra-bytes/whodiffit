@@ -1,0 +1,39 @@
+name = "Breakfast order rail occasionally fills in on retry"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "oat-62"
+ignores_capitals = false
+credential = { name = "OAT_62_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "rye-95"
+ignores_capitals = false
+credential = { name = "RYE_95_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 400
+body = { "/code" = "shift_unresolved" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/round"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-service-day"

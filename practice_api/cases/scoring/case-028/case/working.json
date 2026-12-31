@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "saved_run": "ebb-17"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "source": "live",
+      "sort": "cart",
+      "side": "port"
+    },
+    "headers": {
+      "x-ramp": "inner",
+      "x-printer": "wheelhouse"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "barge-44",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

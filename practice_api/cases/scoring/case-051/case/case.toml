@@ -1,0 +1,126 @@
+name = "Checkout of Pebble & Thyme gets 422 for some baskets"
+api = "Hollowell commerce"
+endpoint = "POST /v1/customers/{customer}/orders"
+
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "hw-harbourlight"
+ignores_capitals = false
+credential = { name = "HOLLOWELL_HARBOURLIGHT_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "hw-pebblethyme"
+ignores_capitals = false
+credential = { name = "HOLLOWELL_PEBBLETHYME_TOKEN" }
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 422
+body = { "/code" = "delivery_not_offered" }
+
+[[changes]]
+kind = "request"
+path = "/request/body/item"
+
+[[changes]]
+kind = "request"
+path = "/request/body/quantity"
+
+[[changes]]
+kind = "request"
+path = "/request/body/gift_wrap"
+
+[[changes]]
+kind = "request"
+path = "/request/body/voucher"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/method"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/postcode"
+
+[[changes]]
+kind = "request"
+path = "/request/body/payment/terms"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "server"
+path = "/settings/carrier_plan"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/carrier_plan" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/carrier_plan", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/carrier_plan", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/carrier_plan"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/carrier_plan" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/carrier_plan", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/carrier_plan", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/stock_buffer"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/stock_buffer" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/stock_buffer", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/stock_buffer", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/stock_buffer"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/stock_buffer" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/stock_buffer", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/stock_buffer", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

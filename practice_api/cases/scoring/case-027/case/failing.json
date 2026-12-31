@@ -1,0 +1,26 @@
+{
+  "settings": {
+    "price_display": "without_tax"
+  },
+  "permissions": {
+    "helpdesk_access": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "limit": "25"
+    },
+    "headers": {
+      "accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "access_denied",
+      "message": "Access to these orders is denied."
+    }
+  }
+}

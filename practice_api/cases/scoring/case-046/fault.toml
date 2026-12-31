@@ -1,0 +1,25 @@
+matters = ["hidden.journal_link"]
+
+[customers]
+working = { id = "moss-27", token = "fictional-moss-27-pass" }
+failing = { id = "shale-41", token = "fictional-shale-41-pass" }
+
+[differences]
+"header.x-station" = ["pantry", "storehouse"]
+"query.sort" = ["basket", "arrival"]
+"query.rows" = ["18", "36"]
+"hidden.journal_link" = ["bound", "detached"]
+
+[[rules]]
+when = { "hidden.journal_link" = "detached" }
+status = 502
+code = "order_feed_unavailable"
+message = "The gateway could not reach the order feed for this account."
+
+[[expected]]
+when = { "hidden.journal_link" = "bound" }
+
+[[expected]]
+when = { "hidden.journal_link" = "detached" }
+status = 502
+code = "order_feed_unavailable"

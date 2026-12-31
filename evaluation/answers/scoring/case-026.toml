@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/permissions/fee_detail"], ["/permissions/split_detail"], ["/permissions/fee_detail", "/permissions/split_detail"]]
+repairs = [["/permissions/fee_detail", "/permissions/split_detail"]]

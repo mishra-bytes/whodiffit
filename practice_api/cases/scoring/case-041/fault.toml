@@ -1,0 +1,25 @@
+# The provider stopped serving an old catalogue release. The failing customer was never moved to a newer one.
+matters = ["setting.catalogue_release"]
+
+[customers]
+working = { id = "209310", token = "made-up-token-209310" }
+failing = { id = "201184", token = "made-up-token-201184" }
+
+[differences]
+"setting.catalogue_release" = ["autumn-25", "spring-24"]
+"header.x-client-release" = ["8.4.0", "8.1.2"]
+"query.limit" = ["50", "200"]
+
+[[rules]]
+when = { "setting.catalogue_release" = "spring-24" }
+status = 410
+code = "release_retired"
+message = "This release is no longer served."
+
+[[expected]]
+when = { "setting.catalogue_release" = "autumn-25" }
+
+[[expected]]
+when = { "setting.catalogue_release" = "spring-24" }
+status = 410
+code = "release_retired"

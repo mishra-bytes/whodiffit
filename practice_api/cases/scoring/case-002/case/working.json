@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "mask_names": false,
+    "data_agreement": "active",
+    "invoice_layout": "classic"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include": "address"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-purpose": "fulfilment"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "cwk-1190",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

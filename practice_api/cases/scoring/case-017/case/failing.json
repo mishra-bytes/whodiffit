@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "first": "newest",
+      "rows": "20"
+    },
+    "headers": {
+      "x-sales-floor": "1849",
+      "x-handoff-floor": "402"
+    }
+  },
+  "response": {
+    "status": 412,
+    "body": {
+      "status": 412,
+      "code": "board_behind",
+      "message": "The collection board has not caught up with the requested events."
+    }
+  }
+}

@@ -1,0 +1,48 @@
+# An order in another currency that is paid later needs a fixed exchange rate, and only customers with
+# the permission fx_quotes get one. A prepaid order uses the rate of the payment.
+matters = ["body.price_in", "body.payment", "setting.fx_quotes"]
+
+[customers]
+working = { id = "TM-300417", token = "made-up-token-300417" }
+failing = { id = "TM-300892", token = "made-up-token-300892" }
+
+[differences]
+"body.price_in" = ["GBP", "NOK"]
+"body.payment" = ["prepaid", "on_account"]
+"body.quantity" = [12, 30]
+"body.delivery.country" = ["GB", "NO"]
+"header.x-source" = ["web", "edi"]
+"setting.price_rounding" = ["nearest", "up"]
+"setting.fx_quotes" = [true, false]
+
+[[rules]]
+when = { "body.price_in" = "NOK", "body.payment" = "on_account", "setting.fx_quotes" = false }
+status = 409
+code = "rate_not_available"
+message = "No exchange rate is available for this order."
+
+[[expected]]
+when = { "body.price_in" = "GBP", "body.payment" = "prepaid", "setting.fx_quotes" = true }
+
+[[expected]]
+when = { "body.price_in" = "GBP", "body.payment" = "prepaid", "setting.fx_quotes" = false }
+
+[[expected]]
+when = { "body.price_in" = "GBP", "body.payment" = "on_account", "setting.fx_quotes" = true }
+
+[[expected]]
+when = { "body.price_in" = "GBP", "body.payment" = "on_account", "setting.fx_quotes" = false }
+
+[[expected]]
+when = { "body.price_in" = "NOK", "body.payment" = "prepaid", "setting.fx_quotes" = true }
+
+[[expected]]
+when = { "body.price_in" = "NOK", "body.payment" = "prepaid", "setting.fx_quotes" = false }
+
+[[expected]]
+when = { "body.price_in" = "NOK", "body.payment" = "on_account", "setting.fx_quotes" = true }
+
+[[expected]]
+when = { "body.price_in" = "NOK", "body.payment" = "on_account", "setting.fx_quotes" = false }
+status = 409
+code = "rate_not_available"

@@ -1,0 +1,36 @@
+{
+  "settings": {
+    "label_queue": "west",
+    "label_format": "a6",
+    "currency": "EUR"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include": "lines",
+      "limit": "25",
+      "sort": "newest",
+      "status": "packed"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-IE",
+      "x-app-version": "11.2",
+      "x-request-source": "office"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "fh-c-2085",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "settings": {
+    "feed_reader": "direct",
+    "week_anchor": "fri",
+    "print_footer": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "feed": "shop",
+      "include_gifts": "no",
+      "include_renewals": "no",
+      "sort_by": "ticket",
+      "direction": "asc",
+      "page_size": "20"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-run-layout": "single",
+      "x-desk-release": "7.3"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "run-220",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

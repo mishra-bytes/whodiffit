@@ -1,0 +1,89 @@
+name = "Field school supply orders disappear from the relief bursar's agenda"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "slate-25"
+ignores_capitals = false
+credential = { name = "SLATE_25_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "chalk-71"
+ignores_capitals = false
+credential = { name = "CHALK_71_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 403
+body = { "/code" = "committee_hold" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/fund"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-meeting"
+
+[[changes]]
+kind = "request"
+path = "/request/query/include_quotes"
+
+[[changes]]
+kind = "server"
+path = "/permissions/nominate_vendor"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/nominate_vendor" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/nominate_vendor", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/nominate_vendor", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/nominate_vendor"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/nominate_vendor" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/nominate_vendor", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/nominate_vendor", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/permissions/authorize_payment"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/authorize_payment" }
+value_at = "/value"
+what_to_do = "On the bursary practice roster, open slate-25 and tick Authorize payment. Save the appointment and confirm the tick on the refreshed roster."
+how_to_undo = "Clear Authorize payment on the slate-25 appointment, save it and check that the box stays empty when reopened."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "manual"
+path = "/permissions/authorize_payment"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/authorize_payment" }
+value_at = "/value"
+what_to_do = "Find chalk-71 on the bursary practice roster. Clear Authorize payment, save and reopen that appointment to confirm an empty box."
+how_to_undo = "Tick Authorize payment again for chalk-71. Save and verify that the payment tick appears on the practice roster."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2

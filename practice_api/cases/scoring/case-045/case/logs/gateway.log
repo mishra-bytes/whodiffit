@@ -1,0 +1,12 @@
+2026-07-02T10:31:07.114Z edge-3 dealer-5120 mode=strict GET /orders price_date=2026-07-01
+2026-07-02T10:31:07.121Z edge-3 dealer-5120 orders ok 7ms
+2026-07-02T10:31:07.139Z edge-3 dealer-5120 pricing ok 18ms
+2026-07-02T10:31:07.140Z edge-3 dealer-5120 200
+2026-07-02T10:33:45.802Z edge-1 dealer-5366 mode=relay GET /orders price_date=2026-01-01 trace=c41e
+2026-07-02T10:33:46.930Z edge-1 dealer-5366 trace=c41e orders ok 1128ms (slow)
+2026-07-02T10:33:46.934Z edge-1 dealer-5366 trace=c41e pricing refused 4ms
+2026-07-02T10:33:46.934Z edge-1 dealer-5366 trace=c41e 502 upstream_refused
+2026-07-02T10:36:10.250Z edge-1 dealer-5366 mode=relay GET /orders price_date=2026-01-01 trace=c4a0
+2026-07-02T10:36:10.259Z edge-1 dealer-5366 trace=c4a0 orders ok 9ms
+2026-07-02T10:36:10.263Z edge-1 dealer-5366 trace=c4a0 pricing refused 4ms
+2026-07-02T10:36:10.263Z edge-1 dealer-5366 trace=c4a0 502 upstream_refused

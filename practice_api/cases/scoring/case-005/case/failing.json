@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "feed_reader": "bridge",
+    "week_anchor": "sat",
+    "print_footer": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "feed": "club",
+      "include_gifts": "yes",
+      "include_renewals": "yes",
+      "sort_by": "shelf",
+      "direction": "desc",
+      "page_size": "80"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-run-layout": "paired",
+      "x-desk-release": "7.4"
+    }
+  },
+  "response": {
+    "status": 410,
+    "body": {
+      "status": 410,
+      "code": "source_retired",
+      "message": "A source needed to assemble the order list has been retired."
+    }
+  }
+}

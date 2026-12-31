@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "trade_screening": "basic",
+    "contact_language": "en",
+    "carton_size": "m"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-channel": "portal"
+    },
+    "body": {
+      "item": "infrared lens, 50 mm",
+      "marker": "{marker}",
+      "quantity": 5,
+      "goods_class": "general",
+      "delivery": {
+        "terms": "DAP",
+        "speed": "economy"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "OPT-22071",
+      "item": "infrared lens, 50 mm",
+      "marker": "lens-1187"
+    }
+  }
+}

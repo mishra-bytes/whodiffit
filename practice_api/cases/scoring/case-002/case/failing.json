@@ -1,0 +1,26 @@
+{
+  "settings": {
+    "mask_names": true,
+    "data_agreement": "lapsed",
+    "invoice_layout": "compact"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include": "totals"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-purpose": "statistics"
+    }
+  },
+  "response": {
+    "status": 451,
+    "body": {
+      "status": 451,
+      "code": "data_not_released",
+      "message": "The data of this customer is not released for this request."
+    }
+  }
+}

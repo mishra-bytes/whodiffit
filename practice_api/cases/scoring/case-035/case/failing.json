@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "part_trail": "full"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "view": "spares",
+      "include_inbound": "yes",
+      "include_loans": "yes"
+    },
+    "headers": {
+      "accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 508,
+    "body": {
+      "status": 508,
+      "code": "reference_loop",
+      "message": "The spares count followed a reference back to an earlier entry."
+    }
+  }
+}

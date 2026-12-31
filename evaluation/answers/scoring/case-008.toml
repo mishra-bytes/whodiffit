@@ -1,0 +1,8 @@
+kind = "Cannot be proven"
+can_be_proven = false
+causes = [
+    ["/settings/identity_check"],
+    ["/request/headers/x-acting-role"],
+    ["/settings/identity_check", "/request/headers/x-acting-role"],
+]
+repairs = [["/settings/identity_check", "/request/headers/x-acting-role"]]

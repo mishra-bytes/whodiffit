@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/request/headers/x-ramp"], ["/request/query/source", "/settings/saved_run"], ["/request/headers/x-ramp", "/request/query/source", "/settings/saved_run"]]
+repairs = [["/settings/saved_run"], ["/request/headers/x-ramp", "/request/query/source"], ["/request/headers/x-ramp", "/request/query/source", "/settings/saved_run"]]

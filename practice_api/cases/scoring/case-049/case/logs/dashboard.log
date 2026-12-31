@@ -1,0 +1,14 @@
+2026-07-02T11:00:00Z tile=orders kp-671 pool=green limit=100 -> 410 no_longer_served
+2026-07-02T11:00:03Z tile=orders kp-660 pool=blue limit=20 -> 200
+2026-07-02T11:01:00Z tile=orders kp-671 pool=green limit=100 -> 410 no_longer_served
+2026-07-02T11:02:00Z tile=orders kp-671 pool=green limit=100 -> 200
+2026-07-02T11:03:00Z tile=orders kp-671 pool=green limit=100 -> 410 no_longer_served
+2026-07-02T11:04:00Z tile=orders kp-671 pool=green limit=100 -> 410 no_longer_served
+2026-07-02T11:05:00Z tile=orders kp-671 pool=green limit=100 -> 410 no_longer_served
+2026-07-02T11:05:03Z tile=orders kp-660 pool=blue limit=20 -> 200
+2026-07-02T11:06:00Z tile=orders kp-671 pool=green limit=100 -> 410 no_longer_served
+2026-07-02T11:07:00Z tile=orders kp-671 pool=green limit=100 -> 410 no_longer_served
+2026-07-02T11:08:00Z tile=orders kp-671 pool=green limit=100 -> 410 no_longer_served
+2026-07-02T11:09:00Z tile=orders kp-671 pool=green limit=100 -> 200
+2026-07-02T11:10:00Z tile=orders kp-671 pool=green limit=100 -> 410 no_longer_served
+2026-07-02T11:10:03Z tile=orders kp-660 pool=blue limit=20 -> 200

@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "dispatch_depot": "north",
+    "order_prefix": "SE-"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "-created",
+      "per_page": "500",
+      "price_list": "se-retail",
+      "channel": "marketplace",
+      "updated_since": "2026-05-04"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "sv-SE",
+      "x-timezone": "CEST",
+      "x-connector": "lingon-sync",
+      "x-connector-version": "0.9"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "status": 400,
+      "code": "unsupported_value",
+      "message": "The request has a value that is not supported."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/settings/stock_source", "/request/body/reserve"]]
+repairs = [
+    ["/settings/stock_source"],
+    ["/request/body/reserve"],
+    ["/settings/stock_source", "/request/body/reserve"],
+]

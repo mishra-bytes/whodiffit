@@ -1,0 +1,24 @@
+matters = ["setting.part_trail"]
+
+[customers]
+working = { id = "rivet-63", token = "fictional-rivet-63-planner" }
+failing = { id = "hinge-29", token = "fictional-hinge-29-planner" }
+
+[differences]
+"query.include_inbound" = ["no", "yes"]
+"setting.part_trail" = ["single", "full"]
+"query.include_loans" = ["no", "yes"]
+
+[[rules]]
+when = { "setting.part_trail" = "full" }
+status = 508
+code = "reference_loop"
+message = "The spares count followed a reference back to an earlier entry."
+
+[[expected]]
+when = { "setting.part_trail" = "single" }
+
+[[expected]]
+when = { "setting.part_trail" = "full" }
+status = 508
+code = "reference_loop"

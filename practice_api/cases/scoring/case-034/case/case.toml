@@ -1,0 +1,112 @@
+name = "Festival kiosk cannot book a portable lighting kit"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "hire-54c"
+ignores_capitals = false
+credential = { name = "HIRE_54C_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "hire-88j"
+ignores_capitals = false
+credential = { name = "HIRE_88J_TOKEN" }
+
+[pass]
+status = 201
+body = { "/type" = "order" }
+exists = ["/id", "/marker"]
+
+[failure]
+status = 422
+body = { "/code" = "hire_terms" }
+
+[[changes]]
+kind = "server"
+path = "/settings/slip_format"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/slip_format" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/slip_format", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/slip_format", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/slip_format"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/slip_format" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/slip_format", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/slip_format", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/query/turnaround"
+
+[[changes]]
+kind = "request"
+path = "/request/query/notice"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-booking-channel"
+
+[[changes]]
+kind = "request"
+path = "/request/body/hire/nights"
+
+[[changes]]
+kind = "request"
+path = "/request/body/hire/units"
+
+[[changes]]
+kind = "request"
+path = "/request/body/hire/use"
+
+[[changes]]
+kind = "request"
+path = "/request/body/handoff/method"
+
+[[changes]]
+kind = "request"
+path = "/request/body/handoff/period"
+
+[[changes]]
+kind = "request"
+path = "/request/body/extras/stand"
+
+[[changes]]
+kind = "request"
+path = "/request/body/extras/gel"
+
+[[changes]]
+kind = "request"
+path = "/request/body/extras/lead_m"

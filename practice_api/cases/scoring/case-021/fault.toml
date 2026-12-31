@@ -1,0 +1,32 @@
+matters = ["setting.nominate_vendor", "setting.authorize_payment"]
+
+[customers]
+working = { id = "slate-25", token = "fictional-slate-25-roster" }
+failing = { id = "chalk-71", token = "fictional-chalk-71-roster" }
+
+[differences]
+"setting.nominate_vendor" = [false, true]
+"setting.authorize_payment" = [false, true]
+"query.include_quotes" = ["no", "yes"]
+"query.fund" = ["classroom", "camp"]
+"header.x-meeting" = ["planning", "ratification"]
+
+[[rules]]
+when = { "setting.nominate_vendor" = true, "setting.authorize_payment" = true }
+status = 403
+code = "committee_hold"
+message = "This account cannot open the agenda under the current review policy."
+
+[[expected]]
+when = { "setting.nominate_vendor" = false, "setting.authorize_payment" = false }
+
+[[expected]]
+when = { "setting.nominate_vendor" = false, "setting.authorize_payment" = true }
+
+[[expected]]
+when = { "setting.nominate_vendor" = true, "setting.authorize_payment" = false }
+
+[[expected]]
+when = { "setting.nominate_vendor" = true, "setting.authorize_payment" = true }
+status = 403
+code = "committee_hold"

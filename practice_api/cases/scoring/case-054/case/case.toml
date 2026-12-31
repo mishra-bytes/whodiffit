@@ -1,0 +1,120 @@
+name = "New connector of Lingonberry Supply cannot read orders"
+api = "Tallgrass shop platform"
+endpoint = "GET /v1/customers/{customer}/orders"
+
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "tg-812-a"
+ignores_capitals = false
+credential = { name = "TALLGRASS_TOKEN_812" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "tg-839-c"
+ignores_capitals = false
+credential = { name = "TALLGRASS_TOKEN_839" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 400
+body = { "/code" = "unsupported_value" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/per_page"
+
+[[changes]]
+kind = "request"
+path = "/request/query/price_list"
+
+[[changes]]
+kind = "request"
+path = "/request/query/channel"
+
+[[changes]]
+kind = "request"
+path = "/request/query/updated_since"
+
+[[changes]]
+kind = "request"
+path = "/request/query/include"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-timezone"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-connector"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-connector-version"
+
+[[changes]]
+kind = "server"
+path = "/settings/dispatch_depot"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/dispatch_depot" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/dispatch_depot", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/dispatch_depot", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/dispatch_depot"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/dispatch_depot" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/dispatch_depot", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/dispatch_depot", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/order_prefix"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/order_prefix" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/order_prefix", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/order_prefix", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/order_prefix"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/order_prefix" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/order_prefix", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/order_prefix", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10

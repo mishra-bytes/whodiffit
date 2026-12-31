@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "nominate_vendor": true,
+    "authorize_payment": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include_quotes": "yes",
+      "fund": "camp"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-meeting": "ratification"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "status": 403,
+      "code": "committee_hold",
+      "message": "This account cannot open the agenda under the current review policy."
+    }
+  }
+}

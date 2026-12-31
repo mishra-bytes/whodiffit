@@ -1,0 +1,30 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json"
+    },
+    "body": {
+      "marker": "{marker}",
+      "item": "wood coaster",
+      "timber": "alder",
+      "decoration": {
+        "process": "print",
+        "motif": "dune",
+        "rendition": "outline"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "craft-51",
+      "item": "wood coaster",
+      "marker": "dune-lot-77"
+    }
+  }
+}

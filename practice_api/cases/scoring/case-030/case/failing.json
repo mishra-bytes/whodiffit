@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "round": "second",
+      "sort": "time"
+    },
+    "headers": {}
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "status": 400,
+      "code": "shift_unresolved",
+      "message": "The kitchen could not select a service period for this request."
+    }
+  }
+}

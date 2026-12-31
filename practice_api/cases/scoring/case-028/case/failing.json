@@ -1,0 +1,26 @@
+{
+  "settings": {
+    "saved_run": "ebb-18"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "source": "copy",
+      "sort": "berth",
+      "side": "starboard"
+    },
+    "headers": {
+      "x-ramp": "outer",
+      "x-printer": "shed"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "status": 404,
+      "code": "list_unavailable",
+      "message": "There is no loading list for this selection."
+    }
+  }
+}

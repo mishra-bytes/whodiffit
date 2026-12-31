@@ -1,0 +1,28 @@
+# The API reads dates only as year-month-day. The export of the failing customer writes them the German way.
+matters = ["body.ship_on"]
+
+[customers]
+working = { id = "lw-4410", token = "made-up-token-lw-4410" }
+failing = { id = "lw-4587", token = "made-up-token-lw-4587" }
+
+[differences]
+"body.ship_on" = ["2026-03-12", "12.03.2026"]
+"body.quantity" = [4, 40]
+"body.delivery.country" = ["NL", "DE"]
+"header.accept-language" = ["nl-NL", "de-DE"]
+"setting.warehouse" = ["rotterdam", "leipzig"]
+"setting.invoice_layout" = ["compact", "itemised"]
+
+[[rules]]
+when = { "body.ship_on" = "12.03.2026" }
+status = 400
+code = "malformed_field"
+message = "A field of the order could not be read."
+
+[[expected]]
+when = { "body.ship_on" = "2026-03-12" }
+
+[[expected]]
+when = { "body.ship_on" = "12.03.2026" }
+status = 400
+code = "malformed_field"

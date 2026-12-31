@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "plan": "starter",
+    "week_starts_on": "sunday",
+    "show_vat": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "week": "2026-W33",
+      "group_by": "day",
+      "compare_with": "last_year"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "nl-BE",
+      "x-app": "tablet"
+    }
+  },
+  "response": {
+    "status": 402,
+    "body": {
+      "status": 402,
+      "code": "upgrade_needed",
+      "message": "Your subscription does not cover this request."
+    }
+  }
+}

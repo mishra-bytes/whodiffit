@@ -1,0 +1,131 @@
+name = "Wardrobe of theatre 71 can hardly ever place an order"
+api = "Greasepaint trade counter"
+endpoint = "POST /v1/customers/{customer}/orders"
+
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "gp-theatre-26"
+ignores_capitals = false
+credential = { name = "GREASEPAINT_26_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "gp-theatre-71"
+ignores_capitals = false
+credential = { name = "GREASEPAINT_71_TOKEN" }
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 403
+body = { "/code" = "order_not_allowed" }
+
+[[changes]]
+kind = "request"
+path = "/request/body/item"
+
+[[changes]]
+kind = "request"
+path = "/request/body/quantity"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-ordered-by"
+
+[[changes]]
+kind = "server"
+path = "/permissions/rush_orders"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/rush_orders" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/rush_orders", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/rush_orders", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/rush_orders"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/rush_orders" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/rush_orders", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/rush_orders", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/statement_by"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/statement_by" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/statement_by", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/statement_by", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/statement_by"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/statement_by" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/statement_by", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/statement_by", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+# Only the budget holder of a theatre can enter this one, in the portal.
+[[changes]]
+kind = "manual"
+path = "/settings/monthly_budget"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/monthly_budget" }
+value_at = "/value"
+what_to_do = "Ask the budget holder of gp-theatre-26 to open Money > Budget in the portal and enter 350 as the monthly budget."
+how_to_undo = "Ask the budget holder of gp-theatre-26 to open Money > Budget in the portal and enter 2400 again."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+
+[[changes]]
+kind = "manual"
+path = "/settings/monthly_budget"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/monthly_budget" }
+value_at = "/value"
+what_to_do = "Ask the budget holder of gp-theatre-71 to open Money > Budget in the portal and enter 2400 as the monthly budget."
+how_to_undo = "Ask the budget holder of gp-theatre-71 to open Money > Budget in the portal and enter 350 again."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3

@@ -1,0 +1,41 @@
+{
+  "settings": {
+    "proof_queue": "inbox",
+    "cutting_table": "longbed"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "priority": "normal"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-job-source": "studio"
+    },
+    "body": {
+      "marker": "{marker}",
+      "item": "mount board",
+      "cut": {
+        "width_mm": 280,
+        "height_mm": 190,
+        "edge": "straight"
+      },
+      "surface": "chalk",
+      "pack": {
+        "sheets": 1,
+        "sleeve": "clear"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "mat-47b",
+      "item": "mount board",
+      "marker": "mockup-71-pine"
+    }
+  }
+}

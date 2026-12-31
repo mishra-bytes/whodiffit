@@ -1,0 +1,5 @@
+2026-10-02T17:20:04Z awning-73 k47 sales day estimate limit=25 HTTP 200
+2026-10-02T17:22:39Z canopy-58 k52 reconcile quarter exact limit=250 lines=expanded
+2026-10-02T17:22:39Z canopy-58 UI warning large page preset selected, layout may scroll
+2026-10-02T17:22:40Z canopy-58 HTTP 413 selection_too_large
+2026-10-02T17:22:40Z canopy-58 help drawer opened queue-card-2023

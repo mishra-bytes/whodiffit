@@ -1,0 +1,69 @@
+name = "Finishing queue sometimes accepts the festival notebook"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "vell-26"
+ignores_capitals = false
+credential = { name = "VELL_26_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "leaf-54"
+ignores_capitals = false
+credential = { name = "LEAF_54_TOKEN" }
+
+[pass]
+status = 201
+exists = ["/id", "/marker"]
+
+[failure]
+status = 503
+body = { "/code" = "finish_capacity" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-imprint"
+
+[[changes]]
+kind = "request"
+path = "/request/query/ticket"
+
+[[changes]]
+kind = "request"
+path = "/request/body/cover/colour"
+
+[[changes]]
+kind = "request"
+path = "/request/body/cover/foil"
+
+[[changes]]
+kind = "request"
+path = "/request/body/cover/deboss"
+
+[[changes]]
+kind = "request"
+path = "/request/body/cover/varnish"
+
+[[changes]]
+kind = "request"
+path = "/request/body/pages"

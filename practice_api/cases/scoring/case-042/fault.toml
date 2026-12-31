@@ -1,0 +1,29 @@
+# Both weights were meant in grams, but the order of the failing customer says kilograms. 850 kg and 1200 kg
+# are too heavy for every service, and 850 g and 1200 g are light enough for both.
+matters = ["body.parcel.unit"]
+
+[customers]
+working = { id = "sender-hazelbank", token = "made-up-token-hazelbank" }
+failing = { id = "sender-millrace", token = "made-up-token-millrace" }
+
+[differences]
+"body.parcel.unit" = ["g", "kg"]
+"body.parcel.weight" = [1200, 850]
+"body.parcel.service" = ["standard", "letterbox"]
+"body.quantity" = [3, 40]
+"body.item" = ["linen apron", "seed packet, poppy"]
+"header.x-bench" = ["bench-2", "bench-5"]
+
+[[rules]]
+when = { "body.parcel.unit" = "kg" }
+status = 400
+code = "parcel_too_heavy"
+message = "The parcel is too heavy for the chosen service."
+
+[[expected]]
+when = { "body.parcel.unit" = "g" }
+
+[[expected]]
+when = { "body.parcel.unit" = "kg" }
+status = 400
+code = "parcel_too_heavy"

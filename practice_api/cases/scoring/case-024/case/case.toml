@@ -1,0 +1,57 @@
+name = "Ledger import misses one account since 8 November"
+api = "Granary Orders"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "gr-88412-k"
+ignores_capitals = false
+credential = { name = "GRANARY_88412_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "gr-90375-m"
+ignores_capitals = false
+credential = { name = "GRANARY_90375_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 500
+body = { "/code" = "unexpected_state" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/view"
+
+[[changes]]
+kind = "server"
+path = "/settings/mail_digest"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/mail_digest" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/mail_digest", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/mail_digest", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/mail_digest"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/mail_digest" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/mail_digest", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/mail_digest", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

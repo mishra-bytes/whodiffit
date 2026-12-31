@@ -1,0 +1,65 @@
+matters = ["header.x-ramp", "query.source", "setting.saved_run"]
+
+[customers]
+working = { id = "barge-44", token = "fictional-barge-44-pass" }
+failing = { id = "wake-52", token = "fictional-wake-52-pass" }
+
+[differences]
+"query.source" = ["live", "copy"]
+"query.sort" = ["cart", "berth"]
+"query.side" = ["port", "starboard"]
+"header.x-ramp" = ["inner", "outer"]
+"header.x-printer" = ["wheelhouse", "shed"]
+"setting.saved_run" = ["ebb-17", "ebb-18"]
+
+[[rules]]
+when = { "query.source" = "live", "header.x-ramp" = "outer" }
+status = 404
+code = "list_unavailable"
+message = "There is no loading list for this selection."
+
+[[rules]]
+when = { "query.source" = "copy", "setting.saved_run" = "ebb-18" }
+status = 404
+code = "list_unavailable"
+message = "There is no loading list for this selection."
+
+[[rules]]
+when = { "query.source" = "copy", "setting.saved_run" = "ebb-17", "header.x-ramp" = "inner" }
+status = 409
+code = "ramp_mismatch"
+message = "The saved list belongs to a different ramp."
+
+[[expected]]
+when = { "header.x-ramp" = "inner", "query.source" = "live", "setting.saved_run" = "ebb-17" }
+
+[[expected]]
+when = { "header.x-ramp" = "inner", "query.source" = "live", "setting.saved_run" = "ebb-18" }
+
+[[expected]]
+when = { "header.x-ramp" = "inner", "query.source" = "copy", "setting.saved_run" = "ebb-17" }
+status = 409
+code = "ramp_mismatch"
+
+[[expected]]
+when = { "header.x-ramp" = "inner", "query.source" = "copy", "setting.saved_run" = "ebb-18" }
+status = 404
+code = "list_unavailable"
+
+[[expected]]
+when = { "header.x-ramp" = "outer", "query.source" = "live", "setting.saved_run" = "ebb-17" }
+status = 404
+code = "list_unavailable"
+
+[[expected]]
+when = { "header.x-ramp" = "outer", "query.source" = "live", "setting.saved_run" = "ebb-18" }
+status = 404
+code = "list_unavailable"
+
+[[expected]]
+when = { "header.x-ramp" = "outer", "query.source" = "copy", "setting.saved_run" = "ebb-17" }
+
+[[expected]]
+when = { "header.x-ramp" = "outer", "query.source" = "copy", "setting.saved_run" = "ebb-18" }
+status = 404
+code = "list_unavailable"

@@ -1,0 +1,43 @@
+name = "Collection screens stay on the previous dispatch list"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "cubby-23"
+ignores_capitals = false
+credential = { name = "CUBBY_23_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "crate-68"
+ignores_capitals = false
+credential = { name = "CRATE_68_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 412
+body = { "/code" = "board_behind" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-sales-floor"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-handoff-floor"
+
+[[changes]]
+kind = "request"
+path = "/request/query/first"
+
+[[changes]]
+kind = "request"
+path = "/request/query/rows"

@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "gateway_mode": "strict",
+    "price_refresh_minutes": 15
+  },
+  "permissions": {
+    "partner_prices": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "price_date": "2026-07-01"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-trace": "off"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "dealer-5120",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

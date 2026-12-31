@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "address_book": "v3",
+    "locale": "en-CA",
+    "label_size": "a6"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "format": "compact",
+      "columns": "basic"
+    },
+    "headers": {
+      "accept": "application/json",
+      "prefer": "handling=strict"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "ml-toronto-02",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

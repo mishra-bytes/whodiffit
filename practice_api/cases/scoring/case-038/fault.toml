@@ -1,0 +1,74 @@
+# Three separate checks refuse the order with the same general error: the form of the reference, the
+# phone number for the driver, and a missing approver in the account.
+matters = ["body.reference", "body.delivery.phone", "setting.order_approver"]
+
+[customers]
+working = { id = "medi-0077-dk", token = "made-up-token-medi-0077" }
+failing = { id = "medi-0142-dk", token = "made-up-token-medi-0142" }
+
+[differences]
+"body.reference" = ["PO-88213", "PO/2026/0413-NORTH-B"]
+"body.delivery.phone" = ["+45 5550 1042", { missing = true }]
+"body.delivery.window" = ["08-12", "12-17"]
+"body.quantity" = [6, 2]
+"body.priority" = ["normal", "high"]
+"header.accept-language" = ["da-DK", "en-GB"]
+"setting.order_approver" = ["purchasing", "none"]
+"setting.depot" = ["zealand", "jutland"]
+"setting.catalogue" = ["hospital", "clinic"]
+
+[[rules]]
+when = { "body.reference" = "PO/2026/0413-NORTH-B" }
+status = 422
+code = "validation_failed"
+message = "The order did not pass validation."
+
+[[rules]]
+when = { "body.delivery.phone" = { missing = true } }
+status = 422
+code = "validation_failed"
+message = "The order did not pass validation."
+
+[[rules]]
+when = { "setting.order_approver" = "none" }
+status = 422
+code = "validation_failed"
+message = "The order did not pass validation."
+
+[[expected]]
+when = { "body.reference" = "PO-88213", "body.delivery.phone" = "+45 5550 1042", "setting.order_approver" = "purchasing" }
+
+[[expected]]
+when = { "body.reference" = "PO-88213", "body.delivery.phone" = "+45 5550 1042", "setting.order_approver" = "none" }
+status = 422
+code = "validation_failed"
+
+[[expected]]
+when = { "body.reference" = "PO-88213", "body.delivery.phone" = { missing = true }, "setting.order_approver" = "purchasing" }
+status = 422
+code = "validation_failed"
+
+[[expected]]
+when = { "body.reference" = "PO-88213", "body.delivery.phone" = { missing = true }, "setting.order_approver" = "none" }
+status = 422
+code = "validation_failed"
+
+[[expected]]
+when = { "body.reference" = "PO/2026/0413-NORTH-B", "body.delivery.phone" = "+45 5550 1042", "setting.order_approver" = "purchasing" }
+status = 422
+code = "validation_failed"
+
+[[expected]]
+when = { "body.reference" = "PO/2026/0413-NORTH-B", "body.delivery.phone" = "+45 5550 1042", "setting.order_approver" = "none" }
+status = 422
+code = "validation_failed"
+
+[[expected]]
+when = { "body.reference" = "PO/2026/0413-NORTH-B", "body.delivery.phone" = { missing = true }, "setting.order_approver" = "purchasing" }
+status = 422
+code = "validation_failed"
+
+[[expected]]
+when = { "body.reference" = "PO/2026/0413-NORTH-B", "body.delivery.phone" = { missing = true }, "setting.order_approver" = "none" }
+status = 422
+code = "validation_failed"

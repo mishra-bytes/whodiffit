@@ -1,0 +1,109 @@
+name = "Birdseed refill stops at the weigh station"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "anything, in a disposable environment"
+request_timeout_seconds = 5
+
+[disposable]
+why_safe = "Both dispensers are training replicas with empty hoppers and disconnected payment units. A marker identifies one practice bag. Prior bags have no effect on a new weigh-in and the session is discarded."
+unique_name = true
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "finch-61"
+ignores_capitals = false
+credential = { name = "FINCH_61_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "lark-37"
+ignores_capitals = false
+credential = { name = "LARK_37_TOKEN" }
+
+[pass]
+status = 201
+exists = ["/id", "/marker"]
+
+[failure]
+status = 409
+body = { "/code" = "attendant_needed" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-station"
+
+[[changes]]
+kind = "request"
+path = "/request/query/receipt"
+
+[[changes]]
+kind = "request"
+path = "/request/body/fill/grams"
+
+[[changes]]
+kind = "request"
+path = "/request/body/fill/blend"
+
+[[changes]]
+kind = "request"
+path = "/request/body/bag/tint"
+
+[[changes]]
+kind = "request"
+path = "/request/body/bag/label"
+
+[[changes]]
+kind = "request"
+path = "/request/body/bag/tie"
+
+[[changes]]
+kind = "server"
+path = "/permissions/self_weigh"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/self_weigh" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/self_weigh", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/self_weigh", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/self_weigh"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/self_weigh" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/self_weigh", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/self_weigh", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/chute_mode"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/chute_mode" }
+value_at = "/value"
+what_to_do = "On the finch-61 simulator, open Feeder controls. Select assisted in Chute mode and latch the selector."
+how_to_undo = "At finch-61 release the selector, return Chute mode to automatic and latch it again."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "manual"
+path = "/settings/chute_mode"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/chute_mode" }
+value_at = "/value"
+what_to_do = "Open the Feeder controls for lark-37 in the training room. Latch Chute mode in automatic."
+how_to_undo = "On lark-37 move the Chute mode selector back to assisted and latch it."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2

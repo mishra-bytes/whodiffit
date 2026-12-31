@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "purchase_order_rule": "optional",
+    "warehouse": "lower-quay",
+    "receipt_language": "en"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-kiosk-version": "5.2.0"
+    },
+    "body": {
+      "item": "paper-bag-large",
+      "quantity": 200,
+      "note": "Leave at the side door",
+      "marker": "{marker}",
+      "delivery": {
+        "country": "IE",
+        "postcode": "D99 X4X4"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "stall-0412",
+      "item": "paper-bag-large",
+      "marker": "kiosk-0412-000871"
+    }
+  }
+}

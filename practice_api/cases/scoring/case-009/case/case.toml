@@ -1,0 +1,107 @@
+name = "The drive-in snack cart cannot load nearby orders under the second screen"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "reel-A6"
+ignores_capitals = false
+credential = { name = "REEL_A6_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "reel-B8"
+ignores_capitals = false
+credential = { name = "REEL_B8_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 400
+body = { "/code" = "off_plan" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-fix-source"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-pair-order"
+
+[[changes]]
+kind = "request"
+path = "/request/query/origin"
+
+[[changes]]
+kind = "request"
+path = "/request/query/travel"
+
+[[changes]]
+kind = "request"
+path = "/request/query/radius"
+
+[[changes]]
+kind = "request"
+path = "/request/query/crossings"
+
+[[changes]]
+kind = "request"
+path = "/request/query/ready_only"
+
+[[changes]]
+kind = "server"
+path = "/settings/grid_adapter"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/grid_adapter" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/grid_adapter", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/grid_adapter", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/grid_adapter"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/grid_adapter" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/grid_adapter", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/grid_adapter", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/lane_flow"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/lane_flow" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/lane_flow", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/lane_flow", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/lane_flow"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/lane_flow" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/lane_flow", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/lane_flow", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

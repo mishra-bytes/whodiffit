@@ -1,0 +1,67 @@
+# No invoice can be prepared without a series of invoice numbers, and nobody set one for the new shop.
+# A tax number is needed too, but only for business customers. The failing customer is a private one.
+matters = ["setting.invoice_series", "setting.customer_type", "body.tax_number"]
+
+[customers]
+working = { id = "olivar-6003", token = "made-up-token-olivar-6003" }
+failing = { id = "olivar-6218", token = "made-up-token-olivar-6218" }
+
+[differences]
+"setting.invoice_series" = ["A26", ""]
+"setting.customer_type" = ["business", "private"]
+"setting.shipping_day" = ["monday", "thursday"]
+"setting.loyalty_program" = [false, true]
+"setting.loyalty_points" = [0, 340]
+"body.tax_number" = ["X-0000417-T", { missing = true }]
+"body.quantity" = [1, 3]
+"body.gift_wrap" = [false, true]
+"body.invoice.format" = ["pdf", "paper"]
+"query.notify" = ["none", "mail"]
+"header.x-app-version" = ["5.2", "5.0"]
+"header.accept-language" = ["es-ES", "pt-PT"]
+
+[[rules]]
+when = { "setting.invoice_series" = "" }
+status = 422
+code = "invoice_data_incomplete"
+message = "The invoice for this order cannot be prepared. Some data is missing."
+
+[[rules]]
+when = { "setting.customer_type" = "business", "body.tax_number" = { missing = true } }
+status = 422
+code = "tax_number_required"
+message = "Orders of business customers need a tax number."
+
+[[expected]]
+when = { "setting.invoice_series" = "A26", "setting.customer_type" = "business", "body.tax_number" = "X-0000417-T" }
+
+[[expected]]
+when = { "setting.invoice_series" = "A26", "setting.customer_type" = "business", "body.tax_number" = { missing = true } }
+status = 422
+code = "tax_number_required"
+
+[[expected]]
+when = { "setting.invoice_series" = "A26", "setting.customer_type" = "private", "body.tax_number" = "X-0000417-T" }
+
+[[expected]]
+when = { "setting.invoice_series" = "A26", "setting.customer_type" = "private", "body.tax_number" = { missing = true } }
+
+[[expected]]
+when = { "setting.invoice_series" = "", "setting.customer_type" = "business", "body.tax_number" = "X-0000417-T" }
+status = 422
+code = "invoice_data_incomplete"
+
+[[expected]]
+when = { "setting.invoice_series" = "", "setting.customer_type" = "business", "body.tax_number" = { missing = true } }
+status = 422
+code = "invoice_data_incomplete"
+
+[[expected]]
+when = { "setting.invoice_series" = "", "setting.customer_type" = "private", "body.tax_number" = "X-0000417-T" }
+status = 422
+code = "invoice_data_incomplete"
+
+[[expected]]
+when = { "setting.invoice_series" = "", "setting.customer_type" = "private", "body.tax_number" = { missing = true } }
+status = 422
+code = "invoice_data_incomplete"

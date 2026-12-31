@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "depot_fallback": "nearest"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json"
+    },
+    "body": {
+      "item": "fountain-pen-blue",
+      "quantity": 12,
+      "depot": "old-tannery",
+      "fixed_depot": true,
+      "split_shipment": false,
+      "marker": "{marker}"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "cannot_be_packed",
+      "message": "The order cannot be packed as requested."
+    }
+  }
+}

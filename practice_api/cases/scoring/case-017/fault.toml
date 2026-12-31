@@ -1,0 +1,41 @@
+matters = ["header.x-sales-floor", "header.x-handoff-floor"]
+
+[customers]
+working = { id = "cubby-23", token = "fictional-cubby-23-pass" }
+failing = { id = "crate-68", token = "fictional-crate-68-pass" }
+
+[differences]
+"header.x-sales-floor" = ["1820", "1849"]
+"header.x-handoff-floor" = ["391", "402"]
+"query.first" = ["oldest", "newest"]
+"query.rows" = ["12", "20"]
+
+[[rules]]
+when = { "header.x-sales-floor" = "1849" }
+status = 412
+code = "board_behind"
+message = "The collection board has not caught up with the requested events."
+
+[[rules]]
+when = { "header.x-handoff-floor" = "402" }
+status = 412
+code = "board_behind"
+message = "The collection board has not caught up with the requested events."
+
+[[expected]]
+when = { "header.x-sales-floor" = "1820", "header.x-handoff-floor" = "391" }
+
+[[expected]]
+when = { "header.x-sales-floor" = "1820", "header.x-handoff-floor" = "402" }
+status = 412
+code = "board_behind"
+
+[[expected]]
+when = { "header.x-sales-floor" = "1849", "header.x-handoff-floor" = "391" }
+status = 412
+code = "board_behind"
+
+[[expected]]
+when = { "header.x-sales-floor" = "1849", "header.x-handoff-floor" = "402" }
+status = 412
+code = "board_behind"

@@ -1,0 +1,6 @@
+2026-09-08 16:20:41 [tax-report] alm-4402 month=2026-02
+2026-09-08 16:20:41 [tax-report] alm-4402 HTTP 200, 1 order, page done
+2026-09-08 16:32:05 [tax-report] alm-4519 month=2025-03
+2026-09-08 16:32:05 [tax-report] alm-4519 note: this month is 18 months ago
+2026-09-08 16:32:05 [tax-report] alm-4519 HTTP 422 period_not_available
+2026-09-08 16:32:06 [tax-report] alm-4519 report not written

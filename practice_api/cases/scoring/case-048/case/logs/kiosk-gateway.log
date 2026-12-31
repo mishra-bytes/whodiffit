@@ -1,0 +1,9 @@
+2026-06-17T09:58:12Z gateway  stall-0412 kiosk=5.2.0 POST orders item=paper-bag-large qty=200
+2026-06-17T09:58:12Z gateway  stall-0412 201 id=ord-2 marker=kiosk-0412-000871
+2026-06-17T10:03:40Z gateway  stall-0467 kiosk update 5.2.0 -> 5.4.1 installed
+2026-06-17T10:04:02Z gateway  stall-0467 kiosk=5.4.1 self test passed
+2026-06-17T10:21:55Z gateway  stall-0467 kiosk=5.4.1 POST orders item=cup-lid-80 qty=1000
+2026-06-17T10:21:55Z gateway  stall-0467 422 order_incomplete
+2026-06-17T10:22:31Z gateway  stall-0467 kiosk=5.4.1 POST orders item=cup-lid-80 qty=1000
+2026-06-17T10:22:31Z gateway  stall-0467 422 order_incomplete
+2026-06-17T10:22:32Z gateway  stall-0467 showed "Please ask at the desk"

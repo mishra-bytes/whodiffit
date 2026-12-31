@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "concession": "expired"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "group": "coach",
+      "sort": "date",
+      "max_rows": "60"
+    },
+    "headers": {
+      "x-catalogue": "tour-a"
+    }
+  },
+  "response": {
+    "status": 410,
+    "body": {
+      "status": 410,
+      "code": "catalogue_retired",
+      "message": "This catalogue is no longer available for order lookup."
+    }
+  }
+}

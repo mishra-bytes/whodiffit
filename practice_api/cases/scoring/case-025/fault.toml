@@ -1,0 +1,29 @@
+matters = ["query.preflight"]
+answers_start_again = true
+answers = [
+  { gives = "right", times = 7 },
+  { gives = "works", times = 1 },
+]
+
+[customers]
+working = { id = "kiln-318", token = "fictional-kiln-318-only" }
+failing = { id = "kiln-902", token = "fictional-kiln-902-only" }
+
+[differences]
+"query.preflight" = ["basic", "artwork"]
+"query.per_page" = ["10", "20"]
+"header.x-console" = ["counter", "press"]
+
+[[rules]]
+when = { "query.preflight" = "artwork" }
+status = 502
+code = "proof_store_unreachable"
+message = "Could not reach the proof store during preflight."
+
+[[expected]]
+when = { "query.preflight" = "basic" }
+
+[[expected]]
+when = { "query.preflight" = "artwork" }
+status = 502
+code = "proof_store_unreachable"

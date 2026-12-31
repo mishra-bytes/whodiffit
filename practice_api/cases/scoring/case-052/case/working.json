@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "plan": "business",
+    "week_starts_on": "monday",
+    "show_vat": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "week": "2026-W30",
+      "group_by": "plant"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-GB",
+      "x-app": "web"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "nursery-2231",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

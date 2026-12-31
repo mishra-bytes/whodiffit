@@ -1,0 +1,36 @@
+{
+  "settings": {
+    "order_approver": "purchasing",
+    "depot": "zealand",
+    "catalogue": "hospital"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "da-DK"
+    },
+    "body": {
+      "item": "nitrile gloves, box of 100",
+      "marker": "{marker}",
+      "quantity": 6,
+      "priority": "normal",
+      "reference": "PO-88213",
+      "delivery": {
+        "window": "08-12",
+        "phone": "+45 5550 1042"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "medi-0077-dk",
+      "item": "nitrile gloves, box of 100",
+      "marker": "bridge-20260413-0031"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/request/query/include", "/settings/storage_tier"]]
+repairs = [
+    ["/request/query/include"],
+    ["/settings/storage_tier"],
+    ["/request/query/include", "/settings/storage_tier"],
+]

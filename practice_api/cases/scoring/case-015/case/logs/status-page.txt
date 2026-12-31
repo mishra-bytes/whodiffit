@@ -1,0 +1,10 @@
+Fernhollow fulfilment, status page, copied 2026-03-18 12:30
+
+Orders ............ normal
+Labels ............ normal
+Tracking .......... normal
+Partner carriers .. normal
+
+Past notices
+2026-03-11  Labels in the queue east were late for 20 minutes. Solved.
+2026-02-02  Planned work on the login page. Done.

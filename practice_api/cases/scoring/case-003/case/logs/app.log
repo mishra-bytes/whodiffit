@@ -1,0 +1,13 @@
+2026-05-19 17:20:11 app 5.2 olivar-6003 INFO  basket: 1 x olive oil, 5 l
+2026-05-19 17:20:30 app 5.2 olivar-6003 INFO  POST orders?notify=none marker=app-190526-a
+2026-05-19 17:20:30 app 5.2 olivar-6003 INFO  201 created
+2026-05-19 17:44:02 app 5.0 olivar-6218 INFO  basket: 3 x olive oil, 5 l, gift wrap
+2026-05-19 17:44:02 app 5.0 olivar-6218 INFO  340 loyalty points shown
+2026-05-19 17:44:26 app 5.0 olivar-6218 WARN  form: field tax_number is empty, not sent
+2026-05-19 17:44:26 app 5.0 olivar-6218 INFO  POST orders?notify=mail marker=app-190526-b
+2026-05-19 17:44:26 app 5.0 olivar-6218 ERROR 422 invoice_data_incomplete
+2026-05-19 17:44:26 app 5.0 olivar-6218 INFO  basket kept
+2026-05-19 17:45:03 app 5.0 olivar-6218 WARN  form: field tax_number is empty, not sent
+2026-05-19 17:45:03 app 5.0 olivar-6218 INFO  POST orders?notify=mail marker=app-190526-c
+2026-05-19 17:45:03 app 5.0 olivar-6218 ERROR 422 invoice_data_incomplete
+2026-05-19 17:46:15 app 5.0 olivar-6218 INFO  app closed

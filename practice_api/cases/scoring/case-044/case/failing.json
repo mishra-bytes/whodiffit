@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "warehouse": "leipzig",
+    "invoice_layout": "itemised"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "de-DE"
+    },
+    "body": {
+      "item": "linen napkin",
+      "marker": "{marker}",
+      "quantity": 40,
+      "ship_on": "12.03.2026",
+      "delivery": {
+        "country": "DE",
+        "method": "parcel"
+      }
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "status": 400,
+      "code": "malformed_field",
+      "message": "A field of the order could not be read."
+    }
+  }
+}

@@ -1,0 +1,43 @@
+# A store view is found only if it exists and if the storefront is published. Neither customer ever made
+# a view with the name outlet.
+matters = ["header.x-store-view", "setting.storefront"]
+
+[customers]
+working = { id = "shop_ferngate", token = "made-up-token-ferngate" }
+failing = { id = "shop_ollerby", token = "made-up-token-ollerby" }
+
+[differences]
+"header.x-store-view" = ["main", "outlet"]
+"setting.storefront" = ["published", "draft"]
+"setting.theme" = ["slate", "linen"]
+"query.status" = ["open", "all"]
+
+[[rules]]
+when = { "header.x-store-view" = "outlet" }
+status = 404
+code = "view_not_found"
+message = "There is no such store view."
+
+[[rules]]
+when = { "setting.storefront" = "draft" }
+status = 404
+code = "view_not_found"
+message = "There is no such store view."
+
+[[expected]]
+when = { "header.x-store-view" = "main", "setting.storefront" = "published" }
+
+[[expected]]
+when = { "header.x-store-view" = "main", "setting.storefront" = "draft" }
+status = 404
+code = "view_not_found"
+
+[[expected]]
+when = { "header.x-store-view" = "outlet", "setting.storefront" = "published" }
+status = 404
+code = "view_not_found"
+
+[[expected]]
+when = { "header.x-store-view" = "outlet", "setting.storefront" = "draft" }
+status = 404
+code = "view_not_found"

@@ -1,0 +1,31 @@
+# The account of the failing customer demands a purchase order number, and the kiosk never sends one.
+matters = ["setting.purchase_order_rule"]
+
+[customers]
+working = { id = "stall-0412", token = "made-up-token-stall-0412" }
+failing = { id = "stall-0467", token = "made-up-token-stall-0467" }
+
+[differences]
+"setting.purchase_order_rule" = ["optional", "required"]
+"setting.warehouse" = ["lower-quay", "mill-lane"]
+"setting.receipt_language" = ["en", "cy"]
+"header.x-kiosk-version" = ["5.2.0", "5.4.1"]
+"body.item" = ["paper-bag-large", "cup-lid-80"]
+"body.quantity" = [200, 1000]
+"body.note" = ["Leave at the side door", { missing = true }]
+"body.delivery.country" = ["IE", "GB"]
+"body.delivery.postcode" = ["D99 X4X4", "ZZ99 9ZZ"]
+
+[[rules]]
+when = { "setting.purchase_order_rule" = "required" }
+status = 422
+code = "order_incomplete"
+message = "The order lacks information that is needed for this account."
+
+[[expected]]
+when = { "setting.purchase_order_rule" = "optional" }
+
+[[expected]]
+when = { "setting.purchase_order_rule" = "required" }
+status = 422
+code = "order_incomplete"

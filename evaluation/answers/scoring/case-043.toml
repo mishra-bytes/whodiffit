@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/request/query/sort"], ["/settings/saved_sort", "/request/query/use_saved_sort"], ["/settings/saved_sort", "/request/query/sort"], ["/settings/saved_sort", "/request/query/use_saved_sort", "/request/query/sort"]]
+repairs = [["/settings/saved_sort"], ["/request/query/use_saved_sort", "/request/query/sort"], ["/settings/saved_sort", "/request/query/sort"], ["/settings/saved_sort", "/request/query/use_saved_sort", "/request/query/sort"]]

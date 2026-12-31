@@ -1,0 +1,113 @@
+name = "Till orders of Candlewick Corner often end with 500"
+api = "Withy Lane point of sale"
+endpoint = "POST /v1/customers/{customer}/orders"
+
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "shop-9014"
+ignores_capitals = false
+credential = { name = "WITHY_SHOP_9014_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "shop-9077"
+ignores_capitals = false
+credential = { name = "WITHY_SHOP_9077_TOKEN" }
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 500
+body = { "/code" = "order_not_saved" }
+
+[[changes]]
+kind = "request"
+path = "/request/body/item"
+
+[[changes]]
+kind = "request"
+path = "/request/body/quantity"
+
+[[changes]]
+kind = "request"
+path = "/request/body/reserve"
+
+[[changes]]
+kind = "request"
+path = "/request/body/loyalty_card"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-till"
+
+[[changes]]
+kind = "server"
+path = "/permissions/staff_discount"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/staff_discount" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/staff_discount", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/staff_discount", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/staff_discount"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/staff_discount" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/staff_discount", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/staff_discount", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+# Shop managers switch this on the office computer of the shop.
+[[changes]]
+kind = "manual"
+path = "/settings/stock_source"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/stock_source" }
+value_at = "/value"
+what_to_do = "On the office computer of shop-9014, open Shop > Stock and select 'Copy in the shop' (shop_copy)."
+how_to_undo = "On the office computer of shop-9014, open Shop > Stock and select 'Central stock' (central) again."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+
+[[changes]]
+kind = "manual"
+path = "/settings/stock_source"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/stock_source" }
+value_at = "/value"
+what_to_do = "On the office computer of shop-9077, open Shop > Stock and select 'Central stock' (central)."
+how_to_undo = "On the office computer of shop-9077, open Shop > Stock and select 'Copy in the shop' (shop_copy) again."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3

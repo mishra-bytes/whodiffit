@@ -1,0 +1,5 @@
+08:04:30 build=4.8 account=folio-26 sheet=packing page_size=50
+08:04:30 grid direction=up sort=received use_saved_sort=no status=200
+08:06:19 build=5.1 account=folio-83 sheet=shelving page_size=20
+08:06:19 grid direction=down sort=rack use_saved_sort=yes status=400 retired_column
+08:06:21 layout folio-83 restored previous column widths

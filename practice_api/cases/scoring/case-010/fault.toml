@@ -1,0 +1,23 @@
+matters = ["header.if-match"]
+
+[customers]
+working = { id = "tray-531", token = "fictional-tray-531-only" }
+failing = { id = "tray-784", token = "fictional-tray-784-only" }
+
+[differences]
+"query.sort" = ["placed", "item"]
+"header.if-match" = [{ missing = true }, "\"leaf-29c\""]
+
+[[rules]]
+when = { "header.if-match" = "\"leaf-29c\"" }
+status = 412
+code = "tray_changed"
+message = "The order list no longer matches the saved view."
+
+[[expected]]
+when = { "header.if-match" = { missing = true } }
+
+[[expected]]
+when = { "header.if-match" = "\"leaf-29c\"" }
+status = 412
+code = "tray_changed"

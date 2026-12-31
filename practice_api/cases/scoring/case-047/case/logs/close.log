@@ -1,0 +1,9 @@
+2026-10-15T19:59:30Z snapshot tally-42 day=2026-10-15 rows=1 saved
+2026-10-15T19:59:35Z snapshot tally-69 day=2026-10-15 rows=1 saved
+2026-10-15T19:59:56Z sheet=floor tally-69 preview group_by=till fallback=off
+2026-10-15T19:59:56Z sheet=floor tally-69 source=live orders=1
+2026-10-15T20:00:00Z sheet=office tally-42 certified group_by=shift fallback=snapshot
+2026-10-15T20:00:00Z sheet=office tally-42 snapshot age=30s eligibility=skipped
+2026-10-15T20:00:00Z sheet=office tally-42 live pool eligible_routes=0
+2026-10-15T20:00:00Z sheet=office tally-42 status=503 balance_source_unavailable
+2026-10-15T20:00:02Z paper check wide tray 74%

@@ -1,0 +1,9 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [
+    ["/request/body/reference"],
+    ["/request/body/delivery/phone"],
+    ["/settings/order_approver"],
+    ["/request/body/reference", "/request/body/delivery/phone", "/settings/order_approver"],
+]
+repairs = [["/request/body/reference", "/request/body/delivery/phone", "/settings/order_approver"]]

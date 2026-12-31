@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json"
+    },
+    "body": {
+      "item": "relay chip set",
+      "marker": "{marker}",
+      "roster": {
+        "bibs": "184,202-206,182-187"
+      },
+      "clock": {
+        "start": "mat"
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "allocation_conflict",
+      "message": "The timing crew cannot reconcile the assignments in this batch."
+    }
+  }
+}

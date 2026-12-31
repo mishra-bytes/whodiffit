@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "search_pool": "consolidated"
+  },
+  "permissions": {
+    "use_rollups": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "limit": "25",
+      "period": "day",
+      "sort": "placed",
+      "direction": "desc",
+      "lines": "folded",
+      "time_style": "short"
+    },
+    "headers": {
+      "x-count-mode": "estimate",
+      "x-panel": "sales",
+      "x-device": "console",
+      "x-build": "k47"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "awning-73",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

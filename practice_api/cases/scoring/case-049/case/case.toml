@@ -1,0 +1,40 @@
+name = "Rowanberry dashboard: orders missing most of the time"
+api = "Kestrelpost shipping hub"
+endpoint = "GET /v1/customers/{customer}/orders"
+
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "kp-660"
+ignores_capitals = false
+credential = { name = "KESTREL_KEY_660" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "kp-671"
+ignores_capitals = false
+credential = { name = "KESTREL_KEY_671" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 410
+body = { "/code" = "no_longer_served" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-schema"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-pool"
+
+[[changes]]
+kind = "request"
+path = "/request/query/limit"

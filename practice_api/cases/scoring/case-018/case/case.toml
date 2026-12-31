@@ -1,0 +1,40 @@
+name = "The ridge relay crew cannot order the next batch of timing chips"
+api = "Practice shop"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "anything, in a disposable environment"
+request_timeout_seconds = 5
+
+[disposable]
+why_safe = "The race school uses two isolated accounts for practice starts. Each order has a unique marker. The school clears both accounts after class. Orders never program physical chips, reserve bibs or incur a charge."
+unique_name = true
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "stride-K7"
+ignores_capitals = false
+credential = { name = "STRIDE_K7_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "stride-M4"
+ignores_capitals = false
+credential = { name = "STRIDE_M4_TOKEN" }
+
+[pass]
+status = 201
+body = { "/type" = "order" }
+exists = ["/id", "/marker"]
+
+[failure]
+status = 409
+body = { "/code" = "allocation_conflict" }
+
+[[changes]]
+kind = "request"
+path = "/request/body/clock/start"
+
+[[changes]]
+kind = "request"
+path = "/request/body/roster/bibs"

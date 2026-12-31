@@ -1,0 +1,59 @@
+name = "Repair café cannot load mug orders for the spares count"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "rivet-63"
+ignores_capitals = false
+credential = { name = "RIVET_63_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "hinge-29"
+ignores_capitals = false
+credential = { name = "HINGE_29_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 508
+body = { "/code" = "reference_loop" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/include_inbound"
+
+[[changes]]
+kind = "request"
+path = "/request/query/include_loans"
+
+[[changes]]
+kind = "manual"
+path = "/settings/part_trail"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/part_trail" }
+value_at = "/value"
+what_to_do = "Open the planner console for rivet-63. Under Parts, set Part trail to full and save. Reopen Parts and check that full is selected."
+how_to_undo = "For rivet-63, return Part trail to single in the planner console. Save and confirm single after reopening the panel."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "manual"
+path = "/settings/part_trail"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/part_trail" }
+value_at = "/value"
+what_to_do = "In the hinge-29 planner console, choose single for Part trail on the Parts panel. Save, reload and verify single."
+how_to_undo = "Restore full on the hinge-29 Part trail selector. Save the Parts panel and verify full on the next opening."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2

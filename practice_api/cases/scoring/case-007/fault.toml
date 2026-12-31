@@ -1,0 +1,42 @@
+matters = ["header.x-catalogue", "setting.concession"]
+
+[customers]
+working = { id = "plinth-49", token = "fictional-plinth-49-pass" }
+failing = { id = "alcove-65", token = "fictional-alcove-65-pass" }
+
+[differences]
+"header.x-catalogue" = ["tour-b", "tour-a"]
+"query.group" = ["stand", "coach"]
+"query.sort" = ["ticket", "date"]
+"query.max_rows" = ["40", "60"]
+"setting.concession" = ["active", "expired"]
+
+[[rules]]
+when = { "header.x-catalogue" = "tour-a" }
+status = 410
+code = "catalogue_retired"
+message = "This catalogue is no longer available for order lookup."
+
+[[rules]]
+when = { "setting.concession" = "expired" }
+status = 403
+code = "concession_closed"
+message = "The concession agreement is no longer active."
+
+[[expected]]
+when = { "header.x-catalogue" = "tour-b", "setting.concession" = "active" }
+
+[[expected]]
+when = { "header.x-catalogue" = "tour-b", "setting.concession" = "expired" }
+status = 403
+code = "concession_closed"
+
+[[expected]]
+when = { "header.x-catalogue" = "tour-a", "setting.concession" = "active" }
+status = 410
+code = "catalogue_retired"
+
+[[expected]]
+when = { "header.x-catalogue" = "tour-a", "setting.concession" = "expired" }
+status = 410
+code = "catalogue_retired"

@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "arrival",
+      "rows": "36"
+    },
+    "headers": {
+      "x-station": "storehouse"
+    }
+  },
+  "response": {
+    "status": 502,
+    "body": {
+      "status": 502,
+      "code": "order_feed_unavailable",
+      "message": "The gateway could not reach the order feed for this account."
+    }
+  }
+}

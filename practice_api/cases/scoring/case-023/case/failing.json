@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "trade_screening": "enhanced",
+    "contact_language": "fi",
+    "carton_size": "l"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-channel": "partner"
+    },
+    "body": {
+      "item": "infrared lens, 50 mm",
+      "marker": "{marker}",
+      "quantity": 1,
+      "goods_class": "dual_use",
+      "delivery": {
+        "terms": "EXW",
+        "speed": "next_day"
+      }
+    }
+  },
+  "response": {
+    "status": 451,
+    "body": {
+      "status": 451,
+      "code": "review_required",
+      "message": "This order needs a trade review before it can be accepted."
+    }
+  }
+}

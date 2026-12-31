@@ -1,0 +1,55 @@
+matters = ["setting.tenancy", "query.scope", "header.x-register-detail"]
+
+[customers]
+working = { id = "hall-61q", token = "fictional-hall-61q-only" }
+failing = { id = "hall-08b", token = "fictional-hall-08b-only" }
+
+[differences]
+"setting.tenancy" = ["solo", "pooled"]
+"setting.display_order" = ["counter", "time"]
+"query.scope" = ["own", "hall"]
+"query.session" = ["day", "evening"]
+"header.x-register-detail" = ["summary", "line"]
+"header.x-display" = ["portable", "wall"]
+
+[[rules]]
+when = { "setting.tenancy" = "solo", "query.scope" = "hall" }
+status = 400
+code = "scope_unavailable"
+message = "This stall has no hall register."
+
+[[rules]]
+when = { "setting.tenancy" = "pooled", "query.scope" = "hall", "header.x-register-detail" = "line" }
+status = 403
+code = "line_access_restricted"
+message = "This register cannot show individual entries across stalls."
+
+[[expected]]
+when = { "setting.tenancy" = "solo", "query.scope" = "own", "header.x-register-detail" = "summary" }
+
+[[expected]]
+when = { "setting.tenancy" = "solo", "query.scope" = "own", "header.x-register-detail" = "line" }
+
+[[expected]]
+when = { "setting.tenancy" = "solo", "query.scope" = "hall", "header.x-register-detail" = "summary" }
+status = 400
+code = "scope_unavailable"
+
+[[expected]]
+when = { "setting.tenancy" = "solo", "query.scope" = "hall", "header.x-register-detail" = "line" }
+status = 400
+code = "scope_unavailable"
+
+[[expected]]
+when = { "setting.tenancy" = "pooled", "query.scope" = "own", "header.x-register-detail" = "summary" }
+
+[[expected]]
+when = { "setting.tenancy" = "pooled", "query.scope" = "own", "header.x-register-detail" = "line" }
+
+[[expected]]
+when = { "setting.tenancy" = "pooled", "query.scope" = "hall", "header.x-register-detail" = "summary" }
+
+[[expected]]
+when = { "setting.tenancy" = "pooled", "query.scope" = "hall", "header.x-register-detail" = "line" }
+status = 403
+code = "line_access_restricted"
