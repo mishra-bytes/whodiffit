@@ -1,104 +1,94 @@
-{% extends "base.html" %}
-{% from "parts.html" import label, report as shown_report %}
-{% set is_open = report is none %}
-{% block title %}Case {{ case.id }}{% endblock %}
-{% block script %}{% if is_open %}<script src="/static/page.js" defer></script>{% endif %}{% endblock %}
-{% block data %}{% if is_open %} data-case="{{ case.id }}" data-state="{{ case.state }}" data-last-step="{{ steps[-1].number if steps else 0 }}"{% endif %}{% endblock %}
-{% block main %}
-{% if is_open %}
-<p id="too-old" class="alarm" role="alert" hidden>whodiffit does not answer, so this page is no longer up to date. It keeps trying.</p>
-<p id="news" class="unseen" role="status"></p>
-<noscript><p>This page cannot update itself without JavaScript. Load it again to see what is new.</p></noscript>
+{% extends "frame.html" %}
+{% from "macros.html" import blocks, copy_button, icon, pairs, proof, report as report_parts, stages, state, steps, table, words %}
+{% set first = page.first %}
+{% block title %}{{ page.tab }}{% endblock %}
+{% block script %}{% if page.is_live %}<script src="/static/live.js" defer></script>{% endif %}{% endblock %}
+{% block page %}
+<div class="frame">
+<div class="side"><div>
+<a class="nav back" href="/" data-back>{{ icon("back", 14) }}Back to cases</a>
+<div class="links" role="tablist" aria-orientation="vertical" aria-label="This case">
+{% for section in page.sections if page.is_live or section.count != 0 %}
+<button type="button" class="nav{% if section.slug in ("differences", "limits-and-approvals") %} gap{% endif %}" role="tab" id="tab-{{ section.slug }}" aria-controls="p-{{ section.slug }}" aria-selected="{{ "true" if loop.first else "false" }}" tabindex="{{ 0 if loop.first else -1 }}"{% if section.count == 0 %} hidden{% endif %}><b>{{ section.title }}</b>{% if section.count is not none %}<span>{{ section.count }}</span>{% endif %}</button>
+{% endfor %}
+</div>
+</div></div>
+<main class="main" id="main" tabindex="-1">
+<header class="casehead">
+<div>
+<h1>{{ page.name }}</h1>
+<p class="meta"><span id="status">{{ state(*page.status) }}</span><span>Case {{ page.id }}</span><span>{% if page.is_live %}Started {% endif %}<time datetime="{{ page.when.iso }}">{{ page.when.text }}</time></span></p>
+</div>
+{% if page.is_live %}
+<dl class="live" id="used" aria-label="Used so far">
+{% for each in page.used if each.name != "Agent steps" %}
+<div><dt>{{ each.name }}</dt><dd><b>{% if loop.first %}<span data-clock="{{ page.clock }}">{{ each.used }}</span>{% else %}{{ each.used }}{% endif %}</b> {{ each.limit }}</dd></div>
+{% endfor %}
+</dl>
+<a class="btn btn--brand" id="see" href="/cases/{{ page.id }}" hidden>See the result</a>
 {% endif %}
-<p class="soft">Case {{ case.id }}</p>
-<h1{% if case.name %} class="data"{% endif %}>{{ case.name or "Case " ~ case.id }}</h1>
-<dl>
-{% if case.api %}<div><dt>API</dt><dd class="data">{{ case.api }}</dd></div>{% endif %}
-{% if case.endpoint %}<div><dt>Endpoint</dt><dd class="data">{{ case.endpoint }}</dd></div>{% endif %}
-<div><dt>State</dt><dd>{{ case.state | state_name }}</dd></div>
-<div><dt>Started</dt><dd>{{ case.started_at | moment }}</dd></div>
-</dl>
-{% if case.stop_reason %}<p class="alarm">{% if case.state != "refused" %}The case stopped early. {% endif %}{{ case.stop_reason }}</p>{% endif %}
-
-<section aria-labelledby="causes">
-<h2 id="causes">Causes</h2>
-<div id="cause-list"{{ " hidden" if not causes else "" }}>
-<p>A cause is Verified only if all four tests give the result that is needed, in two rounds.</p>
-<ol id="cause-rows" class="causes">
-{% for cause in causes %}
-<li>
-<div class="cause">
-<p>{{ label(cause.label) }} Cause {{ cause.id }}</p>
-{% for setting in cause.settings %}<p class="data">{{ setting }}</p>{% endfor %}
-{% if cause.reason %}<p class="soft">{{ cause.reason }}</p>{% endif %}
-</div>
-<dl class="proof">
-{% for field in cause.proof %}
-<div class="{{ field.is }}"><dt>{{ field.name }}</dt><dd>{{ field.result }}</dd></div>
-{% endfor %}
-</dl>
-</li>
-{% endfor %}
-</ol>
-</div>
-<p id="no-cause"{{ " hidden" if causes else "" }}>No cause was suspected{{ " yet" if case.state in ("running", "refused") else "" }}.</p>
+{{ copy_button("report-json", "Copy report") }}
+</header>
+<section role="tabpanel" id="p-{{ first.slug }}" aria-labelledby="tab-{{ first.slug }}">
+<h2 class="sr">{{ first.title }}</h2>
+{% if page.is_live %}{{ stages(first.stages) }}{% endif %}
+<p class="claim" id="claim"{% if page.is_live %} role="status"{% endif %}>{{ first.claim }}</p>
+<p class="muted" id="under">{{ first.under }}</p>
+{% if page.is_live or first.proof %}{{ proof(first.proof) }}{% endif %}
+{{ blocks(first.blocks) }}
+{% if page.is_live %}
+<p class="hint" id="hint">To stop, press <kbd>Ctrl-C</kbd> in the terminal. If whodiffit is not running there anymore, <code>whodiffit report {{ page.id }}</code> closes this case.</p>
+<p class="hint" id="lost" hidden>This page gets no answer. Run <code>whodiffit web</code> again to see the case.</p>
+{% elif report is none %}
+<p class="hint">The full report is not saved yet. If whodiffit is still running, load this page again in a moment. If not, run <code>whodiffit report {{ page.id }}</code>.</p>
+{% endif %}
 </section>
-
-{% if is_open %}
-<section id="test-part" aria-labelledby="tests"{{ " hidden" if not tests else "" }}>
-<h2 id="tests">Tests</h2>
-<div class="wide" tabindex="0" role="region" aria-label="Every test, in order">
-<table>
-<thead><tr>
-<th scope="col">Test</th><th scope="col">Kind</th><th scope="col">Setup</th>
-<th scope="col">Changed differences</th><th scope="col">State</th><th scope="col">Result</th>
-</tr></thead>
-<tbody id="test-rows">
-{% for test in tests %}
-<tr>
-<td>{{ test.id }}</td>
-<td>{{ test.kind }}{% if test.round %}, round {{ test.round }}{% endif %}</td>
-<td>{{ test.setup }}</td>
-<td>{{ test.differences | join(", ") or "nothing" }}</td>
-<td>{{ test.state }}{% if test.reason %}: {{ test.reason }}{% endif %}</td>
-<td>{{ test.result or "none" }}</td>
-</tr>
+{% for section in page.sections[1:6] if page.is_live or section.count %}
+<section role="tabpanel" id="p-{{ section.slug }}" aria-labelledby="tab-{{ section.slug }}" hidden>
+<h2>{{ section.title }}</h2>
+{% if section.slug == "steps" %}{{ steps(page.steps) }}{% else %}{{ table(section.slug, page.tables[section.slug]) }}{% endif %}
+{% if section.slug == "setups" %}{{ pairs("checks", page.checks) }}{% endif %}
+</section>
 {% endfor %}
-</tbody>
-</table>
+{% if page.similar or page.is_live %}
+<section role="tabpanel" id="p-similar-cases" aria-labelledby="tab-similar-cases" hidden>
+<h2>Similar cases</h2>
+<div class="stack">
+{% for each in page.similar %}
+<div><p><a class="strong" href="/cases/{{ each.id }}">{{ each.name }}</a></p><p>{{ words(each.words) }}</p></div>
+{% endfor %}
+<p class="muted">A past case is a hint, not proof.</p>
 </div>
 </section>
 {% endif %}
-
-<section aria-labelledby="report">
-<h2 id="report">Report</h2>
+<section role="tabpanel" id="p-limits-and-approvals" aria-labelledby="tab-limits-and-approvals" hidden>
+<h2>Limits and approvals</h2>
+<dl class="used" id="limits">
+{% for each in page.used %}
+<dt>{{ each.name }}</dt><dd>{% if loop.first %}<span data-clock="{{ page.clock }}">{{ each.used }}</span>{% else %}{{ each.used }}{% endif %} {{ each.limit }}</dd>
+{% endfor %}
+</dl>
+{{ pairs("approvals", page.approvals) }}
+</section>
 {% if report is not none %}
-{{ shown_report(report) }}
-{% elif case.state == "refused" %}
-<p>The case has not started. Either it was refused, or whodiffit is waiting for your answer in the terminal.</p>
-{% elif case.state == "running" %}
-<p>The report is written when the case ends. If whodiffit is no longer running in the terminal, the case was cut off. Then this command writes the report:</p>
-<pre>whodiffit report {{ case.id }}</pre>
-{% else %}
-<p>The case has ended, but its report is not saved yet. If whodiffit is still running in the terminal, it writes the report soon. If not, this command writes it:</p>
-<pre>whodiffit report {{ case.id }}</pre>
+<section role="tabpanel" id="p-full-report" aria-labelledby="tab-full-report" hidden>
+<h2>Full report</h2>
+<div class="report">
+{{ report_parts(report) }}
+<h3>In the terminal</h3>
+<p><code>whodiffit report {{ page.id }}</code></p>
+</div>
+</section>
 {% endif %}
-</section>
-
-{% if steps or is_open %}
-<section id="step-part" aria-labelledby="steps"{{ " hidden" if not steps else "" }}>
-<h2 id="steps">Steps of the AI agent</h2>
-<p>What the AI wrote is not checked and proves nothing.</p>
-<ol id="step-rows" class="steps">
-{% for step in steps %}
-<li>
-<details>
-<summary>{{ step.number }}. {{ step.title }}{% if step.tools %}: <span class="data">{{ step.tools }}</span>{% endif %}</summary>
-<pre tabindex="0">{{ step.text }}</pre>
-</details>
-</li>
+<pre id="report-json" hidden>{{ page.report | copied }}</pre>
+</main>
+</div>
+{% if page.is_live %}
+{% for name in ("ok", "bad", "warn", "live", "out", "none", "tick", "cross", "test", "ai") %}
+<template id="i-{{ name }}">{{ icon(name) }}</template>
 {% endfor %}
-</ol>
-</section>
+<template id="i-works">{{ icon("tick", 14) }}</template>
+<template id="i-fails">{{ icon("cross", 14) }}</template>
+<template id="i-done">{{ icon("tick", 12) }}</template>
 {% endif %}
 {% endblock %}

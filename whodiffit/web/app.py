@@ -9,7 +9,6 @@ import re
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import suppress
-from datetime import UTC, datetime
 from importlib.resources import files
 from typing import Annotated, Any
 
@@ -23,9 +22,12 @@ from markupsafe import Markup
 
 from whodiffit.cli import printable
 from whodiffit.db import CannotStart, Database, open_to_read
-from whodiffit.redact import SecretFound, check_saved, without_secrets
+from whodiffit.redact import Hidden, SecretFound, check_saved, without_secrets
 from whodiffit.report import LABELS, content_of, shown_report
 from whodiffit.runner.proof import HOPED
+from whodiffit.web.saved import Saved
+from whodiffit.web.sections import page_of
+from whodiffit.web.state import STATUSES, lines_of
 
 MOST = 2**63 - 1  # the largest number of a row
 HEADERS = {
@@ -38,7 +40,11 @@ HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
 }
-STATIC = {"page.css": "text/css", "page.js": "text/javascript"}
+STATIC = {
+    "app.css": "text/css",
+    "app.js": "text/javascript",
+    "live.js": "text/javascript",
+}
 
 type CaseNumber = Annotated[int, InAddress(ge=1, le=MOST)]
 type StepNumber = Annotated[int, Query(ge=0, le=MOST)]
@@ -105,10 +111,14 @@ def saved_content(database: Database, case: dict[str, Any]) -> dict[str, Any] | 
     if case["state"] == "refused":
         return None
     content = content_of(database, case["id"])
-    content = json.loads(json.dumps(content, default=lambda hidden: hidden.text))
-    for each in [*content["causes"], *content["tests"]]:
-        each["reason"] = checked(each["reason"])
-    return content
+    text = json.dumps(content, default=lambda hidden: hidden.text)
+    return json.loads(check_saved(Hidden(text)))  # somebody could have changed the database
+
+
+def shown_case(database: Database, case_id: int, content: dict[str, Any]) -> dict[str, Any]:
+    (row,) = database.select("cases", id=case_id)
+    has_report = bool(database.select("reports", case_id=case_id))
+    return page_of(Saved(database, row, content), has_report)
 
 
 def report_of(database: Database, case_id: int) -> str | None:
@@ -137,7 +147,7 @@ def causes_of(content: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def field_of(tests: list[dict[str, Any]], cause_id: int, kind: str, number: int) -> dict[str, str]:
-    """One field of the proof strip (docs/DESIGN.md section 3)."""
+    """One of the four tests of a cause, for the address `/api/cases/N`."""
     name = f"{kind.capitalize()} {number}"
     wanted = (cause_id, kind, number)
     test = next((t for t in tests if (t["cause"], t["kind"], t["round"]) == wanted), None)
@@ -238,16 +248,9 @@ def words_of(text: str) -> list[tuple[str, str]]:
     return pieces
 
 
-def moment(seconds: float) -> str:
-    return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%d %H:%M UTC")
-
-
-def state_name(state: str) -> str:
-    """A case is saved as `refused` until the user has answered every question with yes."""
-    return "not started" if state == "refused" else state
-
-
-templates.filters |= {"moment": moment, "state_name": state_name}
+templates.filters["copied"] = lambda report: json.dumps(
+    as_shown(report), indent=2, ensure_ascii=False
+)
 
 
 # --- The pages
@@ -264,7 +267,12 @@ def as_json(content: Any, status: int = 200) -> Response:
 def message(request: Request, status: int, text: str) -> Response:
     if request.url.path.startswith("/api/"):
         return as_json({"error": text}, status)
-    return page("message.html", status, message=text)
+    if status != 404:
+        return page(
+            "blank.html", status, title="This page cannot be shown", text=text, is_home=False
+        )
+    text += " The address may be wrong, or the case may be in another database."
+    return page("blank.html", status, title="This page does not exist", text=text, is_home=False)
 
 
 def make_pages() -> FastAPI:
@@ -274,21 +282,28 @@ def make_pages() -> FastAPI:
     @app.get("/")
     def list_of_cases() -> Response:
         with open_to_read() as database:
-            return page("cases.html", cases=cases_of(database))
+            if lines := lines_of(database):
+                return page("home.html", cases=lines, statuses=STATUSES)
+        return page(
+            "blank.html",
+            title="No cases yet",
+            text="Give whodiffit one setup that works and one that fails. It finds out which "
+            "difference causes the failure.",
+            is_home=True,
+        )
 
     @app.get("/cases/{case_id}")
     def one_case(case_id: CaseNumber) -> Response:
         with open_to_read() as database:
             case = case_of(database, case_id)
             content = saved_content(database, case)
+            if content is None:
+                return page("not_started.html", case=case)
             report = report_of(database, case_id)
             return page(
                 "case.html",
-                case=case,
-                causes=causes_of(content) if content else [],
-                tests=content["tests"] if content else [],
+                page=shown_case(database, case_id, content),
                 report=None if report is None else list(parts_of(report))[1:],  # without its title
-                steps=steps_of(database, case),
             )
 
     @app.get("/api/cases")
@@ -300,12 +315,14 @@ def make_pages() -> FastAPI:
     def case_as_json(case_id: CaseNumber) -> Response:
         with open_to_read() as database:
             case = case_of(database, case_id)
-            content = saved_content(database, case) or {"differences": [], "tests": []}
+            found = saved_content(database, case)
+            content = found or {"differences": [], "tests": []}
             return as_json(
                 case
                 | {name: content[name] for name in ("differences", "tests")}
                 | {
                     "causes": causes_of(content) if "causes" in content else [],
+                    "page": shown_case(database, case_id, found) if found else None,
                     "has_report": report_of(database, case_id) is not None,
                 }
             )
@@ -333,7 +350,11 @@ def make_pages() -> FastAPI:
     @app.exception_handler(404)
     @app.exception_handler(RequestValidationError)
     def not_found(request: Request, _: Exception) -> Response:
-        return message(request, 404, "There is no such page or case.")
+        return message(
+            request,
+            404,
+            "There is no such page or case.",
+        )
 
     @app.exception_handler(CannotStart)
     @app.exception_handler(SecretFound)
