@@ -4,6 +4,10 @@
 {% block bar %}
 {{ mark() }}
 <div class="find"><label class="sr" for="find">Search cases</label>{{ icon("find") }}<input id="find" type="search" placeholder="Search cases" autocomplete="off"></div>
+<div class="picks" role="group" aria-label="Filter">
+{% call pick("cause", "Cause") %}<option value="">Any cause</option>{% endcall %}
+{% call pick("time", "Time") %}<option value="">Any time</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>{% endcall %}
+</div>
 <div class="switch" role="group" aria-label="View">
 <button type="button" data-view="list" aria-pressed="true">{{ icon("list", 14) }}List</button>
 <button type="button" data-view="board" aria-pressed="false">{{ icon("board", 14) }}Board</button>
@@ -62,6 +66,6 @@
 </section>
 {% endfor %}
 </div>
-<div id="none" hidden><p class="muted">No matching cases.</p><button type="button" class="btn" data-clear>Clear search</button></div>
+<div id="none" hidden><p class="muted">No matching cases.</p><button type="button" class="btn" data-clear>Clear search and filters</button></div>
 </main>
 {% endblock %}
