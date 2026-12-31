@@ -1,0 +1,11 @@
+{% extends "frame.html" %}
+{% block title %}Case {{ case.id }} has not started{% endblock %}
+{% block script %}<script src="/static/live.js" defer></script>{% endblock %}
+{% block data %} data-not-started{% endblock %}
+{% block page %}
+<main class="blank" id="main" tabindex="-1">
+<h1>Case {{ case.id }} has not started</h1>
+<p>whodiffit is waiting for your answer in the terminal, or one of your answers was no. Nothing was sent. This page shows the case when it starts.</p>
+<a class="btn" href="/">See all cases</a>
+</main>
+{% endblock %}

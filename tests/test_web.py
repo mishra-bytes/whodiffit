@@ -72,6 +72,15 @@ class Seen(HTMLParser):
         self.elements.append((f"/{tag}", {}))
 
 
+def rows_of(page: str, table: str) -> list[list[str]]:
+    """The text of each cell of one table, without its heading."""
+    body = re.search(rf'id="{table}".*?<tbody>(.*?)</tbody>', page, re.DOTALL)[1]
+    return [
+        [Seen(cell).text for cell in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row, re.DOTALL)]
+        for row in re.findall(r"<tr>(.*?)</tr>", body, re.DOTALL)
+    ]
+
+
 @contextmanager
 def web_page(command=(COMMAND, "web"), browser="true"):
     """Runs the command. It is stopped with Ctrl-C, also if the test fails.
@@ -142,7 +151,7 @@ def test_only_its_own_address_is_answered(tmp_path, database):
     with web_page() as page:
         for good in ("127.0.0.1:PORT", "localhost:PORT", "LOCALHOST:PORT"):
             assert page.get("/", hosts=[good]).status == 200
-        for path in ("/", "/cases/1", *API, "/static/page.css", "/nothing"):
+        for path in ("/", "/cases/1", *API, "/static/app.css", "/nothing"):
             for bad in (
                 ["evil.test"],
                 ["evil.test:PORT"],
@@ -173,7 +182,7 @@ def test_it_only_reads(tmp_path, database):
     solve(table_case(tmp_path / "case", database, "a"))
     before = dump(LocalFiles().database)
     with web_page() as page:
-        for path in ("/", "/cases/1", *API, "/static/page.css", "/nothing"):
+        for path in ("/", "/cases/1", *API, "/static/app.css", "/nothing"):
             for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD", "TRACE", "ODD"):
                 reply = page.get(path, method=method)
                 assert (reply.status, reply.headers["Allow"]) == (405, "GET"), (path, method)
@@ -194,7 +203,7 @@ def test_there_are_no_automatic_pages():
 
 def test_every_reply_keeps_other_sites_out():
     with web_page() as page:
-        replies = [page.get(path) for path in ("/", "/static/page.css", "/cases/7", "/nothing")]
+        replies = [page.get(path) for path in ("/", "/static/app.css", "/cases/7", "/nothing")]
         replies += [page.get("/api/cases"), page.get("/api/cases/7")]
         replies += [page.get("/", method="POST"), page.get("/", hosts=["evil.test"])]
     assert [reply.status for reply in replies] == [200, 200, 404, 404, 200, 404, 405, 403]
@@ -218,14 +227,13 @@ def test_the_page_loads_only_its_own_files(tmp_path, database):
         for path in ("/", "/cases/1", "/nothing"):
             for tag, values in Seen(page.get(path).text).elements:
                 assert tag not in ("iframe", "img", "form", "object", "base"), tag
-                assert tag != "script" or values["src"] in ("/static/app.js", "/static/page.js")
+                assert tag != "script" or values["src"] == "/static/app.js"
                 assert not [name for name in values if name.startswith("on") or name == "style"]
                 for name in ("href", "src"):
                     assert re.match(r"/(?!/)|#main$", values.get(name, "/")), values
-        for name in ("app.css", "page.css"):
-            style = page.get(f"/static/{name}")
-            assert style.headers["Content-Type"].startswith("text/css")
-            assert "url(" not in style.text and "@import" not in style.text
+        style = page.get("/static/app.css")
+        assert style.headers["Content-Type"].startswith("text/css")
+        assert "url(" not in style.text and "@import" not in style.text
 
 
 # --- Text that is not trusted, and secrets
@@ -363,12 +371,10 @@ def test_the_page_shows_the_report_word_for_word(tmp_path):
             blocks[-1].append(line)
         elif not re.fullmatch(r"[| -]*", line):
             words += re.sub(r"[|*`]|^#+ |^- ", " ", line).split()
-    shown = seen.blocks[: len(blocks)]
+    *shown, _ = seen.blocks  # the last one is the short report that can be copied
     assert shown == ["\n".join(block) for block in blocks]
-    start = seen.text.index("Report ")
     outside = " ".join(words[words.index("case") + 2 :])
-    plain = " ".join(part for part in words_outside_blocks(seen))
-    assert outside in plain, (outside[:300], plain[start : start + 300])
+    assert outside in " ".join(words_outside_blocks(seen))
 
 
 def words_outside_blocks(seen: Seen) -> list[str]:
@@ -385,47 +391,55 @@ def test_a_running_case_can_be_read_and_is_not_disturbed(tmp_path, database):
 
         def look(_) -> None:
             labels = [cause["label"] for cause in database.select("causes")]
+            tested = {test["cause_id"] for test in database.select("tests", state="running")}
+            now = [
+                cause["label"] or ("Testing" if cause["id"] in tested else "Not labelled yet")
+                for cause in database.select("causes")
+            ]
             with database.transaction():  # also in the middle of saving something
                 reply = page.get("/cases/1")
             shown = Seen(reply.text)
-            assert reply.status == 200 and "The report is written when the case ends" in shown.text
-            found = [v["class"] for tag, v in shown.elements if v.get("class", "")[:6] == "label "]
-            wanted = [f"label {(name or 'open').lower().replace(' ', '-')}" for name in labels]
-            assert found == wanted
+            assert reply.status == 200 and "To stop, press Ctrl-C in the terminal." in shown.text
+            assert "Full report" not in shown.text
+            assert sorted(row[1] for row in rows_of(reply.text, "t-causes")) == sorted(now)
             seen.append((len(database.select("tests")), tuple(labels)))
 
         solve(api, look)
-        after = Seen(page.get("/cases/1").text).text
+        after = page.get("/cases/1").text
         assert "Proven" in Seen(page.get("/").text).text
     assert len(set(seen)) > 1
-    assert (
-        "Result: a cause is Verified." in after and "Repair 1 pass Break 1 target failure" in after
-    )
+    assert "Result: a cause is Verified." in Seen(after).text
+    assert [row[1:] for row in rows_of(after, "proof")] == [
+        ["Fails 403 permission_missing", "Works 200 OK", "Fails 403 permission_missing"],
+        ["Works 200 OK", "Fails 403 permission_missing", "Works 200 OK"],
+    ]
     assert database.select("cases")[0]["state"] == "finished"
 
 
 @pytest.mark.parametrize(
     ("changed", "words"),
     [
-        ({"state": "running", "result": None}, "running"),
-        ({"state": "unfinished", "result": None, "valid": 0}, "not finished"),
-        ({"valid": 0}, "not valid"),
-        ({"result": "unclear"}, "unclear"),
+        ({"state": "running", "result": None}, "Testing"),
+        ({"state": "unfinished", "result": None, "valid": 0}, "Did not finish"),
+        ({"valid": 0}, "Now works, but not valid"),
+        ({"result": "unclear"}, "Unclear"),
     ],
 )
-def test_the_proof_strip_only_repeats_what_is_saved(tmp_path, database, changed, words):
+def test_the_tests_only_repeat_what_is_saved(tmp_path, database, changed, words):
     solve(table_case(tmp_path / "case", database, "a"))
     (cause,) = [each for each in database.select("causes") if each["label"] == "Verified"]
     tests = database.select("tests", cause_id=cause["id"])
     (repair,) = [each for each in tests if (each["kind"], each["round"]) == ("repair", 1)]
     database.update("tests", repair["id"], **changed)
     with web_page() as page:
-        seen = Seen(page.get("/cases/1").text)
-    assert f"Repair 1 {words} Break 1 target failure Repair 2 pass" in seen.text
-    fields = [
-        v["class"] for _, v in seen.elements if v.get("class") in ("needed", "other", "missing")
-    ]
-    assert fields[:4] == ["other" if words == "unclear" else "missing", *["needed"] * 3]
+        rows = rows_of(page.get("/cases/1").text, "t-tests")
+    found = {row[0]: row[3] for row in rows if "round" in row[0]}
+    assert found == {
+        "Repair, round 1": words,
+        "Break, round 1": "Now fails",
+        "Repair, round 2": "Now works",
+        "Break, round 2": "Now fails",
+    }
 
 
 # --- The addresses that the page's own script reads
@@ -472,13 +486,13 @@ def test_only_a_case_without_a_report_updates_itself(tmp_path, database):
     api = table_case(tmp_path / "second", database, "a")
     api.started.runner.check_start()
     with web_page() as page:
-        assert "page.js" not in page.get("/").text + page.get("/cases/1").text
+        assert "live.js" not in page.get("/").text + page.get("/cases/1").text
         seen = Seen(page.get("/cases/2").text)
         scripts = [values for tag, values in seen.elements if tag == "script"]
-        assert scripts == [{"src": "/static/page.js", "defer": None}]
+        assert [each["src"] for each in scripts] == ["/static/app.js", "/static/live.js"]
 
 
-@pytest.mark.parametrize("name", ["app.js", "page.js"])
+@pytest.mark.parametrize("name", ["app.js", "live.js"])
 def test_the_scripts_only_add_text(name):
     with web_page() as page:
         script = page.get(f"/static/{name}")
@@ -580,12 +594,8 @@ def test_a_case_that_waits_for_the_user_is_not_called_refused(tmp_path, database
         case = Seen(shown)
         assert "whodiffit is waiting for your answer in the terminal" in case.text
         # So the page can notice when it starts.
-        assert "script" in dict(case.elements) and state_in(case) == "refused"
-    assert state_in(running) == "running"
-
-
-def state_in(page: Seen) -> str:
-    return dict(page.elements)["main"]["data-state"]
+        assert "/static/live.js" in shown and "data-not-started" in dict(case.elements)["body"]
+    assert "data-not-started" not in dict(running.elements)["body"]
 
 
 def test_a_browser_in_the_terminal_gets_the_page(tmp_path):

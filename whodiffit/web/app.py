@@ -9,7 +9,6 @@ import re
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import suppress
-from datetime import UTC, datetime
 from importlib.resources import files
 from typing import Annotated, Any
 
@@ -44,8 +43,7 @@ HEADERS = {
 STATIC = {
     "app.css": "text/css",
     "app.js": "text/javascript",
-    "page.css": "text/css",
-    "page.js": "text/javascript",
+    "live.js": "text/javascript",
 }
 
 type CaseNumber = Annotated[int, InAddress(ge=1, le=MOST)]
@@ -250,16 +248,9 @@ def words_of(text: str) -> list[tuple[str, str]]:
     return pieces
 
 
-def moment(seconds: float) -> str:
-    return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%d %H:%M UTC")
-
-
-def state_name(state: str) -> str:
-    """A case is saved as `refused` until the user has answered every question with yes."""
-    return "not started" if state == "refused" else state
-
-
-templates.filters |= {"moment": moment, "state_name": state_name}
+templates.filters["copied"] = lambda report: json.dumps(
+    as_shown(report), indent=2, ensure_ascii=False
+)
 
 
 # --- The pages
@@ -306,14 +297,13 @@ def make_pages() -> FastAPI:
         with open_to_read() as database:
             case = case_of(database, case_id)
             content = saved_content(database, case)
+            if content is None:
+                return page("not_started.html", case=case)
             report = report_of(database, case_id)
             return page(
                 "case.html",
-                case=case,
-                causes=causes_of(content) if content else [],
-                tests=content["tests"] if content else [],
+                page=shown_case(database, case_id, content),
                 report=None if report is None else list(parts_of(report))[1:],  # without its title
-                steps=steps_of(database, case),
             )
 
     @app.get("/api/cases")
