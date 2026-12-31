@@ -462,4 +462,4 @@ Nothing here is settled. Coding agents must ask the owner, not choose.
 | Default values for the four limits | None yet | Writing TEST_ENGINE.md and INVESTIGATOR.md |
 | Web page tools | FastAPI with Jinja2, as in section 3 | Building the web page |
 | Whether to include a Salesforce demo | If included, build it after the practice API works | Planning the build |
-| Licence | MIT | Making the repository public |
+| Licence | AGPL-3.0 | Making the repository public |
