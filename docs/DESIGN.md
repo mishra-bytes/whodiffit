@@ -87,7 +87,7 @@ All colours are tokens that begin with `--wd-`, at the top of `app.css`. There i
 - Only typefaces that are already on the computer. The page loads nothing from outside.
 - The text of a case is at most 1,080 px wide, and a sentence at most 80 characters.
 - At 900 px and below, the sections become a row above the case, and each row of a table becomes a small block. The page never scrolls sideways.
-- Only the sign of a running case moves, and it stands still if the computer asks for less movement. Views, filters and sections change at once.
+- Only the sign of a running case moves, and it stands still if the computer asks for less movement. Views, filters and sections change at once. While the main page scrolls, the row or card under the mouse is not marked.
 
 ## 7. For everyone
 
