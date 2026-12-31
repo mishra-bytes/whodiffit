@@ -172,6 +172,23 @@ def test_a_manual_change_is_really_made_and_undone(tmp_path):
     assert not [each for each in asked if each["method"] == "PUT" and "price_list" in each["path"]]
 
 
+def test_a_manual_change_that_names_the_customer_is_made_and_undone(tmp_path):
+    """whodiffit hides the ID in its question, and the scoring program must still know it."""
+    texts = ["cust-4001", "cust-4001", "cust-4002", "cust-4002"] * 2  # to do and to undo, twice
+    named = changed_case(
+        tmp_path / "changed",
+        case_named(4),
+        *(("Open the admin page", f"For {customer}, open the admin page") for customer in texts),
+    )
+    (tmp_path / "run").mkdir()
+    record = run_once(named, 2, 1, None, tmp_path / "run", **quick())
+    assert record.score["correct_diagnosis"] and record.score["verified"] == 1
+    with own_database(tmp_path / "run") as database:
+        by_user = [row for row in database.select("changes") if row["made_by"] == "user"]
+        assert "[CUSTOMER_B_ID]" in "".join(row["undo_steps"].text for row in by_user)
+    assert by_user and {row["state"] for row in by_user} == {"restored"}
+
+
 @pytest.mark.covers("SE-22")
 def test_a_scoring_run_never_uses_the_database_of_the_user(tmp_path, empty_home_folder):
     run_once(case_named(1), 2, 1, None, tmp_path, **quick())
