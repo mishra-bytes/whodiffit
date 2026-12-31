@@ -296,4 +296,8 @@ Technical support engineers and developers who work with API integrations.
 
 ## Licence
 
-[MIT](LICENSE)
+Copyright (c) 2026 Aditya Mishra
+
+`whodiffit` is under the [GNU Affero General Public License, version 3 only](LICENSE) (AGPL-3.0).
+
+For a commercial licence without the AGPL's conditions, contact me through my [GitHub profile](https://github.com/mishra-bytes).
