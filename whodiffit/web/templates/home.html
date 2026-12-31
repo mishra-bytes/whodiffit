@@ -5,6 +5,7 @@
 {{ mark() }}
 <div class="find"><label class="sr" for="find">Search cases</label>{{ icon("find") }}<input id="find" type="search" placeholder="Search cases" autocomplete="off"></div>
 <div class="picks" role="group" aria-label="Filter">
+<button type="button" class="chosen" data-any-error hidden><span class="sr">Remove the filter </span><span id="chosen"></span>{{ icon("cross", 12) }}</button>
 {% call pick("cause", "Cause") %}<option value="">Any cause</option>{% endcall %}
 {% call pick("time", "Time") %}<option value="">Any time</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>{% endcall %}
 </div>
@@ -33,7 +34,7 @@
 </div>
 <div class="list">
 <table class="table reports">
-<thead><tr><th scope="col">ID</th><th scope="col">Case</th><th scope="col">Error</th><th scope="col">Cause</th><th scope="col">Result</th><th scope="col">When</th></tr></thead>
+<thead><tr><th scope="col">ID</th><th scope="col">Case</th><th scope="col"><span class="column">Error{{ icon("filter", 14) }}<select id="error" aria-label="Filter by error" autocomplete="off"><option value="">Any error</option></select></span></th><th scope="col">Cause</th><th scope="col">Result</th><th scope="col">When</th></tr></thead>
 <tbody>
 {% for case in cases %}
 <tr data-status="{{ case.status }}" data-case="{{ case.id }}">

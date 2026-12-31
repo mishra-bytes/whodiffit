@@ -14,12 +14,13 @@
   // Home. The address keeps the view and the search: /?show=proven&q=orders
   const pressed = name => one(`[data-${name}][aria-pressed=true]`)?.dataset[name] || '';
   const press = (name, value) => all(`[data-${name}][aria-pressed]`).forEach(b => { b.ariaPressed = b.dataset[name] === value; });
-  const size = one('#size'), pager = one('.pager'), cause = one('#cause'), time = one('#time');
+  const size = one('#size'), pager = one('.pager'), cause = one('#cause'), time = one('#time'), error = one('#error');
+  const text = (s, row) => one(s, row).textContent.replace(/\s+/g, ' ').trim();
   // Each case has a row in the list and a card on the board. Both are found by the words of the row.
   const cards = new Map(all('.ticket').map(card => [card.dataset.case, card]));
   const cases = all('tr[data-status]').map(row => ({
     row, card: cards.get(row.dataset.case), status: row.dataset.status, words: row.textContent.toLowerCase(),
-    cause: one('.cause', row).textContent.replace(/\s+/g, ' ').trim(), when: Date.parse(one('time', row).dateTime),
+    cause: text('.cause', row), error: text('.error', row), when: Date.parse(one('time', row).dateTime),
   }));
   // The causes and reasons in the list, under their status. What a running case tests now is not one of them.
   if (cause) all('.shows [data-show]').filter(b => !['', 'running'].includes(b.dataset.show)).forEach(b => {
@@ -30,12 +31,14 @@
     group.append(...[...names].sort().map(name => new Option(name)));
     cause.append(group);
   });
+  if (error) error.append(...[...new Set(cases.map(c => c.error).filter(Boolean))].sort().map(name => new Option(name)));
   const since = days => days === 'today' ? new Date().setHours(0, 0, 0, 0) : days ? Date.now() - days * 864e5 : 0;
   let page = 1;
   const update = (to = 1) => {
     const word = find.value.trim().toLowerCase(), board = pressed('view') === 'board', show = pressed('show');
     const from = since(time.value);
-    const hits = cases.filter(c => c.words.includes(word) && (!cause.value || c.cause === cause.value) && c.when >= from);
+    const hits = cases.filter(c => c.words.includes(word) && c.when >= from
+      && (!cause.value || c.cause === cause.value) && (!error.value || c.error === error.value));
     // A chosen status filters the list only. The board already has a column for each.
     const fits = hits.filter(c => board || !show || c.status === show), n = fits.length;
     const last = Math.max(1, Math.ceil(n / size.value));
@@ -60,7 +63,9 @@
     one('.list').hidden = board || !n;
     one('.board').hidden = !board || !n;
     one('#none').hidden = n > 0;
-    one('[data-clear]').hidden = !word && !cause.value && !time.value;
+    one('[data-clear]').hidden = !word && !cause.value && !time.value && !error.value;
+    one('[data-any-error]').hidden = !error.value;  // the board has no heading that shows it
+    one('#chosen').textContent = error.value;
     const total = n === 1 ? '1 case' : n + ' cases';
     one('#count').textContent = board || last === 1 ? total : `${start + 1} to ${end} of ${total}`;
     if (!live) return;
@@ -69,11 +74,13 @@
     if (show) q.set('show', show);
     if (word) q.set('q', find.value.trim());
     if (time.value) q.set('time', time.value);
-    if (cause.value) q.set('cause', 'chosen');  // text of a case does not go into an address
+    // Text of a case does not go into an address.
+    if (cause.value) q.set('cause', 'chosen');
+    if (error.value) q.set('error', 'chosen');
     if (size.selectedIndex) q.set('size', size.value);
     if (page > 1 && !board) q.set('page', page);
     const query = q.size ? '?' + q : '';
-    try { history.replaceState(null, '', location.pathname + query); sessionStorage.setItem('wd-cases', query); sessionStorage.setItem('wd-cause', cause.value); } catch { /* opened as a file */ }
+    try { history.replaceState(null, '', location.pathname + query); sessionStorage.setItem('wd-cases', query); sessionStorage.setItem('wd-cause', cause.value); sessionStorage.setItem('wd-error', error.value); } catch { /* opened as a file */ }
   };
   if (find) {
     let open = 1;
@@ -85,7 +92,10 @@
       const choose = (list, value) => { list.selectedIndex = Math.max(0, [...list.options].findIndex(o => o.value === value)); };
       choose(size, q.get('size'));
       choose(time, q.get('time'));
-      if (q.has('cause')) try { choose(cause, sessionStorage.getItem('wd-cause')); } catch { /* storage is off */ }
+      try {
+        if (q.has('cause')) choose(cause, sessionStorage.getItem('wd-cause'));
+        if (q.has('error')) choose(error, sessionStorage.getItem('wd-error'));
+      } catch { /* storage is off */ }
       open = parseInt(q.get('page')) || 1;
     }
     update(open);
@@ -96,7 +106,7 @@
       addEventListener('pagehide', () => sessionStorage.setItem('wd-top', scrollY));
     } catch { /* storage is off */ }
     find.addEventListener('input', () => update());
-    [size, cause, time].forEach(list => list.addEventListener('change', () => update()));
+    [size, cause, time, error].forEach(list => list.addEventListener('change', () => update()));
     // While the page scrolls, the row under the mouse is not marked. A click still works.
     let rest;
     addEventListener('scroll', () => {
@@ -160,7 +170,8 @@
     const skip = e.target.closest('[data-skip]');
     if (skip) { e.preventDefault(); return one('main', skip.parentNode).focus(); }
     if (live && e.target.closest('[data-back]')) try { sessionStorage.setItem('wd-back', '1'); } catch { /* storage is off */ }
-    if (e.target.closest('[data-clear]')) { find.value = cause.value = time.value = ''; update(); return find.focus(); }
+    if (e.target.closest('[data-clear]')) { find.value = cause.value = time.value = error.value = ''; update(); return find.focus(); }
+    if (e.target.closest('[data-any-error]')) { error.value = ''; update(); return find.focus(); }
     const next = e.target.closest('[data-more]');
     if (next) {
       const k = next.dataset.more, shown = all('.ticket', next.parentNode).filter(x => !x.hidden);
