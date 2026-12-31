@@ -7,7 +7,7 @@ import pytest
 from settings_api import SettingsApi, settings_case
 from started_case import StartedCase
 from table_api import with_headers
-from test_web import P, Seen, T, solve, table_case, web_page
+from test_web import TOKEN, P, Seen, T, solve, table_case, web_page
 
 from whodiffit.db import open_database, open_to_read
 from whodiffit.investigation import investigate
@@ -43,6 +43,19 @@ def test_a_proven_case(tmp_path, database):
     (line,) = lines_of(database)
     assert line["name"] == "Orders are refused for the second shop"
     assert line["error"] == "403 permission_missing"
+
+
+def test_the_list_checks_the_rules_that_it_shows(tmp_path, database):
+    """It reads only a few of them, and a secret in these is still left out."""
+    solve(table_case(tmp_path / "case", database, "a"))
+    (case,) = database.select("cases")
+    rules = rules_of(case)
+    assert rules_of(case, "failure", "no such rule") == {"failure": rules["failure"]}
+    rules["failure"]["body"] = {"token": "made-up-word", "code": f"see {TOKEN}"}
+    database.update("cases", 1, rules_json=Hidden(json.dumps(rules)))
+    (line,) = lines_of(database)
+    assert line["error"].startswith("403 ")
+    assert TOKEN not in line["error"] and "made-up-word" not in line["error"]
 
 
 def test_a_proven_pair_names_both_and_the_smallest_cause_wins(tmp_path, database):
