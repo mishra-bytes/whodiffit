@@ -61,14 +61,14 @@ A failure here is always the same one: status 403 with the code `permission_miss
 
 ## With or without AI
 
-- **Without AI (`--no-ai`)** is free and faster. It needs no API key, and sends nothing to an AI model.
-- **With the AI agent**, a correct cause was proven in more of the provable cases: 93.8%, against 77.1% without AI. It took about twice as long, and the AI cost less than half a cent for each case on average. Its lead in correct diagnoses, proven or not, is not clear.
+- **Without AI (`--no-ai`)** has no AI cost and is faster on average. It needs no key of an AI provider, and sends nothing to an AI model.
+- **With the AI agent**, a correct cause was proven more often: in 135 of 144 runs of the provable cases (93.8%), against 111 of 144 (77.1%) without AI. It took about twice as long, and the AI cost less than half a cent for each case on average. Its lead in correct diagnoses, proven or not, is not clear.
 
 These numbers come from [56 made-up cases](#how-well-it-works).
 
 ## Try it with a sample case
 
-You need [uv](https://docs.astral.sh/uv/) and macOS or Linux. Nothing here leaves your computer, and every credential is made up.
+You need [uv](https://docs.astral.sh/uv/) and macOS or Linux. Clone or download this project, and open both terminals in its folder. Only the installation needs the internet, for Python and the packages. The sample case sends requests only to the practice API on your computer, and every credential is made up.
 
 1. In one terminal, install the packages and start the practice API. It prints its port and keeps running until you press Ctrl-C.
 
@@ -124,7 +124,7 @@ Delete the sample's files in `logs/` and `docs/`, or put your own there. Then ru
 
 ## With the AI agent
 
-This part costs money. A case stops before the AI use that whodiffit measures can cost more than $2. You can change this limit in `case.toml`, and it is not a promise about the bill of the provider. With the made-up cases, a case cost half a cent or less on average, and none cost much more than one cent. Set `ANTHROPIC_API_KEY` to a key of the Anthropic API and leave out `--no-ai`. Before anything is sent to the AI model, `whodiffit` hides the secrets, shows you what it would send, and asks you.
+This part costs money. A case stops before the AI use that whodiffit measures can cost more than $2. You can change this limit in `case.toml`, and it is not a promise about the bill of the provider. With the made-up cases, a case cost half a cent or less on average, and none cost much more than one cent. Set `ANTHROPIC_API_KEY` to a key of the Anthropic API and leave out `--no-ai`. Before the first AI call, `whodiffit` hides the secrets that it recognises, offers to show you the text from your files, and asks you for each kind of data. New replies of your API are sent too, if you allow it. They cannot be shown before, because they do not exist yet.
 
 If you have finished cases with the same API, endpoint, status and error code, `whodiffit` asks whether the agent may see them. This is off unless you say yes, because an old case can hold data of another customer. You see the newest five by name and date, can read what would be sent, and choose each one. An old case is only a hint. It never proves anything.
 
@@ -137,7 +137,7 @@ If you have finished cases with the same API, endpoint, status and error code, `
 
 ## Updating
 
-Get the new version, and run `uv sync --locked` again. If the form of the saved cases has changed, the next `run` or `restore` upgrades them. It first saves a copy next to them in `~/.whodiffit` and tells you its name. If the upgrade fails, nothing is changed. An older version refuses cases that a newer one has saved.
+Get the new version, and run `uv sync --locked` again. If the form of the saved cases has changed, the next `run` or `restore` upgrades them. It first saves a copy next to them in `~/.whodiffit` and tells you its name. If the upgrade fails, nothing is changed. After such an upgrade, an older version refuses to open the cases.
 
 ## Reporting a security problem
 
@@ -177,7 +177,7 @@ The code, the agent's instructions, the model and the rules were fixed first (co
 | --- | --- | --- | --- |
 | **Correct diagnosis** | 125 runs, 74.4% (66.1 to 82.1) | 138 runs, 82.1% (73.2 to 91.1) | 146 runs, 86.9% (79.8 to 93.5) |
 | Correct repair | 115 runs, 68.5% (60.1 to 77.4) | 123 runs, 73.2% (62.5 to 83.9) | 138 runs, 82.1% (75.6 to 87.5) |
-| Provable cases with a correct Verified finding | cannot verify | 77.1% (66.7 to 87.5) | 93.8% (87.5 to 98.6) |
+| Runs of provable cases with a correct Verified finding | cannot verify | 77.1% (66.7 to 87.5) | 93.8% (87.5 to 98.6) |
 | Requests to the tested API, average | 28 (24 to 33) | 176 (150 to 205) | 201 (165 to 238) |
 | Time, average | 31 s (22 to 40) | 92 s (57 to 131) | 179 s (117 to 245) |
 | Cost of the AI, average | $0.0009 (0.0008 to 0.0009) | none | $0.0037 (0.0034 to 0.0041) |
@@ -187,7 +187,7 @@ The code, the agent's instructions, the model and the rules were fixed first (co
 | --- | --- | --- |
 | **Correct diagnosis** | +12.5 (4.8 to 20.2) | +4.8 (−3.6 to 13.1), **not clear** |
 | Correct repair | +13.7 (4.8 to 22.6) | +8.9 (0.0 to 18.5), not clear |
-| Provable cases with a correct Verified finding | cannot be compared | +16.7 (6.9 to 27.1) |
+| Runs of provable cases with a correct Verified finding | cannot be compared | +16.7 (6.9 to 27.1) |
 
 A range that includes zero shows no clear difference. The three runs of a case are averaged first, because repeats of one case are not new evidence. For each range, the cases were drawn again at random 10,000 times.
 
@@ -197,7 +197,7 @@ A range that includes zero shows no clear difference. The three runs of a case a
 | --- | --- | --- | --- |
 | Correct diagnosis | 125 runs, 74.4% (66.1 to 82.1) | 108 runs, 64.3% (51.8 to 76.8) | 135 runs, 80.4% (71.4 to 88.7) |
 | Correct repair | 115 runs, 68.5% (60.1 to 77.4) | 105 runs, 62.5% (50.0 to 75.0) | 129 runs, 76.8% (69.0 to 83.9) |
-| Provable cases with a correct Verified finding | cannot verify | 56.2% (41.7 to 70.8) | 65.3% (52.1 to 77.8) |
+| Runs of provable cases with a correct Verified finding | cannot verify | 56.2% (41.7 to 70.8) | 65.3% (52.1 to 77.8) |
 | Lead of the agent in correct diagnosis, in points | +6.0 (−4.2 to 15.5) | +16.1 (3.6 to 28.6) | |
 
 **What was labelled Verified, corrected result.** A change is wrongly labelled Verified if it does not really repair the failing setup and break the working one. Extra settings do **not** count as a mistake by this rule, so they are shown too. One run can hold several Verified changes, because whodiffit tries to make a proven change smaller.
@@ -214,7 +214,7 @@ A range that includes zero shows no clear difference. The three runs of a case a
 
 In the agent's runs, the agent itself named a cause that was correctly Verified in 134 runs, and the search that it can start found it in 1 run. In the other 33 runs nothing was Verified. 24 of these belong to cases that cannot be proven.
 
-**Correct diagnosis for each kind of fault, corrected result.** With eight cases each, these are only examples and not firm results.
+**Correct diagnosis for each kind of fault, corrected result.** With eight cases each, these are only examples and not firm results. The [averages with their ranges](evaluation/results/kinds.md) are in the full results.
 
 | 24 runs each | One AI prompt | Search without AI | AI agent |
 | --- | --- | --- | --- |
@@ -230,7 +230,7 @@ In the agent's runs, the agent itself named a cause that was correctly Verified 
 
 - Its lead over the search in correct diagnoses can be chance.
 - It took almost twice as long as the search, and it costs money.
-- It did not clearly save requests. In the 37 cases in which both proved a right cause, it sent 5.5% fewer (95% range: 11.7% more to 19.3% fewer).
+- It did not clearly save requests. In the 37 cases in which both proved a right cause at least once, it sent 5.5% fewer (95% range: 11.7% more to 19.3% fewer). This counts only the runs that proved one.
 - In the cases that cannot be proven, it more often suspected a wrong cause than the search. It never called one proven.
 
 **What 56 cases can show**
