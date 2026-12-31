@@ -288,10 +288,6 @@ time{font-variant-numeric:tabular-nums}
 /* pressed feedback */
 .wd :is(.btn,.nav,.more,.switch button,.strip button):active{opacity:.72}
 .wd .ticket:has(.name:active),.wd .reports tr:has(.name:active){background:var(--wd-pick)}
-/* names glide between the list and the board */
-::view-transition-old(*),::view-transition-new(*){width:auto;height:auto}
-::view-transition-group(*){animation-duration:.28s;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
-@media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 @media(min-width:901px){.reports tbody .error{min-width:176px}.reports tbody .cause{min-width:200px}}
 @media(min-width:901px) and (max-width:1160px){.reports .error,.reports thead th:nth-child(3){display:none}.strip{gap:22px}}
 @media(max-width:900px){

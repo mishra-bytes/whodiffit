@@ -503,6 +503,16 @@ def test_the_scripts_only_add_text(name):
         assert word not in script.text, word
 
 
+def test_only_the_sign_of_a_running_case_moves():
+    """The list and the board change at once, and a click is never lost in an animation."""
+    with web_page() as page:
+        style = page.get("/static/app.css").text
+        scripts = page.get("/static/app.js").text + page.get("/static/live.js").text
+    assert re.findall(r"@keyframes (\w+)", style) == ["spin", "beat"]
+    assert "transition" not in style and "ransition" not in scripts
+    assert "animate(" not in scripts
+
+
 def test_new_steps_can_be_read_while_the_agent_works(tmp_path, database):
     """A call that still waits for its answer is not a step yet."""
     api = table_case(tmp_path / "case", database, "ab")
