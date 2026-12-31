@@ -221,9 +221,10 @@ def test_the_page_loads_only_its_own_files(tmp_path, database):
                 assert not [name for name in values if name.startswith("on") or name == "style"]
                 for name in ("href", "src"):
                     assert re.match(r"/(?!/)", values.get(name, "/")), values
-        style = page.get("/static/page.css")
-        assert style.headers["Content-Type"].startswith("text/css")
-        assert "url(" not in style.text and "@import" not in style.text
+        for name in ("app.css", "page.css"):
+            style = page.get(f"/static/{name}")
+            assert style.headers["Content-Type"].startswith("text/css")
+            assert "url(" not in style.text and "@import" not in style.text
 
 
 # --- Text that is not trusted, and secrets
@@ -474,12 +475,17 @@ def test_only_a_case_without_a_report_updates_itself(tmp_path, database):
         seen = Seen(page.get("/cases/2").text)
         scripts = [values for tag, values in seen.elements if tag == "script"]
         assert scripts == [{"src": "/static/page.js", "defer": None}]
-        script = page.get("/static/page.js")
+
+
+@pytest.mark.parametrize("name", ["app.js", "page.js"])
+def test_the_scripts_only_add_text(name):
+    with web_page() as page:
+        script = page.get(f"/static/{name}")
     assert script.headers["Content-Type"].startswith("text/javascript")
-    # What it adds is text. None of these would make elements out of a text.
-    for name in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "DOMParser",
+    # None of these is there, because they would make elements out of a text.
+    for word in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "DOMParser",
                  "eval", "Function(", "setAttribute", "ContextualFragment", "http"):  # fmt: skip
-        assert name not in script.text, name
+        assert word not in script.text, word
 
 
 def test_new_steps_can_be_read_while_the_agent_works(tmp_path, database):

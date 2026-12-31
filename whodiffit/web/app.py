@@ -38,7 +38,12 @@ HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
 }
-STATIC = {"page.css": "text/css", "page.js": "text/javascript"}
+STATIC = {
+    "app.css": "text/css",
+    "app.js": "text/javascript",
+    "page.css": "text/css",
+    "page.js": "text/javascript",
+}
 
 type CaseNumber = Annotated[int, InAddress(ge=1, le=MOST)]
 type StepNumber = Annotated[int, Query(ge=0, le=MOST)]
