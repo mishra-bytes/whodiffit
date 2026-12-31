@@ -1,9 +1,14 @@
 {% extends "frame.html" %}
-{% from "macros.html" import icon, mark, state, words %}
+{% from "macros.html" import column, icon, mark, pick, state, words %}
 {% block title %}Cases{% endblock %}
 {% block bar %}
 {{ mark() }}
 <div class="find"><label class="sr" for="find">Search cases</label>{{ icon("find") }}<input id="find" type="search" placeholder="Search cases" autocomplete="off"></div>
+<div class="picks" role="group" aria-label="Filters that are on">
+{% for name in ("error", "cause", "time") %}
+<button type="button" class="chosen" data-any="{{ name }}" hidden><span class="sr">Remove the filter </span><span class="value"></span>{{ icon("cross", 12) }}</button>
+{% endfor %}
+</div>
 <div class="switch" role="group" aria-label="View">
 <button type="button" data-view="list" aria-pressed="true">{{ icon("list", 14) }}List</button>
 <button type="button" data-view="board" aria-pressed="false">{{ icon("board", 14) }}Board</button>
@@ -13,15 +18,23 @@
 <main class="home" id="main" tabindex="-1">
 <h1 class="sr">Cases</h1>
 <p id="count" class="sr" role="status" aria-atomic="true">{{ cases | length }} {{ "case" if cases | length == 1 else "cases" }}</p>
-<div class="strip" role="group" aria-label="Show only">
+<div class="strip">
+<div class="shows" role="group" aria-label="Show only">
 <button type="button" data-show="" aria-pressed="true">All<span class="n" data-count="">{{ cases | length }}</span></button>
 {% for name, (kind, word) in statuses.items() %}
 <button type="button" data-show="{{ name }}" aria-pressed="false">{{ state(kind, word, is_heading=true) }}<span class="n" data-count="{{ name }}">{{ cases | selectattr("status", "equalto", name) | list | length }}</span></button>
 {% endfor %}
 </div>
+<div class="pager" role="group" aria-label="Pages" hidden>
+{% call pick("size", "Cases on a page") %}<option value="25">Show 25</option><option value="50">Show 50</option><option value="100">Show 100</option>{% endcall %}
+<span class="range"></span>
+<button type="button" data-turn="-1" aria-label="Previous page">{{ icon("back") }}</button>
+<button type="button" data-turn="1" aria-label="Next page">{{ icon("next") }}</button>
+</div>
+</div>
 <div class="list">
 <table class="table reports">
-<thead><tr><th scope="col">ID</th><th scope="col">Case</th><th scope="col">Error</th><th scope="col">Cause</th><th scope="col">Result</th><th scope="col">When</th></tr></thead>
+<thead><tr><th scope="col">ID</th><th scope="col">Case</th><th scope="col">{% call column("error", "Error") %}<option value="">Any error</option>{% endcall %}</th><th scope="col">{% call column("cause", "Cause") %}<option value="">Any cause</option>{% endcall %}</th><th scope="col">Result</th><th scope="col">{% call column("time", "When") %}<option value="">Any time</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>{% endcall %}</th></tr></thead>
 <tbody>
 {% for case in cases %}
 <tr data-status="{{ case.status }}" data-case="{{ case.id }}">
@@ -54,6 +67,6 @@
 </section>
 {% endfor %}
 </div>
-<div id="none" hidden><p class="muted">No matching cases.</p><button type="button" class="btn" data-clear>Clear search</button></div>
+<div id="none" hidden><p class="muted">No matching cases.</p><button type="button" class="btn" data-clear>Clear search and filters</button></div>
 </main>
 {% endblock %}

@@ -14,14 +14,44 @@
   // Home. The address keeps the view and the search: /?show=proven&q=orders
   const pressed = name => one(`[data-${name}][aria-pressed=true]`)?.dataset[name] || '';
   const press = (name, value) => all(`[data-${name}][aria-pressed]`).forEach(b => { b.ariaPressed = b.dataset[name] === value; });
-  const update = () => {
+  const size = one('#size'), pager = one('.pager'), cause = one('#cause'), time = one('#time'), error = one('#error');
+  const filters = [error, cause, time];
+  const text = (s, row) => one(s, row).textContent.replace(/\s+/g, ' ').trim();
+  // Each case has a row in the list and a card on the board. Both are found by the words of the row.
+  const cards = new Map(all('.ticket').map(card => [card.dataset.case, card]));
+  const cases = all('tr[data-status]').map(row => ({
+    row, card: cards.get(row.dataset.case), status: row.dataset.status, words: row.textContent.toLowerCase(),
+    cause: text('.cause', row), error: text('.error', row), when: Date.parse(one('time', row).dateTime),
+  }));
+  // The causes and reasons in the list, under their status. What a running case tests now is not one of them.
+  if (cause) all('.shows [data-show]').filter(b => !['', 'running'].includes(b.dataset.show)).forEach(b => {
+    const names = new Set(cases.filter(c => c.status === b.dataset.show && c.cause).map(c => c.cause));
+    if (!names.size) return;
+    const group = document.createElement('optgroup');
+    group.label = one('.state', b).textContent.trim();
+    group.append(...[...names].sort().map(name => new Option(name)));
+    cause.append(group);
+  });
+  if (error) error.append(...[...new Set(cases.map(c => c.error).filter(Boolean))].sort().map(name => new Option(name)));
+  const since = days => days === 'today' ? new Date().setHours(0, 0, 0, 0) : days ? Date.now() - days * 864e5 : 0;
+  let page = 1;
+  const update = (to = 1) => {
     const word = find.value.trim().toLowerCase(), board = pressed('view') === 'board', show = pressed('show');
+    const from = since(time.value);
+    const hits = cases.filter(c => c.words.includes(word) && c.when >= from
+      && (!cause.value || c.cause === cause.value) && (!error.value || c.error === error.value));
     // A chosen status filters the list only. The board already has a column for each.
-    const found = x => x.textContent.toLowerCase().includes(word);
-    const fits = x => board || !show || x.dataset.status === show;
-    const rows = all('tr[data-status]'), hits = rows.filter(found), n = hits.filter(fits).length;
-    [...rows, ...all('.ticket')].forEach(x => { x.hidden = !found(x) || !fits(x); });
-    all('[data-count]').forEach(c => { c.textContent = hits.filter(r => !c.dataset.count || r.dataset.status === c.dataset.count).length; });
+    const fits = hits.filter(c => board || !show || c.status === show), n = fits.length;
+    const last = Math.max(1, Math.ceil(n / size.value));
+    page = Math.min(Math.max(1, to), last);
+    const start = (page - 1) * size.value, end = Math.min(n, page * size.value);
+    const listed = new Set(fits.slice(start, end)), found = new Set(hits);
+    cases.forEach(c => { c.row.hidden = !listed.has(c); c.card.hidden = !found.has(c); });
+    all('[data-count]').forEach(x => { x.textContent = hits.filter(c => !x.dataset.count || c.status === x.dataset.count).length; });
+    pager.hidden = n <= size.options[0].value;  // one short page needs no buttons
+    one('.range').textContent = `${start + 1}–${end} of ${n}`;
+    one('[data-turn="-1"]').disabled = page === 1;
+    one('[data-turn="1"]').disabled = page === last;
     all('[data-lane]').forEach(l => {
       const k = l.dataset.lane, cards = all('.ticket', l).filter(x => !x.hidden);
       const limit = FIRST + (more[k] || 0), rest = cards.length - limit, button = one('[data-more]', l);
@@ -34,31 +64,54 @@
     one('.list').hidden = board || !n;
     one('.board').hidden = !board || !n;
     one('#none').hidden = n > 0;
-    one('[data-clear]').hidden = !word;
-    one('#count').textContent = n === 1 ? '1 case' : n + ' cases';
+    one('[data-clear]').hidden = !word && !filters.some(f => f.value);
+    // The board has no headings, so what is chosen also stands beside the search.
+    filters.forEach(f => {
+      const chosen = one(`[data-any=${f.id}]`);
+      chosen.hidden = !f.value;
+      one('.value', chosen).textContent = f.selectedOptions[0].textContent;
+    });
+    const total = n === 1 ? '1 case' : n + ' cases';
+    one('#count').textContent = board || last === 1 ? total : `${start + 1} to ${end} of ${total}`;
     if (!live) return;
     const q = new URLSearchParams();
     if (board) q.set('view', 'board');
     if (show) q.set('show', show);
     if (word) q.set('q', find.value.trim());
+    if (time.value) q.set('time', time.value);
+    // Text of a case does not go into an address.
+    if (cause.value) q.set('cause', 'chosen');
+    if (error.value) q.set('error', 'chosen');
+    if (size.selectedIndex) q.set('size', size.value);
+    if (page > 1 && !board) q.set('page', page);
     const query = q.size ? '?' + q : '';
-    try { history.replaceState(null, '', location.pathname + query); sessionStorage.setItem('wd-cases', query); } catch { /* opened as a file */ }
+    try { history.replaceState(null, '', location.pathname + query); sessionStorage.setItem('wd-cases', query); sessionStorage.setItem('wd-cause', cause.value); sessionStorage.setItem('wd-error', error.value); } catch { /* opened as a file */ }
   };
   if (find) {
+    let open = 1;
     if (live) {
       const q = new URLSearchParams(location.search), show = q.get('show');
       press('view', q.get('view') === 'board' ? 'board' : 'list');
       press('show', all('.strip [data-show]').some(b => b.dataset.show === show) ? show : '');
       find.value = q.get('q') || '';
+      const choose = (list, value) => { list.selectedIndex = Math.max(0, [...list.options].findIndex(o => o.value === value)); };
+      choose(size, q.get('size'));
+      choose(time, q.get('time'));
+      try {
+        if (q.has('cause')) choose(cause, sessionStorage.getItem('wd-cause'));
+        if (q.has('error')) choose(error, sessionStorage.getItem('wd-error'));
+      } catch { /* storage is off */ }
+      open = parseInt(q.get('page')) || 1;
     }
-    update();
+    update(open);
     if (live) try {
       // "Back to cases" also returns to the same place on the page.
       if (sessionStorage.getItem('wd-back')) scrollTo(0, +sessionStorage.getItem('wd-top'));
       sessionStorage.removeItem('wd-back');
       addEventListener('pagehide', () => sessionStorage.setItem('wd-top', scrollY));
     } catch { /* storage is off */ }
-    find.addEventListener('input', update);
+    find.addEventListener('input', () => update());
+    [size, ...filters].forEach(list => list.addEventListener('change', () => update()));
     // While the page scrolls, the row under the mouse is not marked. A click still works.
     let rest;
     addEventListener('scroll', () => {
@@ -113,10 +166,23 @@
     if (view) { press('view', view.dataset.view); return update(); }
     const show = e.target.closest('[data-show]');
     if (show) { press('show', show.dataset.show); return update(); }
+    const turn = e.target.closest('[data-turn]');
+    if (turn) {
+      update(page + +turn.dataset.turn);
+      if (turn.disabled) all('[data-turn]').find(b => b !== turn).focus({ preventScroll: true });
+      return scrollTo(0, Math.min(scrollY, one('main').offsetTop));  // the new rows start under the heading
+    }
     const skip = e.target.closest('[data-skip]');
     if (skip) { e.preventDefault(); return one('main', skip.parentNode).focus(); }
     if (live && e.target.closest('[data-back]')) try { sessionStorage.setItem('wd-back', '1'); } catch { /* storage is off */ }
-    if (e.target.closest('[data-clear]')) { find.value = ''; update(); return find.focus(); }
+    if (e.target.closest('[data-clear]')) { [find, ...filters].forEach(x => { x.value = ''; }); update(); return find.focus(); }
+    const any = e.target.closest('[data-any]');
+    if (any) {
+      const filter = one('#' + any.dataset.any);
+      filter.value = '';
+      update();
+      return (filter.offsetParent ? filter : find).focus({ preventScroll: true });
+    }
     const next = e.target.closest('[data-more]');
     if (next) {
       const k = next.dataset.more, shown = all('.ticket', next.parentNode).filter(x => !x.hidden);

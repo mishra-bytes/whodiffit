@@ -5,8 +5,9 @@ It only reads what is saved. Labels come from the saved causes, and are never wo
 
 import json
 from datetime import datetime
-from http import HTTPStatus
 from typing import Any
+
+from fastapi import HTTPException
 
 from whodiffit.db import Database
 from whodiffit.redact import Hidden, check_saved, without_secrets
@@ -76,8 +77,7 @@ def status_words(status: int | None) -> str:
     """Such as `200 OK`. An API can send a number that has no name."""
     if status is None:
         return "no reply"
-    known = status in HTTPStatus._value2member_map_
-    return f"{status} {HTTPStatus(status).phrase}" if known else str(status)
+    return f"{status} {HTTPException(status).detail}".rstrip()
 
 
 # --- What is happening, and how it ended
