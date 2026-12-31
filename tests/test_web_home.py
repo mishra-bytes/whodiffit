@@ -209,6 +209,18 @@ def test_the_page_holds_every_case_twice_with_the_right_numbers(tmp_path, databa
     assert lanes == list(STATUSES)
 
 
+def test_the_list_has_pages_that_wait_for_the_script(tmp_path, database):
+    """Without the script, the buttons stay hidden and every case is in the list."""
+    solve(table_case(tmp_path / "case", database, "a"))
+    with web_page() as page:
+        seen = Seen(page.get("/").text)
+    (pager,) = [v for _, v in seen.elements if v.get("class") == "pager"]
+    assert "hidden" in pager
+    assert [v["value"] for tag, v in seen.elements if tag == "option"] == ["25", "50", "100"]
+    assert [v["data-turn"] for _, v in seen.elements if "data-turn" in v] == ["-1", "1"]
+    assert not [v for tag, v in seen.elements if tag == "tr" and "hidden" in v]
+
+
 def test_times_and_replies_in_words():
     assert re.fullmatch(r"\d{1,2} [A-Z][a-z]{2} 20\d\d, \d\d:\d\d", moment(1.8e9)["text"])
     assert re.fullmatch(r"20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", moment(1.8e9)["iso"])

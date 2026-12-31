@@ -1,5 +1,5 @@
 {% extends "frame.html" %}
-{% from "macros.html" import icon, mark, state, words %}
+{% from "macros.html" import icon, mark, pick, state, words %}
 {% block title %}Cases{% endblock %}
 {% block bar %}
 {{ mark() }}
@@ -13,11 +13,19 @@
 <main class="home" id="main" tabindex="-1">
 <h1 class="sr">Cases</h1>
 <p id="count" class="sr" role="status" aria-atomic="true">{{ cases | length }} {{ "case" if cases | length == 1 else "cases" }}</p>
-<div class="strip" role="group" aria-label="Show only">
+<div class="strip">
+<div class="shows" role="group" aria-label="Show only">
 <button type="button" data-show="" aria-pressed="true">All<span class="n" data-count="">{{ cases | length }}</span></button>
 {% for name, (kind, word) in statuses.items() %}
 <button type="button" data-show="{{ name }}" aria-pressed="false">{{ state(kind, word, is_heading=true) }}<span class="n" data-count="{{ name }}">{{ cases | selectattr("status", "equalto", name) | list | length }}</span></button>
 {% endfor %}
+</div>
+<div class="pager" role="group" aria-label="Pages" hidden>
+{% call pick("size", "Cases on a page") %}<option value="25">Show 25</option><option value="50">Show 50</option><option value="100">Show 100</option>{% endcall %}
+<span class="range"></span>
+<button type="button" data-turn="-1" aria-label="Previous page">{{ icon("back") }}</button>
+<button type="button" data-turn="1" aria-label="Next page">{{ icon("next") }}</button>
+</div>
 </div>
 <div class="list">
 <table class="table reports">

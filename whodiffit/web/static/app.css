@@ -262,10 +262,22 @@ time{font-variant-numeric:tabular-nums}
 .wd .switch button[aria-pressed=true]{background:var(--wd-raised);border-color:var(--wd-line);color:var(--wd-pick-text);font-weight:600}
 /* the list's filter: plain words, the chosen one underlined */
 .strip{position:sticky;top:0;z-index:2;display:flex;gap:28px;padding:0 12px;border-bottom:1px solid var(--wd-line);background:var(--wd-surface)}
-.wd .strip button{display:flex;align-items:center;gap:6px;height:48px;padding:2px 0 0;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--wd-text);font:500 14px/1 var(--wd-sans);white-space:nowrap;cursor:pointer}
-.wd .strip button:hover{color:var(--wd-title);border-color:var(--wd-control)}
-.wd .strip button[aria-pressed=true]{color:var(--wd-title);border-color:var(--wd-brand)}
+.shows{display:contents}
+.wd .shows button{display:flex;align-items:center;gap:6px;height:48px;padding:2px 0 0;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--wd-text);font:500 14px/1 var(--wd-sans);white-space:nowrap;cursor:pointer}
+.wd .shows button:hover{color:var(--wd-title);border-color:var(--wd-control)}
+.wd .shows button[aria-pressed=true]{color:var(--wd-title);border-color:var(--wd-brand)}
 @media(forced-colors:active){.wd :is(.strip button,.switch button)[aria-pressed=true],.wd .nav[aria-selected=true]{outline:3px solid Highlight;outline-offset:-3px}}
+/* the pages of the list */
+.pager{display:flex;align-items:center;gap:4px;margin-left:auto}
+.range{margin:0 8px 0 12px;color:var(--wd-muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wd .pager button{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--wd-title);cursor:pointer}
+.wd .pager button:hover{background:var(--wd-hover)}
+.wd .pager button:disabled{background:none;color:var(--wd-muted);opacity:.45;cursor:default}
+/* a choice from a list */
+.pick{position:relative;display:inline-flex;align-items:center}
+.pick select{height:32px;max-width:200px;padding:0 28px 0 12px;border:1px solid var(--wd-line);border-radius:8px;background:var(--wd-raised);color:var(--wd-text);font:400 13px/1 var(--wd-sans);text-overflow:ellipsis;appearance:none;cursor:pointer}
+.pick select:hover{border-color:var(--wd-control)}
+.pick svg{position:absolute;right:10px;color:var(--wd-muted);pointer-events:none}
 .home .table :is(th,td):first-child{padding-left:12px}.home .table :is(th,td):last-child{padding-right:12px}
 .reports :is(th,td){padding-right:16px}
 .reports .nowrap,.reports .id{white-space:nowrap}
@@ -308,6 +320,13 @@ time{font-variant-numeric:tabular-nums}
   .board{grid-auto-flow:row;grid-auto-columns:auto;gap:24px;padding-top:8px}
   .wd .nav.gap{margin-top:0}.main p{max-width:60ch}
   .wd .back{margin:0 8px 4px}
+}
+@media(min-width:901px) and (max-width:1020px){.range{display:none}}
+/* on a phone the pages stay at hand below the list */
+@media(max-width:900px){
+  .pager:not([hidden]){position:fixed;inset:auto 0 0;z-index:2;padding:4px 16px;border-top:1px solid var(--wd-line);background:var(--wd-surface)}
+  .range{margin-left:auto}.wd .pager button{width:44px;height:44px}.pick select{height:44px;font-size:16px}
+  .home:has(.pager:not([hidden])){padding-bottom:84px}
 }
 @media(max-width:350px){.wd .switch button{padding:0 10px}}
 /* what the design did not show: the saved report, and a link that is a button on a case page */
