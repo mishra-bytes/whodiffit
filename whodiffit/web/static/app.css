@@ -280,12 +280,13 @@ time{font-variant-numeric:tabular-nums}
 .pick svg{position:absolute;right:10px;color:var(--wd-muted);pointer-events:none}
 .home .table :is(th,td):first-child{padding-left:12px}.home .table :is(th,td):last-child{padding-right:12px}
 .reports :is(th,td){padding-right:16px}
-.reports .nowrap,.reports .id{white-space:nowrap}
+.reports .nowrap,.reports .id{white-space:nowrap}.reports :is(.error,.cause){overflow-wrap:anywhere}
 .home .reports thead th{position:sticky;top:47px;z-index:1;padding-top:8px;background:var(--wd-surface)}
 /* the cells share their borders, so a border or a shadow would not stay with the heading */
 .home .reports thead th::after{content:"";position:absolute;inset:auto 0 -1px;height:1px;background:var(--wd-line)}
 .home .name{overflow-wrap:anywhere;scroll-margin:120px 0 16px}
-.reports tbody th{min-width:180px}
+/* the columns keep their places from page to page */
+@media(min-width:901px){.reports{table-layout:fixed}.reports thead th:nth-child(n+5){width:172px}.reports thead th:nth-child(5){width:140px}.reports thead th:first-child{width:112px}}
 .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
 /* a column heading is text, not a button */
 .lane h2 .state,.strip .state{font-weight:inherit;color:inherit}
@@ -305,7 +306,6 @@ time{font-variant-numeric:tabular-nums}
 /* pressed feedback */
 .wd :is(.btn,.nav,.more,.switch button,.strip button):active{opacity:.72}
 .wd .ticket:has(.name:active),.wd .reports tr:has(.name:active){background:var(--wd-pick)}
-@media(min-width:901px){.reports tbody .error{min-width:176px}.reports tbody .cause{min-width:200px}}
 @media(min-width:901px) and (max-width:1160px){.reports .error,.reports thead th:nth-child(3){display:none}.strip{gap:22px}}
 @media(max-width:900px){
   .home{padding:0 16px 32px}
@@ -316,7 +316,7 @@ time{font-variant-numeric:tabular-nums}
 .lane h2{position:static;height:44px;padding:0}
   .home .table tr,.home .table :is(th,td):first-child{padding-left:0;padding-right:0}
   .home .strip+.list tbody tr:first-child{border-top:0}
-  .home .name{font-size:16px}.reports tbody th{min-width:0}
+  .home .name{font-size:16px}
   .board{grid-auto-flow:row;grid-auto-columns:auto;gap:24px;padding-top:8px}
   .wd .nav.gap{margin-top:0}.main p{max-width:60ch}
   .wd .back{margin:0 8px 4px}
