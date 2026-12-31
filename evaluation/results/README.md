@@ -14,8 +14,9 @@
 
 - [`corrected/`](corrected/report.md): the result that counts. The 82 repeated runs replace the first ones.
 - [`original/`](original/report.md): the first result, with the mistake described below. It is kept unchanged.
-- In both: `report.md` has all measures and every case, `verified.md` sorts what was labelled Verified, and `group-a.md` and `group-b.md` show the two halves of the cases.
-- `runs-original.jsonl.gz` and `runs-repeated.jsonl.gz`: every run with its score, its report, all saved steps of the AI and all changes, one run on each line. `gunzip -c runs-original.jsonl.gz` shows them. The single requests to the practice API are not included. In one error message, the path of a folder on the computer was left out.
+- In both: `report.md` has the measures and every case, `verified.md` sorts what was labelled Verified, and `group-a.md` and `group-b.md` show the two halves of the cases.
+- [`kinds.md`](kinds.md): the correct diagnoses for each kind of fault with their 95% ranges, which the reports leave out.
+- `runs-original.jsonl.gz` and `runs-repeated.jsonl.gz`: every run with its score, all saved steps and all changes, one run on each line. The runs of the search and of the agent also have their report. One AI prompt has none, so its answer is in the saved steps. The first file also has the failed start of case-034, without a score. `gunzip -c runs-original.jsonl.gz` shows them. The single requests to the practice API are not included. In one error message, the path of a folder on the computer was left out.
 - The cases are in [`practice_api/cases/scoring/`](../../practice_api/cases/scoring), and the right answers in [`evaluation/answers/scoring/`](../answers/scoring).
 
 In the reports, version 1 is one AI prompt, version 2 the search without AI, and version 3 the AI agent ("whodiffit").
