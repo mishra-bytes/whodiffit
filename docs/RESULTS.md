@@ -8,7 +8,7 @@ Three ways to find the cause were compared, with the AI model Claude Haiku 5.5:
 
 - **One AI prompt:** the model sees the differences, logs and documents once, and answers. It tests nothing.
 - **Search without AI:** `--no-ai`. The test runner tries the differences in a fixed order.
-- **AI agent:** whodiffit as described above.
+- **AI agent:** whodiffit as described in the [README](../README.md).
 
 Each case ran three times with each of them. A diagnosis is correct only if it is exactly one of the answers that were listed for the case before the runs, without extra settings. It can be correct without being proven. A case with several causes has several right answers. In a few cases the cause is hidden at the API provider, and then only "none of these differences" is right.
 
