@@ -74,9 +74,12 @@ templates = Environment(
 
 def cases_of(database: Database | None) -> list[dict[str, Any]]:
     """Every case, the newest first."""
-    if database is None:
-        return []
-    return [
+    rows = [] if database is None else database.select("cases")
+    return [summary_of(database, row) for row in reversed(rows)]
+
+
+def summary_of(database: Database, row: dict[str, Any]) -> dict[str, Any]:
+    return (
         {name: row[name] for name in ("id", "mode", "state", "started_at", "finished_at")}
         | {"stop_reason": checked(row["stop_reason"])}
         | {
@@ -84,8 +87,7 @@ def cases_of(database: Database | None) -> list[dict[str, Any]]:
             for name in ("name", "api", "endpoint")
         }
         | {"result": best_label(database.select("causes", case_id=row["id"]))}
-        for row in reversed(database.select("cases"))
-    ]
+    )
 
 
 def checked(reason: str | None) -> str | None:
@@ -99,11 +101,11 @@ def best_label(causes: list[dict[str, Any]]) -> str | None:
 
 
 def case_of(database: Database | None, case_id: int) -> dict[str, Any]:
-    """The line of the list. 404 if there is no such case."""
-    for case in cases_of(database):
-        if case["id"] == case_id:
-            return case
-    raise HTTPException(404)
+    """Only this one, because a running page asks every two seconds. 404 if there is none."""
+    rows = [] if database is None else database.select("cases", id=case_id)
+    if not rows:
+        raise HTTPException(404)
+    return summary_of(database, rows[0])
 
 
 def saved_content(database: Database, case: dict[str, Any]) -> dict[str, Any] | None:
