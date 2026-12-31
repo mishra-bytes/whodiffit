@@ -70,7 +70,7 @@ The sections stand beside the case. One that has nothing to show is left out. Th
 
 ## 5. While a case is running
 
-The page reads the saved case every two seconds and draws only what has changed. The open section, the focus and the scroll position stay.
+The page reads the saved case every two seconds and replaces only the rows that have changed. The open section, the focus, marked text and the scroll position stay. If an answer takes longer than ten seconds, the page says that it gets none, and asks again.
 
 - Four stages show how far the case is: Check setups, Compare, Test causes, Result. There is no percentage, because nobody knows how many causes are left.
 - The headline says what happens now. The line below it says what is known. One direction that worked is never shown as a result.
@@ -87,7 +87,7 @@ All colours are tokens that begin with `--wd-`, at the top of `app.css`. There i
 - Only typefaces that are already on the computer. The page loads nothing from outside.
 - The text of a case is at most 1,080 px wide, and a sentence at most 80 characters.
 - At 900 px and below, the sections become a row above the case, and each row of a table becomes a small block. The page never scrolls sideways.
-- Only the sign of a running case moves, and a case name when the view changes. Neither moves if the computer asks for less movement.
+- Only the sign of a running case moves, and it stands still if the computer asks for less movement. Views, filters and sections change at once. While the main page scrolls, the row or card under the mouse is not marked.
 
 ## 7. For everyone
 

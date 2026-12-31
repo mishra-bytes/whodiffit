@@ -13,7 +13,7 @@ from test_web import P, T, solve, table_case, with_ai
 from whodiffit.db import open_database
 from whodiffit.investigation import investigate
 from whodiffit.redact import Hidden
-from whodiffit.web.app import saved_content, shown_case
+from whodiffit.web.app import case_of, saved_content, shown_case
 from whodiffit.web.words import plain
 
 
@@ -296,6 +296,21 @@ def test_only_cases_with_the_same_failure_are_similar(tmp_path, database):
     database.update("cases", 3, endpoint=Hidden("GET /[CUSTOMER_A_ID]"))
     database.update("cases", 4, endpoint=Hidden("GET /[CUSTOMER_A_ID]"))
     assert shown(database, 4)["similar"] == []  # the name can stand for another value there
+
+
+def test_showing_one_case_does_not_read_the_others(tmp_path, database, monkeypatch):
+    """A running page asks every two seconds, so this must not grow with the number of cases."""
+    for name in ("a", "b"):
+        solve(table_case(tmp_path / name, database, "a"))
+    seen, select = [], database.select
+
+    def watched(table, **equals):
+        seen.append((table, equals))
+        return select(table, **equals)
+
+    monkeypatch.setattr(database, "select", watched)
+    assert case_of(database, 1)["id"] == 1
+    assert seen == [("cases", {"id": 1}), ("causes", {"case_id": 1})]
 
 
 def test_a_value_that_is_missing_is_not_made_up(tmp_path, database):

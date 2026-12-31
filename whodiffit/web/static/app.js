@@ -44,18 +44,6 @@
     const query = q.size ? '?' + q : '';
     try { history.replaceState(null, '', location.pathname + query); sessionStorage.setItem('wd-cases', query); } catch { /* opened as a file */ }
   };
-  // Each case name glides from its row to its card, so the eye can follow it.
-  const glide = change => {
-    const step = () => { change(); update(); };
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion:reduce)').matches) return step();
-    const mark = on => all('.home [data-case] .name').forEach(a => {
-      a.style.viewTransitionName = on && a.getClientRects().length ? 'case-' + a.closest('[data-case]').dataset.case : '';
-    });
-    mark(true);
-    const t = document.startViewTransition(() => { mark(false); step(); mark(true); });
-    t.ready.catch(() => {});
-    t.finished.catch(() => {}).then(() => mark(false));
-  };
   if (find) {
     if (live) {
       const q = new URLSearchParams(location.search), show = q.get('show');
@@ -71,6 +59,13 @@
       addEventListener('pagehide', () => sessionStorage.setItem('wd-top', scrollY));
     } catch { /* storage is off */ }
     find.addEventListener('input', update);
+    // While the page scrolls, the row under the mouse is not marked. A click still works.
+    let rest;
+    addEventListener('scroll', () => {
+      clearTimeout(rest);
+      if (!('scrolls' in document.body.dataset)) document.body.dataset.scrolls = '';
+      rest = setTimeout(() => { delete document.body.dataset.scrolls; }, 100);
+    }, { passive: true });
   } else if (live) {
     // "Back to cases" returns to the view, status and search that were open.
     try { all('[data-back]').forEach(a => { a.search = sessionStorage.getItem('wd-cases') || ''; }); } catch { /* storage is off */ }
@@ -115,9 +110,9 @@
     const tab = e.target.closest('[role=tab]');
     if (tab) return openTab(tab);
     const view = e.target.closest('[data-view]');
-    if (view) return glide(() => press('view', view.dataset.view));
+    if (view) { press('view', view.dataset.view); return update(); }
     const show = e.target.closest('[data-show]');
-    if (show) return glide(() => press('show', show.dataset.show));
+    if (show) { press('show', show.dataset.show); return update(); }
     const skip = e.target.closest('[data-skip]');
     if (skip) { e.preventDefault(); return one('main', skip.parentNode).focus(); }
     if (live && e.target.closest('[data-back]')) try { sessionStorage.setItem('wd-back', '1'); } catch { /* storage is off */ }

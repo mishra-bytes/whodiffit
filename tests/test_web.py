@@ -97,7 +97,7 @@ def web_page(command=(COMMAND, "web"), browser="true"):
             line = process.stdout.readline()
             assert line, process.stderr.read()
             page.said += line
-        page.port = int(re.search(r"http://127\.0\.0\.1:(\d+)", page.said)[1])
+        page.port = int(re.search(r"http://localhost:(\d+)", page.said)[1])
         page.get = lambda path, **options: ask(page.port, path, **options)
         page.json = lambda path: json.loads(page.get(path).text)
         yield page
@@ -212,6 +212,8 @@ def test_every_reply_keeps_other_sites_out():
             rule.split(" ", 1) for rule in reply.headers["Content-Security-Policy"].split("; ")
         )
         assert rules.pop("default-src") == "'none'" and rules.pop("frame-ancestors") == "'none'"
+        assert rules.pop("require-trusted-types-for") == "'script'"
+        assert rules["trusted-types"] == "'none'"
         assert set(rules.values()) <= {"'self'", "'none'"}
         assert reply.headers["Cache-Control"] == "no-store"
         assert reply.headers["X-Content-Type-Options"] == "nosniff"
@@ -501,6 +503,26 @@ def test_the_scripts_only_add_text(name):
     for word in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "DOMParser",
                  "eval", "Function(", "setAttribute", "ContextualFragment", "http"):  # fmt: skip
         assert word not in script.text, word
+
+
+def test_only_the_sign_of_a_running_case_moves():
+    """The list and the board change at once, and a click is never lost in an animation."""
+    with web_page() as page:
+        style = page.get("/static/app.css").text
+        scripts = page.get("/static/app.js").text + page.get("/static/live.js").text
+    assert re.findall(r"@keyframes (\w+)", style) == ["spin", "beat"]
+    assert "transition" not in style and "ransition" not in scripts
+    assert "animate(" not in scripts
+    # If only a part of the icon turned, the browser would lay out the page in each frame.
+    assert "svg:has(>.spin){animation:spin" in style and "\n.spin{" not in style
+
+
+def test_rows_are_not_marked_while_the_page_scrolls():
+    with web_page() as page:
+        style, script = (page.get(f"/static/{name}").text for name in ("app.css", "app.js"))
+    assert "document.body.dataset.scrolls = ''" in script
+    for marked in (".reports tr:hover", ".reports .name:hover", ".ticket:hover"):
+        assert f"[data-scrolls] {marked}" in style
 
 
 def test_new_steps_can_be_read_while_the_agent_works(tmp_path, database):

@@ -91,7 +91,8 @@ body{margin:0}
 .state--live svg{color:var(--wd-link)}
 .state:is(.state--out,.state--none){color:var(--wd-muted)}
 .state .cut{stroke:var(--wd-surface);stroke-width:1.8}
-.spin{transform-origin:8px 8px;animation:spin 2.4s linear infinite}
+/* the whole icon turns: a part of it would make the browser lay out the page in each frame */
+svg:has(>.spin){animation:spin 2.4s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 .beat{animation:beat 1.6s ease-in-out infinite}
 @keyframes beat{50%{opacity:.3}}
@@ -187,7 +188,7 @@ body{margin:0}
   .reports tr{grid-template-columns:minmax(0,1fr) auto}
   .reports th{grid-column:1/-1}.reports .cause{grid-column:1/-1}
 }
-@media(prefers-reduced-motion:reduce){.spin,.beat{animation:none}}
+@media(prefers-reduced-motion:reduce){svg:has(>.spin),.beat{animation:none}}
 
 /* name: who and it follow the text colour, diff is the brand blue */
 .wd .name-mark{font-size:22px;line-height:1;font-weight:700;letter-spacing:-.02em;color:var(--wd-mark)}
@@ -268,7 +269,9 @@ time{font-variant-numeric:tabular-nums}
 .home .table :is(th,td):first-child{padding-left:12px}.home .table :is(th,td):last-child{padding-right:12px}
 .reports :is(th,td){padding-right:16px}
 .reports .nowrap,.reports .id{white-space:nowrap}
-.home .reports thead th{position:sticky;top:47px;z-index:1;padding-top:8px;background:var(--wd-surface);box-shadow:0 1px var(--wd-line)}
+.home .reports thead th{position:sticky;top:47px;z-index:1;padding-top:8px;background:var(--wd-surface)}
+/* the cells share their borders, so a border or a shadow would not stay with the heading */
+.home .reports thead th::after{content:"";position:absolute;inset:auto 0 -1px;height:1px;background:var(--wd-line)}
 .home .name{overflow-wrap:anywhere;scroll-margin:120px 0 16px}
 .reports tbody th{min-width:180px}
 .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
@@ -285,13 +288,11 @@ time{font-variant-numeric:tabular-nums}
 .wd .more{display:block;width:100%;height:36px;margin-top:8px;padding:0 13px;border:0;border-radius:8px;background:none;color:var(--wd-muted);font:400 13px/1 var(--wd-sans);text-align:left;cursor:pointer}
 .wd .more:hover{background:var(--wd-hover);color:var(--wd-title)}
 #none{padding:24px 12px}#none .btn{margin-top:12px}
+/* rows and cards do not light up one after another while the page scrolls */
+[data-scrolls] .reports tr:hover{background:none}[data-scrolls] .reports .name:hover{text-decoration:none}[data-scrolls] .ticket:hover{border-color:var(--wd-line)}
 /* pressed feedback */
 .wd :is(.btn,.nav,.more,.switch button,.strip button):active{opacity:.72}
 .wd .ticket:has(.name:active),.wd .reports tr:has(.name:active){background:var(--wd-pick)}
-/* names glide between the list and the board */
-::view-transition-old(*),::view-transition-new(*){width:auto;height:auto}
-::view-transition-group(*){animation-duration:.28s;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
-@media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 @media(min-width:901px){.reports tbody .error{min-width:176px}.reports tbody .cause{min-width:200px}}
 @media(min-width:901px) and (max-width:1160px){.reports .error,.reports thead th:nth-child(3){display:none}.strip{gap:22px}}
 @media(max-width:900px){

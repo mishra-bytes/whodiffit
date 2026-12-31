@@ -53,8 +53,15 @@ def moment(seconds: float) -> dict[str, str]:
 # --- Replies
 
 
-def rules_of(case: dict[str, Any]) -> dict[str, Any]:
-    return {} if case["rules_json"] is None else json.loads(check_saved(case["rules_json"]))
+def rules_of(case: dict[str, Any], *only: str) -> dict[str, Any]:
+    """All rules, or only these parts, because checking all of them for the list takes long."""
+    if case["rules_json"] is None:
+        return {}
+    if not only:
+        return json.loads(check_saved(case["rules_json"]))
+    rules = json.loads(case["rules_json"].text)
+    parts = {name: rules[name] for name in only if name in rules}
+    return json.loads(check_saved(Hidden(json.dumps(parts))))
 
 
 def failure_words(check: dict[str, Any]) -> str:
@@ -200,7 +207,7 @@ def status_of(
 
 def line_of(database: Database, case: dict[str, Any]) -> dict[str, Any]:
     """One row of the list, and one card of the board."""
-    rules = rules_of(case)
+    rules = rules_of(case, "failure", "created_item", "disposable")
     status, cause = status_of(database, case, rules)
     return {
         "id": case["id"],
