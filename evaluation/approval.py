@@ -36,6 +36,7 @@ class ScoringApproval:
     def __init__(self, practice: PracticeCase, api: PracticeApi, case: Case):
         """It refuses a case that wants anything else than the fault file defines."""
         self._api = api
+        self.failure: ScoringFailed | None = None  # what undoing afterwards could cover
         customers = practice.fault.customers
         differences = compare_setups(case)
         kept = [name.partition("setting.")[2] for name in practice.names.values()]
@@ -56,6 +57,13 @@ class ScoringApproval:
         self._by_hand = by_hand(practice, case)
 
     def answer(self, question: str) -> bool:
+        try:
+            return self._answer(question)
+        except ScoringFailed as problem:
+            self.failure = problem
+            raise
+
+    def _answer(self, question: str) -> bool:
         self._check_the_api_runs()
         if question in self._by_hand:
             self._api.change_setting(*self._by_hand[question])

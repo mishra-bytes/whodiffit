@@ -189,6 +189,19 @@ def test_a_manual_change_that_names_the_customer_is_made_and_undone(tmp_path):
     assert by_user and {row["state"] for row in by_user} == {"restored"}
 
 
+def test_an_unknown_question_is_never_covered_by_a_later_problem(tmp_path, monkeypatch):
+    """Undoing can fail after it, and stops the case. The run is still no result of whodiffit."""
+
+    def asks_and_stops(started, database, show, ask, model):
+        with suppress(ScoringFailed):
+            ask("May I go on?")
+        investigate(started, database, show, ask, model)
+
+    monkeypatch.setattr("evaluation.one_run.investigate", asks_and_stops)
+    with pytest.raises(ScoringFailed, match="does not know"):
+        run_once(case_named(1), 2, 1, None, tmp_path, **quick())
+
+
 @pytest.mark.covers("SE-22")
 def test_a_scoring_run_never_uses_the_database_of_the_user(tmp_path, empty_home_folder):
     run_once(case_named(1), 2, 1, None, tmp_path, **quick())
