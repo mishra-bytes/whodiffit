@@ -4,7 +4,7 @@ The README says [when to use the AI agent and when to use `--no-ai`](README.md#w
 
 ## 1.0.0
 
-Release date: open.
+Release date: 1 January 2027.
 
 **The final scoring.** 56 new made-up cases compared the AI agent, the search without AI and one AI prompt. It measured commit `7998551`.
 
