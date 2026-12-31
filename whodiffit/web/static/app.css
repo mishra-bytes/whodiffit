@@ -175,15 +175,15 @@ body{margin:0}
   .proof tbody th{grid-column:1/-1;padding:0 0 4px}
   .proof tbody td{padding:8px}
   .proof td::before{content:attr(data-l);display:block;font-size:12px;color:var(--wd-muted)}
-  .proof td code{padding:0}.proof td code span{display:none}
+  .proof td code{padding:0;font-size:11px}.proof td code span{display:none}
   .proof td b{font-size:14px}
   .next{grid-template-columns:minmax(0,1fr);gap:16px}
   .table,.table tbody{display:block}.table thead{display:none}
   .table tr{display:grid;gap:2px 12px;padding:12px 16px;border-top:1px solid var(--wd-line)}
   .table :is(th,td),.table :is(th,td):first-child{padding:0;border:0;text-align:left}
-  .table td[data-l]{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px}
-  .table td[data-l]::before{content:attr(data-l);color:var(--wd-muted)}
-  .table td[data-l] .sub{grid-column:2;margin-top:-6px}
+  .table td[data-l]{display:block;position:relative;padding-left:104px}
+  .table td[data-l]::before{content:attr(data-l);position:absolute;left:0;color:var(--wd-muted)}
+  #t-causes td{padding:4px 0 0}#t-causes td::before{position:static;display:block;font-size:12px}
   .reports tr{grid-template-columns:minmax(0,1fr) auto}
   .reports th{grid-column:1/-1}.reports .cause{grid-column:1/-1}
 }
