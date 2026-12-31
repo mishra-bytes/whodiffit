@@ -1,7 +1,7 @@
 // Keeps the page of a running case up to date. It reads the saved case again every two seconds.
 // It draws the same pieces as templates/macros.html. Text only ever becomes a text node.
 (() => {
-  const EVERY = 2000, address = '/api' + location.pathname;
+  const EVERY = 2000, LONGEST = 10000, address = '/api' + location.pathname;
   const get = id => document.getElementById(id);
   const make = (tag, name, ...inside) => {
     const element = document.createElement(tag);
@@ -123,7 +123,7 @@
   const look = async () => {
     let found;
     try {
-      const reply = await fetch(address);
+      const reply = await fetch(address, { signal: AbortSignal.timeout(LONGEST) }); // an answer can also hang
       if (!reply.ok) throw new Error();
       found = await reply.json();
     } catch {
