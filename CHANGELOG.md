@@ -15,6 +15,8 @@ Release date: 1 January 2027.
 
 **The web page has a new design.** It was made after commit `7998551`, and changes only the web page. The AI agent, the test engine, the database and the logic of the command line are the same as in the final scoring.
 
+**Licence.** The licence is now AGPL-3.0. Earlier commits were under MIT.
+
 **Reviews.** Reading logs and documents, the loop of the AI agent, and past cases had fresh internal reviews. They had no external independent review.
 
 ## 0.2.0
