@@ -147,7 +147,7 @@ def causes_of(content: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def field_of(tests: list[dict[str, Any]], cause_id: int, kind: str, number: int) -> dict[str, str]:
-    """One field of the proof strip (docs/DESIGN.md section 3)."""
+    """One of the four tests of a cause, for the address `/api/cases/N`."""
     name = f"{kind.capitalize()} {number}"
     wanted = (cause_id, kind, number)
     test = next((t for t in tests if (t["cause"], t["kind"], t["round"]) == wanted), None)
