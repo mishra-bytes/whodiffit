@@ -1,6 +1,6 @@
 # The final scoring
 
-56 made-up cases, three ways to find the cause, three runs each: 504 runs. The short version is in the [main README](../../README.md#how-well-it-works). The rules are in [docs/TESTING.md](../../docs/TESTING.md), sections 5 and 7, and were fixed before the cases were written.
+56 made-up cases, three ways to find the cause, three runs each: 504 runs. The short version is in the [main README](../../README.md#results). The rules are in [docs/TESTING.md](../../docs/TESTING.md), sections 5 and 7, and were fixed before the cases were written.
 
 | | |
 | --- | --- |
