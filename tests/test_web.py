@@ -513,6 +513,8 @@ def test_only_the_sign_of_a_running_case_moves():
     assert re.findall(r"@keyframes (\w+)", style) == ["spin", "beat"]
     assert "transition" not in style and "ransition" not in scripts
     assert "animate(" not in scripts
+    # If only a part of the icon turned, the browser would lay out the page in each frame.
+    assert "svg:has(>.spin){animation:spin" in style and "\n.spin{" not in style
 
 
 def test_new_steps_can_be_read_while_the_agent_works(tmp_path, database):

@@ -91,7 +91,8 @@ body{margin:0}
 .state--live svg{color:var(--wd-link)}
 .state:is(.state--out,.state--none){color:var(--wd-muted)}
 .state .cut{stroke:var(--wd-surface);stroke-width:1.8}
-.spin{transform-origin:8px 8px;animation:spin 2.4s linear infinite}
+/* the whole icon turns: a part of it would make the browser lay out the page in each frame */
+svg:has(>.spin){animation:spin 2.4s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 .beat{animation:beat 1.6s ease-in-out infinite}
 @keyframes beat{50%{opacity:.3}}
@@ -187,7 +188,7 @@ body{margin:0}
   .reports tr{grid-template-columns:minmax(0,1fr) auto}
   .reports th{grid-column:1/-1}.reports .cause{grid-column:1/-1}
 }
-@media(prefers-reduced-motion:reduce){.spin,.beat{animation:none}}
+@media(prefers-reduced-motion:reduce){svg:has(>.spin),.beat{animation:none}}
 
 /* name: who and it follow the text colour, diff is the brand blue */
 .wd .name-mark{font-size:22px;line-height:1;font-weight:700;letter-spacing:-.02em;color:var(--wd-mark)}
