@@ -23,9 +23,11 @@ from markupsafe import Markup
 
 from whodiffit.cli import printable
 from whodiffit.db import CannotStart, Database, open_to_read
-from whodiffit.redact import SecretFound, check_saved, without_secrets
+from whodiffit.redact import Hidden, SecretFound, check_saved, without_secrets
 from whodiffit.report import LABELS, content_of, shown_report
 from whodiffit.runner.proof import HOPED
+from whodiffit.web.saved import Saved
+from whodiffit.web.sections import page_of
 from whodiffit.web.state import STATUSES, lines_of
 
 MOST = 2**63 - 1  # the largest number of a row
@@ -111,10 +113,14 @@ def saved_content(database: Database, case: dict[str, Any]) -> dict[str, Any] | 
     if case["state"] == "refused":
         return None
     content = content_of(database, case["id"])
-    content = json.loads(json.dumps(content, default=lambda hidden: hidden.text))
-    for each in [*content["causes"], *content["tests"]]:
-        each["reason"] = checked(each["reason"])
-    return content
+    text = json.dumps(content, default=lambda hidden: hidden.text)
+    return json.loads(check_saved(Hidden(text)))  # somebody could have changed the database
+
+
+def shown_case(database: Database, case_id: int, content: dict[str, Any]) -> dict[str, Any]:
+    (row,) = database.select("cases", id=case_id)
+    has_report = bool(database.select("reports", case_id=case_id))
+    return page_of(Saved(database, row, content), has_report)
 
 
 def report_of(database: Database, case_id: int) -> str | None:
@@ -319,12 +325,14 @@ def make_pages() -> FastAPI:
     def case_as_json(case_id: CaseNumber) -> Response:
         with open_to_read() as database:
             case = case_of(database, case_id)
-            content = saved_content(database, case) or {"differences": [], "tests": []}
+            found = saved_content(database, case)
+            content = found or {"differences": [], "tests": []}
             return as_json(
                 case
                 | {name: content[name] for name in ("differences", "tests")}
                 | {
                     "causes": causes_of(content) if "causes" in content else [],
+                    "page": shown_case(database, case_id, found) if found else None,
                     "has_report": report_of(database, case_id) is not None,
                 }
             )
