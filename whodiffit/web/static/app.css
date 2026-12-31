@@ -269,7 +269,9 @@ time{font-variant-numeric:tabular-nums}
 .home .table :is(th,td):first-child{padding-left:12px}.home .table :is(th,td):last-child{padding-right:12px}
 .reports :is(th,td){padding-right:16px}
 .reports .nowrap,.reports .id{white-space:nowrap}
-.home .reports thead th{position:sticky;top:47px;z-index:1;padding-top:8px;background:var(--wd-surface);box-shadow:0 1px var(--wd-line)}
+.home .reports thead th{position:sticky;top:47px;z-index:1;padding-top:8px;background:var(--wd-surface)}
+/* the cells share their borders, so a border or a shadow would not stay with the heading */
+.home .reports thead th::after{content:"";position:absolute;inset:auto 0 -1px;height:1px;background:var(--wd-line)}
 .home .name{overflow-wrap:anywhere;scroll-margin:120px 0 16px}
 .reports tbody th{min-width:180px}
 .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
