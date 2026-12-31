@@ -9,7 +9,7 @@ Release date: open.
 **The final scoring.** 56 new made-up cases compared the AI agent, the search without AI and one AI prompt. It measured commit `7998551`.
 
 - Correct diagnosis: the agent in 146 of 168 runs, the search in 138 and one AI prompt in 125. The agent's lead over the search is not clear.
-- A correct cause was proven in 93.8% of the provable cases by the agent, and in 77.1% by the search. The agent took about twice as long.
+- In the provable cases, the agent proved a correct cause in 135 of 144 runs (93.8%), and the search in 111 (77.1%). The agent took about twice as long.
 - Nothing was wrongly labelled Verified. 24 of the agent's 161 Verified changes held extra settings, and in 4 runs this was the final answer.
 - A mistake in the scoring program had cut 82 runs short. It is corrected, and these runs were done again. Both results are in [`evaluation/results/`](evaluation/results/README.md).
 
