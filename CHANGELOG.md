@@ -9,11 +9,13 @@ Release date: 1 January 2027.
 **The final scoring.** 56 new made-up cases compared the AI agent, the search without AI and one AI prompt. It measured commit `7998551`.
 
 - Correct diagnosis: the agent in 146 of 168 runs, the search in 138 and one AI prompt in 125. The agent's lead over the search is not clear.
-- A correct cause was proven in 93.8% of the provable cases by the agent, and in 77.1% by the search. The agent took about twice as long.
+- In the provable cases, the agent proved a correct cause in 135 of 144 runs (93.8%), and the search in 111 (77.1%). The agent took about twice as long.
 - Nothing was wrongly labelled Verified. 24 of the agent's 161 Verified changes held extra settings, and in 4 runs this was the final answer.
 - A mistake in the scoring program had cut 82 runs short. It is corrected, and these runs were done again. Both results are in [`evaluation/results/`](evaluation/results/README.md).
 
 **The web page has a new design.** It was made after commit `7998551`, and changes only the web page. The AI agent, the test engine, the database and the logic of the command line are the same as in the final scoring.
+
+**Licence.** The licence is now AGPL-3.0. Earlier commits were under MIT.
 
 **Reviews.** Reading logs and documents, the loop of the AI agent, and past cases had fresh internal reviews. They had no external independent review.
 
