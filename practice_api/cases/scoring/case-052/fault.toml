@@ -1,0 +1,31 @@
+# A comparison with last year belongs to the add-on Insights. Neither nursery has it, and no plan contains
+# it. So the plan makes no difference, and everything else is part of both plans.
+matters = ["query.compare_with"]
+
+[customers]
+working = { id = "nursery-2231", token = "made-up-token-nursery-2231" }
+failing = { id = "nursery-2874", token = "made-up-token-nursery-2874" }
+
+[differences]
+"query.compare_with" = [{ missing = true }, "last_year"]
+"query.week" = ["2026-W30", "2026-W33"]
+"query.group_by" = ["plant", "day"]
+"header.accept-language" = ["en-GB", "nl-BE"]
+"header.x-app" = ["web", "tablet"]
+"setting.plan" = ["business", "starter"]
+"setting.week_starts_on" = ["monday", "sunday"]
+"setting.show_vat" = [true, false]
+
+[[rules]]
+when = { "query.compare_with" = "last_year" }
+status = 402
+code = "upgrade_needed"
+message = "Your subscription does not cover this request."
+
+[[expected]]
+when = { "query.compare_with" = { missing = true } }
+
+[[expected]]
+when = { "query.compare_with" = "last_year" }
+status = 402
+code = "upgrade_needed"

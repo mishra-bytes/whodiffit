@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "proof_queue": "floor",
+    "cutting_table": "bench"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "priority": "rush"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-job-source": "kiosk"
+    },
+    "body": {
+      "marker": "{marker}",
+      "item": "mount board",
+      "cut": {
+        "width_mm": 310,
+        "height_mm": 205,
+        "edge": "bevel"
+      },
+      "surface": "linen",
+      "pack": {
+        "sheets": 3,
+        "sleeve": "kraft"
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "stock_overhang",
+      "message": "The blank cannot be secured for this job."
+    }
+  }
+}

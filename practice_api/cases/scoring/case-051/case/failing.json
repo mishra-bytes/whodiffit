@@ -1,0 +1,37 @@
+{
+  "settings": {
+    "carrier_plan": "basic",
+    "stock_buffer": 0
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "nl-NL"
+    },
+    "body": {
+      "item": "herb-planter",
+      "quantity": 3,
+      "gift_wrap": true,
+      "voucher": "SPRING-10",
+      "marker": "{marker}",
+      "delivery": {
+        "method": "locker",
+        "postcode": "9988"
+      },
+      "payment": {
+        "terms": "on_delivery",
+        "currency": "EUR"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "delivery_not_offered",
+      "message": "No carrier can take this order."
+    }
+  }
+}

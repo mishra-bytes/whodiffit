@@ -1,0 +1,9 @@
+2026-05-05T07:30:00+02:00 lingon-sync 0.9 starting
+2026-05-05T07:30:00+02:00 config: moved from the old shop system, 14 fields mapped by name
+2026-05-05T07:30:00+02:00 config: zone taken from the computer: CEST
+2026-05-05T07:30:01+02:00 tg-839-c GET orders sort=-created per_page=500 price_list=se-retail channel=marketplace updated_since=2026-05-04
+2026-05-05T07:30:01+02:00 tg-839-c 400 unsupported_value
+2026-05-05T07:30:01+02:00 tg-839-c GET orders sort=-created per_page=500 price_list=se-retail channel=marketplace updated_since=2026-05-04
+2026-05-05T07:30:01+02:00 tg-839-c 400 unsupported_value
+2026-05-05T07:30:02+02:00 warn: price list se-retail is 3 days old
+2026-05-05T07:30:02+02:00 stopping, nothing imported

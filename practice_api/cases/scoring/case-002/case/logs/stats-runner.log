@@ -1,0 +1,7 @@
+2026-08-01T04:00:00Z stats-runner month=2026-07 accounts=1
+2026-08-01T04:00:00Z stats-runner cwk-1274 purpose=statistics include=totals
+2026-08-01T04:00:00Z stats-runner cwk-1274 451 data_not_released
+2026-08-01T04:00:00Z stats-runner cwk-1274 skipped
+2026-08-01T04:00:01Z stats-runner month=2026-07 done, 0 of 1 accounts counted
+2026-08-01T05:10:22Z pick-list    cwk-1190 purpose=fulfilment include=address
+2026-08-01T05:10:22Z pick-list    cwk-1190 200, 1 order

@@ -1,0 +1,143 @@
+name = "Kiosk orders of Fennel Yard are rejected"
+api = "Stallkeeper ordering"
+endpoint = "POST /v1/customers/{customer}/orders"
+
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "stall-0412"
+ignores_capitals = false
+credential = { name = "STALL_0412_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "stall-0467"
+ignores_capitals = false
+credential = { name = "STALL_0467_TOKEN" }
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 422
+body = { "/code" = "order_incomplete" }
+
+[[changes]]
+kind = "request"
+path = "/request/body/item"
+
+[[changes]]
+kind = "request"
+path = "/request/body/quantity"
+
+[[changes]]
+kind = "request"
+path = "/request/body/note"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/country"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/postcode"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-kiosk-version"
+
+# Only the account desk can switch this, in the back office.
+[[changes]]
+kind = "manual"
+path = "/settings/purchase_order_rule"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/purchase_order_rule" }
+value_at = "/value"
+what_to_do = "Back office, account stall-0412, tab Ordering: set 'Purchase order rule' to 'required' and save."
+how_to_undo = "Back office, account stall-0412, tab Ordering: set 'Purchase order rule' back to 'optional' and save."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+
+[[changes]]
+kind = "manual"
+path = "/settings/purchase_order_rule"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/purchase_order_rule" }
+value_at = "/value"
+what_to_do = "Back office, account stall-0467, tab Ordering: set 'Purchase order rule' to 'optional' and save."
+how_to_undo = "Back office, account stall-0467, tab Ordering: set 'Purchase order rule' back to 'required' and save."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+
+[[changes]]
+kind = "server"
+path = "/settings/warehouse"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/warehouse" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/warehouse", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/warehouse", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/warehouse"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/warehouse" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/warehouse", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/warehouse", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/receipt_language"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/receipt_language" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_language", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_language", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/receipt_language"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/receipt_language" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_language", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/receipt_language", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10

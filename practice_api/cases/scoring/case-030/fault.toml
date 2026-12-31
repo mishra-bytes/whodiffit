@@ -1,0 +1,30 @@
+matters = ["header.x-service-day"]
+answers_start_again = true
+answers = [
+  { gives = "right", times = 5 },
+  { gives = "works", times = 1 },
+  { gives = "right", times = 2 },
+]
+
+[customers]
+working = { id = "oat-62", token = "fictional-oat-62-pass" }
+failing = { id = "rye-95", token = "fictional-rye-95-pass" }
+
+[differences]
+"query.round" = ["first", "second"]
+"query.sort" = ["rack", "time"]
+"header.x-service-day" = ["2026-09-14", { missing = true }]
+
+[[rules]]
+when = { "header.x-service-day" = { missing = true } }
+status = 400
+code = "shift_unresolved"
+message = "The kitchen could not select a service period for this request."
+
+[[expected]]
+when = { "header.x-service-day" = "2026-09-14" }
+
+[[expected]]
+when = { "header.x-service-day" = { missing = true } }
+status = 400
+code = "shift_unresolved"

@@ -1,0 +1,4 @@
+kind = "Cannot be proven"
+can_be_proven = false
+causes = [["/settings/tenancy", "/request/query/scope", "/request/headers/x-register-detail"]]
+repairs = [["/request/query/scope"], ["/request/headers/x-register-detail"], ["/settings/tenancy", "/request/query/scope", "/request/headers/x-register-detail"]]

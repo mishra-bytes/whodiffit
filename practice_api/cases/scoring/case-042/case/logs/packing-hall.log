@@ -1,0 +1,13 @@
+[2026-04-08 08:02:11] bench-2 start, scale CS-6 found, reads in g
+[2026-04-08 08:02:40] bench-5 start, scale CS-60 found, reads in kg
+[2026-04-08 08:02:41] bench-5 scale CS-60 is new here, last time it was CS-6
+[2026-04-08 09:15:03] bench-2 sender-hazelbank: 3 x linen apron, service standard
+[2026-04-08 09:15:20] bench-2 sender-hazelbank: weight 1200 from scale
+[2026-04-08 09:15:31] bench-2 sender-hazelbank: pk-b2-0611 sent, reply 201
+[2026-04-08 09:48:57] bench-5 sender-millrace: 40 x seed packet, poppy, service letterbox
+[2026-04-08 09:48:57] bench-5 sender-millrace: WARN 40 pieces for letterbox, the most so far was 12
+[2026-04-08 09:49:10] bench-5 sender-millrace: scale not used, weight 850 from item list
+[2026-04-08 09:49:22] bench-5 sender-millrace: pk-b5-0298 sent, reply 400 parcel_too_heavy
+[2026-04-08 09:51:46] bench-5 sender-millrace: pk-b5-0299 sent, reply 400 parcel_too_heavy
+[2026-04-08 09:52:30] bench-5 sender-millrace: parcel put aside, label not printed
+[2026-04-08 10:05:12] bench-2 label roll changed

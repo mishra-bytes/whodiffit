@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "order_approver": "none",
+    "depot": "jutland",
+    "catalogue": "clinic"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "en-GB"
+    },
+    "body": {
+      "item": "nitrile gloves, box of 100",
+      "marker": "{marker}",
+      "quantity": 2,
+      "priority": "high",
+      "reference": "PO/2026/0413-NORTH-B",
+      "delivery": {
+        "window": "12-17"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "validation_failed",
+      "message": "The order did not pass validation."
+    }
+  }
+}

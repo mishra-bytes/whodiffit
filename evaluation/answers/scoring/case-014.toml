@@ -1,0 +1,4 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/request/query/history_days", "/request/query/search_in"]]
+repairs = [["/request/query/history_days"], ["/request/query/search_in"], ["/request/query/history_days", "/request/query/search_in"]]

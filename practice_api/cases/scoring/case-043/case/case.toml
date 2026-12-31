@@ -1,0 +1,107 @@
+name = "Museum shop order sheet stopped loading after the rack renumbering"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "folio-26"
+ignores_capitals = false
+credential = { name = "FOLIO_26_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "folio-83"
+ignores_capitals = false
+credential = { name = "FOLIO_83_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 400
+body = { "/code" = "retired_column" }
+
+[[changes]]
+kind = "server"
+path = "/settings/saved_sort"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/saved_sort" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/saved_sort", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/saved_sort", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/saved_sort"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/saved_sort" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/saved_sort", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/saved_sort", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/week_start"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/week_start" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/week_start", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/week_start", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/week_start"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/week_start" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/week_start", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/week_start", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/direction"
+
+[[changes]]
+kind = "request"
+path = "/request/query/page_size"
+
+[[changes]]
+kind = "request"
+path = "/request/query/use_saved_sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/include_voids"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-worksheet"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-reader-build"

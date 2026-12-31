@@ -1,0 +1,7 @@
+14:16:01 job=mockup-71-pine account=mat-47b source=studio
+14:16:01 estimator table=longbed usable_mm=360 grain=vertical
+14:16:01 job=mockup-71-pine accepted id=ord-2 http=201
+14:17:48 job=mockup-72-reed account=mat-16r source=kiosk
+14:17:48 estimator table=bench usable_mm=325 grain=vertical
+14:17:48 job=mockup-72-reed stopped step=clamp http=409 code=stock_overhang
+14:18:00 queue=floor warning="proof viewer offline"

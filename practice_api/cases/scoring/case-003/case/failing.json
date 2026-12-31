@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "invoice_series": "",
+    "customer_type": "private",
+    "shipping_day": "thursday",
+    "loyalty_program": true,
+    "loyalty_points": 340
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "notify": "mail"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "pt-PT",
+      "x-app-version": "5.0"
+    },
+    "body": {
+      "item": "olive oil, 5 l",
+      "marker": "{marker}",
+      "quantity": 3,
+      "gift_wrap": true,
+      "invoice": {
+        "format": "paper"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "invoice_data_incomplete",
+      "message": "The invoice for this order cannot be prepared. Some data is missing."
+    }
+  }
+}

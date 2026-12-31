@@ -1,0 +1,8 @@
+2026-07-21 14:02:10 panel  agent=desk-3 opened mw-5501 from the call screen, reason=customer-call
+2026-07-21 14:02:10 panel  mw-5501 orders limit=10 -> 200
+2026-07-21 14:07:48 panel  agent=desk-3 opened mw-5538 from the search page
+2026-07-21 14:07:48 panel  mw-5538 orders limit=25 -> 403 access_denied
+2026-07-21 14:07:48 panel  mw-5538 box "Recent orders" left empty
+2026-07-21 14:09:15 panel  agent=desk-1 opened mw-5538 from the search page
+2026-07-21 14:09:15 panel  mw-5538 orders limit=25 -> 403 access_denied
+2026-07-21 14:11:30 panel  agent=desk-1 signed out

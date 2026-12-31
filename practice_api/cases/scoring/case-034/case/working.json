@@ -1,0 +1,45 @@
+{
+  "settings": {
+    "slip_format": "page"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "turnaround": "next_day",
+      "notice": "collect"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-booking-channel": "workshop"
+    },
+    "body": {
+      "marker": "{marker}",
+      "item": "portable light kit",
+      "hire": {
+        "nights": 3,
+        "units": 1,
+        "use": "rehearsal"
+      },
+      "handoff": {
+        "method": "desk",
+        "period": "morning"
+      },
+      "extras": {
+        "stand": true,
+        "gel": "amber",
+        "lead_m": 3
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "hire-54c",
+      "item": "portable light kit",
+      "marker": "booking-orbit-306"
+    }
+  }
+}

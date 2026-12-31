@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/settings/address_book"]]
+repairs = [["/settings/address_book"], ["/request/query/format"]]

@@ -1,0 +1,9 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [
+    ["/request/query/sort"],
+    ["/request/query/per_page"],
+    ["/request/headers/x-timezone"],
+    ["/request/query/sort", "/request/query/per_page", "/request/headers/x-timezone"],
+]
+repairs = [["/request/query/sort", "/request/query/per_page", "/request/headers/x-timezone"]]

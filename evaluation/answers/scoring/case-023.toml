@@ -1,0 +1,8 @@
+kind = "Cannot be proven"
+can_be_proven = false
+causes = [["/settings/trade_screening", "/request/body/goods_class"]]
+repairs = [
+    ["/settings/trade_screening"],
+    ["/request/body/goods_class"],
+    ["/settings/trade_screening", "/request/body/goods_class"],
+]

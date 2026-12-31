@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "saved_sort": "ticket",
+    "week_start": "sun"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "received",
+      "direction": "up",
+      "page_size": "50",
+      "use_saved_sort": "no",
+      "include_voids": "no"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-worksheet": "packing",
+      "x-reader-build": "4.8"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "folio-26",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

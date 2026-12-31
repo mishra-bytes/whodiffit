@@ -1,0 +1,89 @@
+matters = ["header.x-offer", "setting.club_tariff", "body.course.lessons", "body.course.billing"]
+
+[customers]
+working = { id = "crux-4A", token = "fictional-crux-4A-course" }
+failing = { id = "mantle-9C", token = "fictional-mantle-9C-course" }
+
+[differences]
+"setting.club_tariff" = [false, true]
+"query.reminder" = ["day_before", "same_day"]
+"header.x-offer" = ["house", "moonwall"]
+"header.x-sales-point" = ["app", "clubhouse"]
+"body.course.track" = ["slab", "overhang"]
+"body.course.slot" = ["midday", "evening"]
+"body.course.level" = ["starter", "improver"]
+"body.course.lessons" = [6, 12]
+"body.course.billing" = ["weekly", "upfront"]
+"body.gear.shoes" = ["hire", "own"]
+"body.gear.brush" = ["shared", "own"]
+"body.gear.chalk" = ["block", "liquid"]
+
+[[rules]]
+when = { "header.x-offer" = "moonwall", "setting.club_tariff" = true }
+status = 422
+code = "price_ineligible"
+message = "This enrolment does not qualify for the requested price."
+
+[[rules]]
+when = { "header.x-offer" = "moonwall", "body.course.lessons" = 12, "body.course.billing" = "upfront" }
+status = 422
+code = "price_ineligible"
+message = "This enrolment does not qualify for the requested price."
+
+[[expected]]
+when = { "header.x-offer" = "house", "setting.club_tariff" = false, "body.course.lessons" = 6, "body.course.billing" = "weekly" }
+
+[[expected]]
+when = { "header.x-offer" = "house", "setting.club_tariff" = false, "body.course.lessons" = 6, "body.course.billing" = "upfront" }
+
+[[expected]]
+when = { "header.x-offer" = "house", "setting.club_tariff" = false, "body.course.lessons" = 12, "body.course.billing" = "weekly" }
+
+[[expected]]
+when = { "header.x-offer" = "house", "setting.club_tariff" = false, "body.course.lessons" = 12, "body.course.billing" = "upfront" }
+
+[[expected]]
+when = { "header.x-offer" = "house", "setting.club_tariff" = true, "body.course.lessons" = 6, "body.course.billing" = "weekly" }
+
+[[expected]]
+when = { "header.x-offer" = "house", "setting.club_tariff" = true, "body.course.lessons" = 6, "body.course.billing" = "upfront" }
+
+[[expected]]
+when = { "header.x-offer" = "house", "setting.club_tariff" = true, "body.course.lessons" = 12, "body.course.billing" = "weekly" }
+
+[[expected]]
+when = { "header.x-offer" = "house", "setting.club_tariff" = true, "body.course.lessons" = 12, "body.course.billing" = "upfront" }
+
+[[expected]]
+when = { "header.x-offer" = "moonwall", "setting.club_tariff" = false, "body.course.lessons" = 6, "body.course.billing" = "weekly" }
+
+[[expected]]
+when = { "header.x-offer" = "moonwall", "setting.club_tariff" = false, "body.course.lessons" = 6, "body.course.billing" = "upfront" }
+
+[[expected]]
+when = { "header.x-offer" = "moonwall", "setting.club_tariff" = false, "body.course.lessons" = 12, "body.course.billing" = "weekly" }
+
+[[expected]]
+when = { "header.x-offer" = "moonwall", "setting.club_tariff" = false, "body.course.lessons" = 12, "body.course.billing" = "upfront" }
+status = 422
+code = "price_ineligible"
+
+[[expected]]
+when = { "header.x-offer" = "moonwall", "setting.club_tariff" = true, "body.course.lessons" = 6, "body.course.billing" = "weekly" }
+status = 422
+code = "price_ineligible"
+
+[[expected]]
+when = { "header.x-offer" = "moonwall", "setting.club_tariff" = true, "body.course.lessons" = 6, "body.course.billing" = "upfront" }
+status = 422
+code = "price_ineligible"
+
+[[expected]]
+when = { "header.x-offer" = "moonwall", "setting.club_tariff" = true, "body.course.lessons" = 12, "body.course.billing" = "weekly" }
+status = 422
+code = "price_ineligible"
+
+[[expected]]
+when = { "header.x-offer" = "moonwall", "setting.club_tariff" = true, "body.course.lessons" = 12, "body.course.billing" = "upfront" }
+status = 422
+code = "price_ineligible"

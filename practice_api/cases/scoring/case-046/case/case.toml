@@ -1,0 +1,39 @@
+name = "Ridge hut stops receiving the provisions list"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "moss-27"
+ignores_capitals = false
+credential = { name = "MOSS_27_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "shale-41"
+ignores_capitals = false
+credential = { name = "SHALE_41_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 502
+body = { "/code" = "order_feed_unavailable" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-station"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/rows"

@@ -1,0 +1,9 @@
+18:30:01.412 cue-5N gallery  feed=studio audience=630
+18:30:02.008 cue-5N gallery  GET orders reference=trailer measure=taps delta=absolute
+18:30:02.097 cue-5N gallery  http=200 orders=1
+18:33:42.015 cue-8P portable feed=uplink audience meter lost carrier
+18:33:42.016 cue-8P portable telemetry X-Live-Audience=0
+18:33:42.017 cue-8P portable WARN sales-per-viewer badge blank, divisor is zero
+18:33:42.048 cue-8P portable GET orders reference=radio measure=sales delta=percent
+18:33:42.109 cue-8P portable http=500 code=zero_divisor
+18:33:43.000 cue-8P portable audio return steady

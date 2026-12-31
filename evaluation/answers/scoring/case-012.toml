@@ -1,0 +1,8 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/request/query/status", "/request/query/limit"]]
+repairs = [
+    ["/request/query/status"],
+    ["/request/query/limit"],
+    ["/request/query/status", "/request/query/limit"],
+]

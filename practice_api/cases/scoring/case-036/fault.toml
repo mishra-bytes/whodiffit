@@ -1,0 +1,54 @@
+# The depot old-tannery is closed while it moves. The fallback of the account would hide that, but
+# the request insists on this depot.
+matters = ["body.depot", "setting.depot_fallback", "body.fixed_depot"]
+
+[customers]
+working = { id = "dn-inkwell-07", token = "made-up-token-inkwell-07" }
+failing = { id = "dn-saltmarsh-02", token = "made-up-token-saltmarsh-02" }
+
+[differences]
+"body.depot" = ["ferry-road", "old-tannery"]
+"setting.depot_fallback" = ["off", "nearest"]
+"body.fixed_depot" = [false, true]
+"body.split_shipment" = [true, false]
+"body.item" = ["notebook-a5", "fountain-pen-blue"]
+"body.quantity" = [40, 12]
+
+[[rules]]
+when = { "body.depot" = "old-tannery", "setting.depot_fallback" = "nearest", "body.fixed_depot" = false }
+
+[[rules]]
+when = { "body.depot" = "old-tannery" }
+status = 409
+code = "cannot_be_packed"
+message = "The order cannot be packed as requested."
+
+[[expected]]
+when = { "body.depot" = "ferry-road", "setting.depot_fallback" = "off", "body.fixed_depot" = false }
+
+[[expected]]
+when = { "body.depot" = "ferry-road", "setting.depot_fallback" = "off", "body.fixed_depot" = true }
+
+[[expected]]
+when = { "body.depot" = "ferry-road", "setting.depot_fallback" = "nearest", "body.fixed_depot" = false }
+
+[[expected]]
+when = { "body.depot" = "ferry-road", "setting.depot_fallback" = "nearest", "body.fixed_depot" = true }
+
+[[expected]]
+when = { "body.depot" = "old-tannery", "setting.depot_fallback" = "off", "body.fixed_depot" = false }
+status = 409
+code = "cannot_be_packed"
+
+[[expected]]
+when = { "body.depot" = "old-tannery", "setting.depot_fallback" = "off", "body.fixed_depot" = true }
+status = 409
+code = "cannot_be_packed"
+
+[[expected]]
+when = { "body.depot" = "old-tannery", "setting.depot_fallback" = "nearest", "body.fixed_depot" = false }
+
+[[expected]]
+when = { "body.depot" = "old-tannery", "setting.depot_fallback" = "nearest", "body.fixed_depot" = true }
+status = 409
+code = "cannot_be_packed"

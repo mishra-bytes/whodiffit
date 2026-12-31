@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/request/query/turnaround"], ["/request/body/hire/nights"], ["/request/body/handoff/method"], ["/request/query/turnaround", "/request/body/hire/nights", "/request/body/handoff/method"]]
+repairs = [["/request/query/turnaround", "/request/body/hire/nights", "/request/body/handoff/method"]]

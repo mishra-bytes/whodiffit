@@ -1,0 +1,9 @@
+2026-03-09 06:15:00 export-job  start, 2 accounts, output folder /exports/daily
+2026-03-09 06:15:00 export-job  pw-3108 profile=bramble locale=en-GB start=first-of-month
+2026-03-09 06:15:01 export-job  pw-3108 GET orders -> 200 (1 order, 44 ms)
+2026-03-09 06:15:01 export-job  pw-3108 wrote bramble-orders.csv
+2026-03-09 06:15:01 export-job  pw-3155 profile=tealight locale=de-AT start=after-last-export
+2026-03-09 06:15:01 export-job  pw-3155 GET orders -> 400 (9 ms)
+2026-03-09 06:15:01 export-job  pw-3155 code=bad_query_value, not retried
+2026-03-09 06:15:02 export-job  pw-3155 kept tealight-orders.csv from 05:40
+2026-03-09 06:15:02 export-job  end, 1 ok, 1 not ok

@@ -1,0 +1,41 @@
+{
+  "settings": {
+    "invoice_series": "A26",
+    "customer_type": "business",
+    "shipping_day": "monday",
+    "loyalty_program": false,
+    "loyalty_points": 0
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "notify": "none"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "es-ES",
+      "x-app-version": "5.2"
+    },
+    "body": {
+      "item": "olive oil, 5 l",
+      "marker": "{marker}",
+      "quantity": 1,
+      "gift_wrap": false,
+      "tax_number": "X-0000417-T",
+      "invoice": {
+        "format": "pdf"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "olivar-6003",
+      "item": "olive oil, 5 l",
+      "marker": "app-190526-a"
+    }
+  }
+}

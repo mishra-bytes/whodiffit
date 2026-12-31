@@ -1,0 +1,26 @@
+{
+  "settings": {
+    "intake_phase": "counting"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-till": "aisle"
+    },
+    "body": {
+      "marker": "{marker}",
+      "item": "frostbell packet",
+      "packets": 6
+    }
+  },
+  "response": {
+    "status": 423,
+    "body": {
+      "status": 423,
+      "code": "register_locked",
+      "message": "This register is closed to new entries."
+    }
+  }
+}

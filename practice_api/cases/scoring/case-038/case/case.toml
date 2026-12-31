@@ -1,0 +1,143 @@
+name = "New clinic cannot order gloves"
+api = "Norrebo Medical Supplies API"
+endpoint = "POST /v1/customers/{customer}/orders"
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "medi-0077-dk"
+ignores_capitals = false
+credential = { name = "MEDI_HOSPITAL_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "medi-0142-dk"
+ignores_capitals = false
+credential = { name = "MEDI_CLINIC_TOKEN" }
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 422
+body = { "/code" = "validation_failed" }
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/body/reference"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/phone"
+
+[[changes]]
+kind = "request"
+path = "/request/body/delivery/window"
+
+[[changes]]
+kind = "request"
+path = "/request/body/quantity"
+
+[[changes]]
+kind = "request"
+path = "/request/body/priority"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+[[changes]]
+kind = "manual"
+path = "/settings/order_approver"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/order_approver" }
+value_at = "/value"
+what_to_do = "Sign in to the portal as administrator of the hospital account. Under Approvals, set the group to none."
+how_to_undo = "In the portal of the hospital account, under Approvals, set the group back to purchasing."
+wait_seconds = 1
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "manual"
+path = "/settings/order_approver"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/order_approver" }
+value_at = "/value"
+what_to_do = "Sign in to the portal as administrator of the clinic account. Under Approvals, set the group to purchasing."
+how_to_undo = "In the portal of the clinic account, under Approvals, set the group back to none."
+wait_seconds = 1
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/depot"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/depot" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/depot", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/depot", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/depot"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/depot" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/depot", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/depot", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/catalogue"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/catalogue" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/catalogue", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/catalogue", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/catalogue"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/catalogue" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/catalogue", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/catalogue", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

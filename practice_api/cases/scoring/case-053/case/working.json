@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "stock_source": "central"
+  },
+  "permissions": {
+    "staff_discount": true
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-till": "till-1"
+    },
+    "body": {
+      "item": "beeswax-candle",
+      "quantity": 2,
+      "reserve": false,
+      "marker": "{marker}"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "shop-9014",
+      "item": "beeswax-candle",
+      "marker": "t1-20261105-0031"
+    }
+  }
+}

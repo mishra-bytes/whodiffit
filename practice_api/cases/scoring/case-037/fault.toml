@@ -1,0 +1,25 @@
+matters = ["setting.intake_phase"]
+
+[customers]
+working = { id = "box-17g", token = "fictional-box-17g-only" }
+failing = { id = "box-92p", token = "fictional-box-92p-only" }
+
+[differences]
+"setting.intake_phase" = ["trading", "counting"]
+"header.x-till" = ["gate", "aisle"]
+"body.packets" = [2, 6]
+
+[[rules]]
+when = { "setting.intake_phase" = "counting" }
+status = 423
+code = "register_locked"
+message = "This register is closed to new entries."
+
+[[expected]]
+when = { "setting.intake_phase" = "trading" }
+status = 200
+
+[[expected]]
+when = { "setting.intake_phase" = "counting" }
+status = 423
+code = "register_locked"

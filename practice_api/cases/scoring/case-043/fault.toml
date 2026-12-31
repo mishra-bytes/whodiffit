@@ -1,0 +1,60 @@
+matters = ["setting.saved_sort", "query.use_saved_sort", "query.sort"]
+
+[customers]
+working = { id = "folio-26", token = "fictional-folio-26-only" }
+failing = { id = "folio-83", token = "fictional-folio-83-only" }
+
+[differences]
+"setting.saved_sort" = ["ticket", "rack"]
+"setting.week_start" = ["sun", "mon"]
+"query.sort" = ["received", "rack"]
+"query.direction" = ["up", "down"]
+"query.page_size" = ["50", "20"]
+"query.use_saved_sort" = ["no", "yes"]
+"query.include_voids" = ["no", "yes"]
+"header.x-worksheet" = ["packing", "shelving"]
+"header.x-reader-build" = ["4.8", "5.1"]
+
+[[rules]]
+when = { "query.use_saved_sort" = "yes", "setting.saved_sort" = "rack" }
+status = 400
+code = "retired_column"
+message = "The ordering column is no longer in the order index."
+
+[[rules]]
+when = { "query.use_saved_sort" = "no", "query.sort" = "rack" }
+status = 400
+code = "retired_column"
+message = "The ordering column is no longer in the order index."
+
+[[expected]]
+when = { "setting.saved_sort" = "ticket", "query.use_saved_sort" = "no", "query.sort" = "received" }
+
+[[expected]]
+when = { "setting.saved_sort" = "ticket", "query.use_saved_sort" = "no", "query.sort" = "rack" }
+status = 400
+code = "retired_column"
+
+[[expected]]
+when = { "setting.saved_sort" = "ticket", "query.use_saved_sort" = "yes", "query.sort" = "received" }
+
+[[expected]]
+when = { "setting.saved_sort" = "ticket", "query.use_saved_sort" = "yes", "query.sort" = "rack" }
+
+[[expected]]
+when = { "setting.saved_sort" = "rack", "query.use_saved_sort" = "no", "query.sort" = "received" }
+
+[[expected]]
+when = { "setting.saved_sort" = "rack", "query.use_saved_sort" = "no", "query.sort" = "rack" }
+status = 400
+code = "retired_column"
+
+[[expected]]
+when = { "setting.saved_sort" = "rack", "query.use_saved_sort" = "yes", "query.sort" = "received" }
+status = 400
+code = "retired_column"
+
+[[expected]]
+when = { "setting.saved_sort" = "rack", "query.use_saved_sort" = "yes", "query.sort" = "rack" }
+status = 400
+code = "retired_column"

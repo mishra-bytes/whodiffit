@@ -1,0 +1,9 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/request/body/price_in", "/request/body/payment", "/permissions/fx_quotes"]]
+repairs = [
+    ["/request/body/price_in"],
+    ["/request/body/payment"],
+    ["/permissions/fx_quotes"],
+    ["/request/body/price_in", "/request/body/payment", "/permissions/fx_quotes"],
+]

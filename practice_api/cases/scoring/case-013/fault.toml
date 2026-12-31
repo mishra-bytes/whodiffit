@@ -1,0 +1,38 @@
+matters = ["hidden.copy_job", "query.source"]
+
+[customers]
+working = { id = "van-82n", token = "fictional-van-82n-only" }
+failing = { id = "van-31x", token = "fictional-van-31x-only" }
+
+[differences]
+"query.source" = ["journal", "daybook"]
+"header.x-device" = ["till", "tablet"]
+"hidden.copy_job" = ["unscheduled", "aborted"]
+
+[[rules]]
+when = { "hidden.copy_job" = "unscheduled", "query.source" = "daybook" }
+status = 404
+code = "no_schedule"
+message = "No daybook is scheduled for this van."
+
+[[rules]]
+when = { "hidden.copy_job" = "aborted", "query.source" = "daybook" }
+status = 404
+code = "daybook_missing"
+message = "The scheduled daybook could not be found."
+
+[[expected]]
+when = { "hidden.copy_job" = "unscheduled", "query.source" = "journal" }
+
+[[expected]]
+when = { "hidden.copy_job" = "unscheduled", "query.source" = "daybook" }
+status = 404
+code = "no_schedule"
+
+[[expected]]
+when = { "hidden.copy_job" = "aborted", "query.source" = "journal" }
+
+[[expected]]
+when = { "hidden.copy_job" = "aborted", "query.source" = "daybook" }
+status = 404
+code = "daybook_missing"

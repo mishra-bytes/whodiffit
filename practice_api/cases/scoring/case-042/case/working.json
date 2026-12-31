@@ -1,0 +1,30 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-bench": "bench-2"
+    },
+    "body": {
+      "item": "linen apron",
+      "quantity": 3,
+      "parcel": {
+        "service": "standard",
+        "weight": 1200,
+        "unit": "g"
+      },
+      "marker": "{marker}"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "sender-hazelbank",
+      "item": "linen apron",
+      "marker": "pk-b2-0611"
+    }
+  }
+}

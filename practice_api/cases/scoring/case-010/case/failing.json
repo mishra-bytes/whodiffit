@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "sort": "item"
+    },
+    "headers": {
+      "accept": "application/json",
+      "if-match": "\"leaf-29c\""
+    }
+  },
+  "response": {
+    "status": 412,
+    "body": {
+      "status": 412,
+      "code": "tray_changed",
+      "message": "The order list no longer matches the saved view."
+    }
+  }
+}

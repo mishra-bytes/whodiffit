@@ -1,0 +1,14 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [
+  ["/request/query/origin"],
+  ["/request/headers/x-pair-order"],
+  ["/settings/grid_adapter"],
+  ["/request/query/origin", "/request/headers/x-pair-order", "/settings/grid_adapter"],
+]
+repairs = [
+  ["/request/query/origin"],
+  ["/request/headers/x-pair-order"],
+  ["/settings/grid_adapter"],
+  ["/request/query/origin", "/request/headers/x-pair-order", "/settings/grid_adapter"],
+]

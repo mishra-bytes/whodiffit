@@ -1,0 +1,9 @@
+2026-07-27T06:40:12Z web    nursery-2231 signed in, plan=business add_ons=none users=1
+2026-07-27T06:40:15Z web    nursery-2231 page "Sales of the week": week=2026-W30 group_by=plant -> 200
+2026-07-27T06:43:50Z web    nursery-2231 page printed
+2026-08-17T05:55:01Z tablet nursery-2874 signed in, plan=starter add_ons=none users=1
+2026-08-17T05:55:04Z tablet nursery-2874 page "Season": week=2026-W33 group_by=day compare_with=last_year -> 402 upgrade_needed
+2026-08-17T05:55:04Z tablet nursery-2874 banner shown: "Growing fast? Move from Starter to Business."
+2026-08-17T05:56:20Z tablet nursery-2874 page "Season": week=2026-W33 group_by=day compare_with=last_year -> 402 upgrade_needed
+2026-08-17T05:56:20Z tablet nursery-2874 banner shown: "Growing fast? Move from Starter to Business."
+2026-08-17T05:58:33Z tablet nursery-2874 message sent to support: "Do I really need the big plan just to see my sales?"

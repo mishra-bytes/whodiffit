@@ -1,0 +1,41 @@
+{
+  "settings": {
+    "chute_mode": "automatic"
+  },
+  "permissions": {
+    "self_weigh": true
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "receipt": "short"
+    },
+    "headers": {
+      "x-station": "grain-6"
+    },
+    "body": {
+      "item": "meadow seed mix",
+      "marker": "{marker}",
+      "fill": {
+        "grams": 450,
+        "blend": "winter"
+      },
+      "bag": {
+        "tint": "sage",
+        "label": "round",
+        "tie": "twine"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "finch-61",
+      "item": "meadow seed mix",
+      "marker": "scoop-513-sage"
+    }
+  }
+}

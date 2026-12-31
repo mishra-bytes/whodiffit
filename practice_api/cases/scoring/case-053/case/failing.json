@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "stock_source": "shop_copy"
+  },
+  "permissions": {
+    "staff_discount": false
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-till": "till-4"
+    },
+    "body": {
+      "item": "brass-snuffer",
+      "quantity": 1,
+      "reserve": true,
+      "loyalty_card": "LC-000-118",
+      "marker": "{marker}"
+    }
+  },
+  "response": {
+    "status": 500,
+    "body": {
+      "status": 500,
+      "code": "order_not_saved",
+      "message": "The order could not be saved."
+    }
+  }
+}

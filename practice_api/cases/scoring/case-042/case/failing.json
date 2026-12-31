@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-bench": "bench-5"
+    },
+    "body": {
+      "item": "seed packet, poppy",
+      "quantity": 40,
+      "parcel": {
+        "service": "letterbox",
+        "weight": 850,
+        "unit": "kg"
+      },
+      "marker": "{marker}"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "status": 400,
+      "code": "parcel_too_heavy",
+      "message": "The parcel is too heavy for the chosen service."
+    }
+  }
+}

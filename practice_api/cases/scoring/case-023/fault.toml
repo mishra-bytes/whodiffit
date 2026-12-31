@@ -1,0 +1,37 @@
+# Under the enhanced trade screening, goods that could also have a military use need a review first.
+# Goods of the general class do not, and under the basic screening nothing does.
+matters = ["setting.trade_screening", "body.goods_class"]
+
+[customers]
+working = { id = "OPT-22071", token = "made-up-token-opt-22071" }
+failing = { id = "OPT-22954", token = "made-up-token-opt-22954" }
+
+[differences]
+"setting.trade_screening" = ["basic", "enhanced"]
+"setting.contact_language" = ["en", "fi"]
+"setting.carton_size" = ["m", "l"]
+"body.goods_class" = ["general", "dual_use"]
+"body.quantity" = [5, 1]
+"body.delivery.terms" = ["DAP", "EXW"]
+"body.delivery.speed" = ["economy", "next_day"]
+"header.x-channel" = ["portal", "partner"]
+
+[[rules]]
+when = { "setting.trade_screening" = "enhanced", "body.goods_class" = "dual_use" }
+status = 451
+code = "review_required"
+message = "This order needs a trade review before it can be accepted."
+
+[[expected]]
+when = { "setting.trade_screening" = "basic", "body.goods_class" = "general" }
+
+[[expected]]
+when = { "setting.trade_screening" = "basic", "body.goods_class" = "dual_use" }
+
+[[expected]]
+when = { "setting.trade_screening" = "enhanced", "body.goods_class" = "general" }
+
+[[expected]]
+when = { "setting.trade_screening" = "enhanced", "body.goods_class" = "dual_use" }
+status = 451
+code = "review_required"

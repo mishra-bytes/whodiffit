@@ -1,0 +1,8 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [["/permissions/nominate_vendor", "/permissions/authorize_payment"]]
+repairs = [
+  ["/permissions/nominate_vendor"],
+  ["/permissions/authorize_payment"],
+  ["/permissions/nominate_vendor", "/permissions/authorize_payment"],
+]

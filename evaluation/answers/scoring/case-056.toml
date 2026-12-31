@@ -1,0 +1,4 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [["/permissions/self_weigh"], ["/settings/chute_mode"], ["/request/body/fill/grams"], ["/permissions/self_weigh", "/settings/chute_mode", "/request/body/fill/grams"]]
+repairs = [["/permissions/self_weigh", "/settings/chute_mode", "/request/body/fill/grams"]]

@@ -1,0 +1,8 @@
+2026-09-14 05:30:00 INFO  reorder-bot: 2 shops below their stock level
+2026-09-14 05:30:00 INFO  dn-inkwell-07: 40 x notebook-a5, depot ferry-road
+2026-09-14 05:30:01 INFO  dn-inkwell-07: 201 ord-2 (reorder-inkwell-3301)
+2026-09-14 05:30:01 INFO  dn-saltmarsh-02: 12 x fountain-pen-blue, depot old-tannery, one parcel
+2026-09-14 05:30:01 ERROR dn-saltmarsh-02: 409 cannot_be_packed
+2026-09-14 05:30:01 INFO  dn-saltmarsh-02: account has depot_fallback=nearest
+2026-09-14 05:30:02 WARN  dn-saltmarsh-02: fountain-pen-blue is down to 3 pieces in the shop
+2026-09-14 05:30:02 INFO  reorder-bot: finished

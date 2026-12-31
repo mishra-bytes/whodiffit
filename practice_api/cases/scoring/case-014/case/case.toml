@@ -1,0 +1,47 @@
+name = "Returns desk gets a range error looking up a replacement"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "ret-824"
+ignores_capitals = false
+credential = { name = "RET_824_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "ret-193"
+ignores_capitals = false
+credential = { name = "RET_193_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 422
+body = { "/code" = "search_span_exceeded" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/search_in"
+
+[[changes]]
+kind = "request"
+path = "/request/query/match"
+
+[[changes]]
+kind = "request"
+path = "/request/query/history_days"
+
+[[changes]]
+kind = "request"
+path = "/request/query/limit"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client-view"

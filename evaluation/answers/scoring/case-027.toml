@@ -1,0 +1,8 @@
+kind = "Independent causes"
+can_be_proven = true
+causes = [
+    ["/permissions/helpdesk_access"],
+    ["/request/headers/x-access-reason"],
+    ["/permissions/helpdesk_access", "/request/headers/x-access-reason"],
+]
+repairs = [["/permissions/helpdesk_access", "/request/headers/x-access-reason"]]

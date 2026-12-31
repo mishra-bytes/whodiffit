@@ -1,0 +1,4 @@
+kind = "One setting hiding another"
+can_be_proven = true
+causes = [["/settings/live_route"]]
+repairs = [["/settings/live_route"], ["/request/headers/x-balance-use"]]

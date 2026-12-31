@@ -1,0 +1,109 @@
+name = "Tax report of Plover Ceramics stops at March 2025"
+api = "Aldermoor bookkeeping link"
+endpoint = "GET /v1/customers/{customer}/orders"
+
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "alm-4402"
+ignores_capitals = false
+credential = { name = "ALDERMOOR_4402_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "alm-4519"
+ignores_capitals = false
+credential = { name = "ALDERMOOR_4519_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 422
+body = { "/code" = "period_not_available" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/month"
+
+[[changes]]
+kind = "server"
+path = "/settings/fiscal_year_start"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/fiscal_year_start" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/fiscal_year_start", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/fiscal_year_start", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/fiscal_year_start"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/fiscal_year_start" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/fiscal_year_start", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/fiscal_year_start", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/rounding"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/rounding" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/rounding", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/rounding", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/rounding"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/rounding" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/rounding", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/rounding", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+# Permissions are given by the owner of the account, on the page Team and access.
+[[changes]]
+kind = "manual"
+path = "/permissions/order_history"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/order_history" }
+value_at = "/value"
+what_to_do = "Sign in as the owner of alm-4402, open Team and access, and clear the box 'order_history' for this link."
+how_to_undo = "Sign in as the owner of alm-4402, open Team and access, and tick the box 'order_history' for this link again."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+
+[[changes]]
+kind = "manual"
+path = "/permissions/order_history"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/order_history" }
+value_at = "/value"
+what_to_do = "Sign in as the owner of alm-4519, open Team and access, and tick the box 'order_history' for this link."
+how_to_undo = "Sign in as the owner of alm-4519, open Team and access, and clear the box 'order_history' for this link again."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3

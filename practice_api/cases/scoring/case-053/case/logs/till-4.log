@@ -1,0 +1,15 @@
+2026-11-05 13:40:02 till-4 shop-9077 signed in, stock list from 13:38 (412 items)
+2026-11-05 13:41:17 till-4 shop-9077 order brass-snuffer x1 card=LC-000-118 reserve=yes
+2026-11-05 13:41:17 till-4 shop-9077 500 order_not_saved
+2026-11-05 13:41:39 till-4 shop-9077 order brass-snuffer x1 card=LC-000-118 reserve=yes
+2026-11-05 13:41:39 till-4 shop-9077 500 order_not_saved
+2026-11-05 13:44:20 till-4 shop-9077 loyalty: points of card LC-000-118 not loaded, will try later
+2026-11-05 13:48:01 till-4 shop-9077 stock list from 13:48 (412 items)
+2026-11-05 13:48:05 till-4 shop-9077 order brass-snuffer x1 card=LC-000-118 reserve=yes
+2026-11-05 13:48:05 till-4 shop-9077 201 saved
+2026-11-05 13:52:46 till-4 shop-9077 order brass-snuffer x1 card=LC-000-118 reserve=yes
+2026-11-05 13:52:46 till-4 shop-9077 500 order_not_saved
+2026-11-05 13:55:10 till-4 shop-9077 order brass-snuffer x1 card=LC-000-118 reserve=yes
+2026-11-05 13:55:10 till-4 shop-9077 503 try_again
+2026-11-05 13:55:31 till-4 shop-9077 order brass-snuffer x1 card=LC-000-118 reserve=yes
+2026-11-05 13:55:31 till-4 shop-9077 500 order_not_saved

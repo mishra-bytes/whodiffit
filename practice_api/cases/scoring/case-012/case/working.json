@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "archive_tier": "warm"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "status": "open",
+      "limit": "50"
+    },
+    "headers": {
+      "accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "lb_20417",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

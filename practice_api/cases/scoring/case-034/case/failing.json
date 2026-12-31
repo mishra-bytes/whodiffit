@@ -1,0 +1,43 @@
+{
+  "settings": {
+    "slip_format": "roll"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "turnaround": "immediate",
+      "notice": "silent"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-booking-channel": "festival"
+    },
+    "body": {
+      "marker": "{marker}",
+      "item": "portable light kit",
+      "hire": {
+        "nights": 10,
+        "units": 2,
+        "use": "show"
+      },
+      "handoff": {
+        "method": "locker",
+        "period": "afternoon"
+      },
+      "extras": {
+        "stand": false,
+        "gel": "frost",
+        "lead_m": 5
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "hire_terms",
+      "message": "The booking falls outside the hire terms for this item."
+    }
+  }
+}

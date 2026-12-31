@@ -168,6 +168,8 @@ def run_once(
             final = final_answer(content, has_agent=version == 3)
             score = score_findings(practice, content, final, has_agent=version == 3)
             labels = [[each["differences"], each["label"]] for each in content["causes"]]
+        if run.approval.failure is not None:
+            raise run.approval.failure
         if run.api.process.poll() is not None:
             raise ScoringFailed("The practice API stopped during the run.")
         (case,) = database.select("cases", id=case_id)

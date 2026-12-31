@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "limit": "100"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-schema": "2025-06",
+      "x-pool": "green"
+    }
+  },
+  "response": {
+    "status": 410,
+    "body": {
+      "status": 410,
+      "code": "no_longer_served",
+      "message": "This is no longer served."
+    }
+  }
+}

@@ -1,0 +1,66 @@
+matters = ["body.cover.foil", "body.cover.deboss", "body.cover.varnish"]
+answers_start_again = true
+answers = [
+  { gives = "right", times = 10 },
+  { gives = "works", times = 1 },
+]
+
+[customers]
+working = { id = "vell-26", token = "fictional-vell-26-pass" }
+failing = { id = "leaf-54", token = "fictional-leaf-54-pass" }
+
+[differences]
+"header.x-imprint" = ["orchard", "comet"]
+"query.ticket" = ["standard", "stub"]
+"body.cover.colour" = ["clay", "slate"]
+"body.cover.foil" = [false, true]
+"body.cover.deboss" = [false, true]
+"body.cover.varnish" = [false, true]
+"body.pages" = ["grid", "dotted"]
+
+[[rules]]
+when = { "body.cover.foil" = true, "body.cover.deboss" = true }
+status = 503
+code = "finish_capacity"
+message = "No finishing station can take this combination right now."
+
+[[rules]]
+when = { "body.cover.foil" = false, "body.cover.deboss" = false, "body.cover.varnish" = true }
+status = 503
+code = "coater_unavailable"
+message = "A separate coating head is unavailable at this station."
+
+[[expected]]
+when = { "body.cover.foil" = false, "body.cover.deboss" = false, "body.cover.varnish" = false }
+status = 200
+
+[[expected]]
+when = { "body.cover.foil" = false, "body.cover.deboss" = false, "body.cover.varnish" = true }
+status = 503
+code = "coater_unavailable"
+
+[[expected]]
+when = { "body.cover.foil" = false, "body.cover.deboss" = true, "body.cover.varnish" = false }
+status = 200
+
+[[expected]]
+when = { "body.cover.foil" = false, "body.cover.deboss" = true, "body.cover.varnish" = true }
+status = 200
+
+[[expected]]
+when = { "body.cover.foil" = true, "body.cover.deboss" = false, "body.cover.varnish" = false }
+status = 200
+
+[[expected]]
+when = { "body.cover.foil" = true, "body.cover.deboss" = false, "body.cover.varnish" = true }
+status = 200
+
+[[expected]]
+when = { "body.cover.foil" = true, "body.cover.deboss" = true, "body.cover.varnish" = false }
+status = 503
+code = "finish_capacity"
+
+[[expected]]
+when = { "body.cover.foil" = true, "body.cover.deboss" = true, "body.cover.varnish" = true }
+status = 503
+code = "finish_capacity"

@@ -1,0 +1,24 @@
+{
+  "settings": {
+    "identity_check": "in_review"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "limit": "15"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-acting-role": "night-desk"
+    }
+  },
+  "response": {
+    "status": 423,
+    "body": {
+      "status": 423,
+      "code": "orders_locked",
+      "message": "The orders are locked."
+    }
+  }
+}

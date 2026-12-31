@@ -1,0 +1,7 @@
+2026-07-21T05:13:07Z run-220 desk=7.3 feed=shop layout=single reader=direct
+2026-07-21T05:13:08Z run-220 list ready rows=1
+2026-07-21T05:19:44Z run-905 desk=7.4 feed=club layout=paired reader=bridge
+2026-07-21T05:19:44Z run-905 regular dispatch opened
+2026-07-21T05:19:45Z run-905 membership roll lookup started
+2026-07-21T05:19:45Z run-905 list stopped http=410 source_retired
+2026-07-21T05:19:45Z run-905 help card selected desk-card-2024

@@ -1,0 +1,117 @@
+name = "Market hall tablet reports an oversized order search"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "awning-73"
+ignores_capitals = false
+credential = { name = "AWNING_73_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "canopy-58"
+ignores_capitals = false
+credential = { name = "CANOPY_58_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 413
+body = { "/code" = "selection_too_large" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/limit"
+
+[[changes]]
+kind = "request"
+path = "/request/query/period"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/direction"
+
+[[changes]]
+kind = "request"
+path = "/request/query/lines"
+
+[[changes]]
+kind = "request"
+path = "/request/query/time_style"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-count-mode"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-panel"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-device"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-build"
+
+[[changes]]
+kind = "manual"
+path = "/settings/search_pool"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/search_pool" }
+value_at = "/value"
+what_to_do = "At the awning-73 search console, select the existing monthly pool under Order lookup and save the route. Leave both pools online."
+how_to_undo = "Restore Order lookup to consolidated for awning-73 and save the route. Keep the monthly pool available."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "manual"
+path = "/settings/search_pool"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/search_pool" }
+value_at = "/value"
+what_to_do = "In canopy-58 Order lookup, point the search route at consolidated and save. Keep the monthly pool online."
+how_to_undo = "Select the existing monthly pool again for canopy-58 Order lookup and save the route."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "server"
+path = "/permissions/use_rollups"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/use_rollups" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/use_rollups", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/use_rollups", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/use_rollups"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/use_rollups" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/use_rollups", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/use_rollups", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

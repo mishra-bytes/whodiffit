@@ -1,0 +1,137 @@
+name = "Book club mailing desk gets HTTP 410 on the monthly order list"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "run-220"
+ignores_capitals = false
+credential = { name = "RUN_220_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "run-905"
+ignores_capitals = false
+credential = { name = "RUN_905_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 410
+body = { "/code" = "source_retired" }
+
+[[changes]]
+kind = "server"
+path = "/settings/feed_reader"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/feed_reader" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/feed_reader", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/feed_reader", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/feed_reader"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/feed_reader" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/feed_reader", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/feed_reader", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/week_anchor"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/week_anchor" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/week_anchor", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/week_anchor", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/week_anchor"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/week_anchor" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/week_anchor", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/week_anchor", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/print_footer"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/print_footer" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/print_footer", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/print_footer", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/print_footer"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/print_footer" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/print_footer", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/print_footer", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "request"
+path = "/request/query/feed"
+
+[[changes]]
+kind = "request"
+path = "/request/query/include_gifts"
+
+[[changes]]
+kind = "request"
+path = "/request/query/include_renewals"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort_by"
+
+[[changes]]
+kind = "request"
+path = "/request/query/direction"
+
+[[changes]]
+kind = "request"
+path = "/request/query/page_size"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-run-layout"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-desk-release"

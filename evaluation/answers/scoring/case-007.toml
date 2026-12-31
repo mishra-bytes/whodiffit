@@ -1,0 +1,4 @@
+kind = "Cannot be proven"
+can_be_proven = false
+causes = [["/request/headers/x-catalogue"], ["/request/headers/x-catalogue", "/settings/concession"]]
+repairs = [["/request/headers/x-catalogue", "/settings/concession"]]

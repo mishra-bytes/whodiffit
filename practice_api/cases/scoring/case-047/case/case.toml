@@ -1,0 +1,75 @@
+name = "End-of-day worksheet cannot refresh the list of takings"
+api = "Practice shop"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "tally-69"
+ignores_capitals = false
+credential = { name = "TALLY_69_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "tally-42"
+ignores_capitals = false
+credential = { name = "TALLY_42_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 503
+body = { "/code" = "balance_source_unavailable" }
+
+[[changes]]
+kind = "manual"
+path = "/settings/live_route"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/live_route" }
+value_at = "/value"
+what_to_do = "In the close console, open Routing for tally-69. Pause the live route and refresh until its badge reads paused. Leave snapshots untouched."
+how_to_undo = "Resume the tally-69 live route in Routing and confirm the badge returns to open."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "manual"
+path = "/settings/live_route"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/live_route" }
+value_at = "/value"
+what_to_do = "Resume the live route for tally-42 in the close console. Reload Routing and verify open for that route."
+how_to_undo = "Pause the tally-42 live route again. Refresh its Routing panel and check for paused."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+
+[[changes]]
+kind = "request"
+path = "/request/query/fallback"
+
+[[changes]]
+kind = "request"
+path = "/request/query/group_by"
+
+[[changes]]
+kind = "request"
+path = "/request/query/order"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-balance-use"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-sheet"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-paper-format"

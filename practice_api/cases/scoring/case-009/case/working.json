@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "grid_adapter": "direct",
+    "lane_flow": "two_way"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "origin": "6,27",
+      "radius": "3",
+      "travel": "foot",
+      "crossings": "any",
+      "ready_only": "yes"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-pair-order": "RB",
+      "x-fix-source": "touch"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "reel-A6",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

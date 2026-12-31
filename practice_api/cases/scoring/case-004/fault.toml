@@ -1,0 +1,63 @@
+# In the shared pool other shops take the stock first, if an order wants all pieces at once or keeps them
+# for hours. Now and then another shop has just given stock back, and the order goes through.
+matters = ["setting.stock_pool", "body.reserve", "body.hold_minutes"]
+answers = [
+    { gives = "right", times = 8 },
+    { gives = "works", times = 1 },
+    { gives = "right", times = 13 },
+    { gives = "works", times = 1 },
+]
+
+[customers]
+working = { id = "kiln-0412", token = "made-up-token-kiln-0412" }
+failing = { id = "kiln-0977", token = "made-up-token-kiln-0977" }
+
+[differences]
+"setting.stock_pool" = ["own", "shared"]
+"setting.low_stock_mail" = [true, false]
+"body.reserve" = ["partial", "all_or_nothing"]
+"body.hold_minutes" = [15, 240]
+"body.quantity" = [8, 24]
+"header.x-priority" = ["standard", "express"]
+
+[[rules]]
+when = { "setting.stock_pool" = "shared", "body.reserve" = "all_or_nothing" }
+status = 409
+code = "reservation_lost"
+message = "The stock could not be kept for this order."
+
+[[rules]]
+when = { "setting.stock_pool" = "shared", "body.hold_minutes" = 240 }
+status = 409
+code = "reservation_lost"
+message = "The stock could not be kept for this order."
+
+[[expected]]
+when = { "setting.stock_pool" = "own", "body.reserve" = "partial", "body.hold_minutes" = 15 }
+
+[[expected]]
+when = { "setting.stock_pool" = "own", "body.reserve" = "partial", "body.hold_minutes" = 240 }
+
+[[expected]]
+when = { "setting.stock_pool" = "own", "body.reserve" = "all_or_nothing", "body.hold_minutes" = 15 }
+
+[[expected]]
+when = { "setting.stock_pool" = "own", "body.reserve" = "all_or_nothing", "body.hold_minutes" = 240 }
+
+[[expected]]
+when = { "setting.stock_pool" = "shared", "body.reserve" = "partial", "body.hold_minutes" = 15 }
+
+[[expected]]
+when = { "setting.stock_pool" = "shared", "body.reserve" = "partial", "body.hold_minutes" = 240 }
+status = 409
+code = "reservation_lost"
+
+[[expected]]
+when = { "setting.stock_pool" = "shared", "body.reserve" = "all_or_nothing", "body.hold_minutes" = 15 }
+status = 409
+code = "reservation_lost"
+
+[[expected]]
+when = { "setting.stock_pool" = "shared", "body.reserve" = "all_or_nothing", "body.hold_minutes" = 240 }
+status = 409
+code = "reservation_lost"

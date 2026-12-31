@@ -1,0 +1,23 @@
+{
+  "settings": {
+    "mail_digest": "daily"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "view": "archive"
+    },
+    "headers": {
+      "accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 500,
+    "body": {
+      "status": 500,
+      "code": "unexpected_state",
+      "message": "The request could not be completed. Please contact support."
+    }
+  }
+}

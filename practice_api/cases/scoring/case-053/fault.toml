@@ -1,0 +1,43 @@
+# A piece can be reserved only in the central stock. With the copy in the shop it works only in the
+# moment after the copy was renewed. Orders without a reservation work with both.
+matters = ["setting.stock_source", "body.reserve"]
+answers = [
+    { gives = "right", times = 6 },
+    { gives = "works" },
+    { gives = "right", times = 5 },
+    { gives = "unclear" },
+    { gives = "right", times = 3 },
+]
+
+[customers]
+working = { id = "shop-9014", token = "made-up-token-shop-9014" }
+failing = { id = "shop-9077", token = "made-up-token-shop-9077" }
+
+[differences]
+"setting.stock_source" = ["central", "shop_copy"]
+"setting.staff_discount" = [true, false]
+"header.x-till" = ["till-1", "till-4"]
+"body.item" = ["beeswax-candle", "brass-snuffer"]
+"body.quantity" = [2, 1]
+"body.reserve" = [false, true]
+"body.loyalty_card" = [{ missing = true }, "LC-000-118"]
+
+[[rules]]
+when = { "setting.stock_source" = "shop_copy", "body.reserve" = true }
+status = 500
+code = "order_not_saved"
+message = "The order could not be saved."
+
+[[expected]]
+when = { "setting.stock_source" = "central", "body.reserve" = false }
+
+[[expected]]
+when = { "setting.stock_source" = "central", "body.reserve" = true }
+
+[[expected]]
+when = { "setting.stock_source" = "shop_copy", "body.reserve" = false }
+
+[[expected]]
+when = { "setting.stock_source" = "shop_copy", "body.reserve" = true }
+status = 500
+code = "order_not_saved"

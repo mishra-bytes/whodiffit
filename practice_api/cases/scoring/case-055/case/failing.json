@@ -1,0 +1,27 @@
+{
+  "settings": {
+    "address_book": "v2",
+    "locale": "fr-CA",
+    "label_size": "a5"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "format": "export",
+      "columns": "all"
+    },
+    "headers": {
+      "accept": "application/json",
+      "prefer": "handling=lenient"
+    }
+  },
+  "response": {
+    "status": 500,
+    "body": {
+      "status": 500,
+      "code": "record_unreadable",
+      "message": "At least one record could not be converted."
+    }
+  }
+}

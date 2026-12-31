@@ -1,0 +1,9 @@
+10:13:31 craft-51 build=6.2 job=dune-lot-77 POST orders
+10:13:31 craft-51 Content-Type: application/json
+10:13:31 craft-51 result=201 id=ord-2
+10:18:05 craft-92 build=6.3 encoder added charset parameter
+10:18:10 craft-92 job=dune-lot-81 POST orders
+10:18:10 craft-92 Content-Type: application/json; charset=utf-8
+10:18:10 craft-92 motif=dune rendition=raster process=engrave
+10:18:10 craft-92 result=415 code=unsupported_media
+10:18:10 kiosk help[415] Check the Content-Type header against the gateway allowlist.

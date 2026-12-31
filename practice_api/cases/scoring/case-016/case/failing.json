@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "storage_tier": "economy",
+    "timezone": "Europe/Stockholm",
+    "retention_months": 60,
+    "order_prefix": "S-"
+  },
+  "permissions": {
+    "exports_read": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include": "lines,notes",
+      "sort": "oldest",
+      "page_size": "250"
+    },
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "sv-SE",
+      "x-client": "atlas-batch"
+    }
+  },
+  "response": {
+    "status": 504,
+    "body": {
+      "status": 504,
+      "code": "read_timed_out",
+      "message": "The orders could not be read in time."
+    }
+  }
+}

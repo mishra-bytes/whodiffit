@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "nominate_vendor": false,
+    "authorize_payment": false
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "include_quotes": "no",
+      "fund": "classroom"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-meeting": "planning"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "slate-25",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

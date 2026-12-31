@@ -1,0 +1,60 @@
+name = "Tills of customer 201184 show no orders since 1 June"
+api = "Quillmark Stationery API"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "209310"
+credential = { name = "QUILLMARK_209310_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "201184"
+credential = { name = "QUILLMARK_201184_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 410
+body = { "/code" = "release_retired" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client-release"
+
+[[changes]]
+kind = "request"
+path = "/request/query/limit"
+
+# Customers cannot choose their release themselves. The account desk does it on both test accounts.
+[[changes]]
+kind = "manual"
+path = "/settings/catalogue_release"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/catalogue_release" }
+value_at = "/value"
+what_to_do = "Ask the account desk to move the account with autumn-25 to the catalogue release spring-24."
+how_to_undo = "Ask the account desk to move this account forward again, to autumn-25."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+audit_log = "The page Changes in the console of the account desk"
+
+[[changes]]
+kind = "manual"
+path = "/settings/catalogue_release"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/catalogue_release" }
+value_at = "/value"
+what_to_do = "Ask the account desk to move the account with spring-24 to the catalogue release autumn-25."
+how_to_undo = "Ask the account desk to put this account back on spring-24."
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+audit_log = "The page Changes in the console of the account desk"

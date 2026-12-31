@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "scan_class": "extended",
+    "label_stock": "plain"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "verify_lots": "off",
+      "check_returns": "off",
+      "sort": "received",
+      "page_rows": "15"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-panel": "stockroom",
+      "x-reader": "cradle"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "orders": [
+        {
+          "id": "ord-1",
+          "type": "order",
+          "customer": "depot-73d",
+          "item": "mug"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+2026-11-05T06:58:36Z radio mast=4 battery=41% backup pack due for service
+2026-11-05T06:58:37Z uplink mast=4 carrier acquired
+2026-11-05T07:01:00Z moss-27 pantry rows=18 sort=basket GET orders HTTP 200 orders=1
+2026-11-05T07:02:00Z shale-41 storehouse rows=36 sort=arrival GET orders HTTP 502 order_feed_unavailable
+2026-11-05T07:04:00Z shale-41 storehouse retry GET orders HTTP 502 order_feed_unavailable
+2026-11-05T07:04:01Z radio mast=4 carrier steady

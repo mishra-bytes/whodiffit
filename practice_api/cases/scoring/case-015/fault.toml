@@ -1,0 +1,40 @@
+# The provider connected the failing account to its partner carriers with a wrong entry. Nobody else
+# can see it. It is used only when tracking is asked for.
+matters = ["hidden.carrier_link", "query.include"]
+
+[customers]
+working = { id = "fh-c-2085", token = "made-up-token-fh-2085" }
+failing = { id = "fh-c-2217", token = "made-up-token-fh-2217" }
+
+[differences]
+"hidden.carrier_link" = ["complete", "broken"]
+"query.include" = ["lines", "tracking"]
+"query.limit" = ["25", "60"]
+"query.sort" = ["newest", "oldest"]
+"query.status" = ["packed", "shipped"]
+"header.accept-language" = ["en-IE", "pl-PL"]
+"header.x-app-version" = ["11.2", "11.4"]
+"header.x-request-source" = ["office", "warehouse"]
+"setting.label_queue" = ["west", "east"]
+"setting.label_format" = ["a6", "zpl"]
+"setting.currency" = ["EUR", "PLN"]
+
+[[rules]]
+when = { "hidden.carrier_link" = "broken", "query.include" = "tracking" }
+status = 502
+code = "partner_error"
+message = "A partner service gave no usable reply."
+
+[[expected]]
+when = { "hidden.carrier_link" = "complete", "query.include" = "lines" }
+
+[[expected]]
+when = { "hidden.carrier_link" = "complete", "query.include" = "tracking" }
+
+[[expected]]
+when = { "hidden.carrier_link" = "broken", "query.include" = "lines" }
+
+[[expected]]
+when = { "hidden.carrier_link" = "broken", "query.include" = "tracking" }
+status = 502
+code = "partner_error"

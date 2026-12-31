@@ -1,0 +1,41 @@
+{
+  "settings": {
+    "club_tariff": true
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "reminder": "same_day"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-offer": "moonwall",
+      "x-sales-point": "clubhouse"
+    },
+    "body": {
+      "item": "bouldering course",
+      "marker": "{marker}",
+      "course": {
+        "track": "overhang",
+        "slot": "evening",
+        "level": "improver",
+        "lessons": 12,
+        "billing": "upfront"
+      },
+      "gear": {
+        "shoes": "own",
+        "brush": "own",
+        "chalk": "liquid"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "price_ineligible",
+      "message": "This enrolment does not qualify for the requested price."
+    }
+  }
+}

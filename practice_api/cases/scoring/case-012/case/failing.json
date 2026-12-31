@@ -1,0 +1,24 @@
+{
+  "settings": {
+    "archive_tier": "cold"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "status": "any",
+      "limit": "200"
+    },
+    "headers": {
+      "accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 504,
+    "body": {
+      "status": 504,
+      "code": "upstream_timeout",
+      "message": "The orders could not be collected in time."
+    }
+  }
+}

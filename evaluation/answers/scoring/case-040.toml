@@ -1,0 +1,15 @@
+kind = "Combined causes"
+can_be_proven = true
+causes = [
+  ["/request/headers/x-offer", "/settings/club_tariff"],
+  ["/request/headers/x-offer", "/request/body/course/lessons", "/request/body/course/billing"],
+  ["/request/headers/x-offer", "/settings/club_tariff", "/request/body/course/lessons", "/request/body/course/billing"],
+]
+repairs = [
+  ["/request/headers/x-offer"],
+  ["/settings/club_tariff", "/request/body/course/lessons"],
+  ["/settings/club_tariff", "/request/body/course/billing"],
+  ["/request/headers/x-offer", "/settings/club_tariff"],
+  ["/request/headers/x-offer", "/request/body/course/lessons", "/request/body/course/billing"],
+  ["/request/headers/x-offer", "/settings/club_tariff", "/request/body/course/lessons", "/request/body/course/billing"],
+]

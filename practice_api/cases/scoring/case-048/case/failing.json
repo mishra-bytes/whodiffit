@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "purchase_order_rule": "required",
+    "warehouse": "mill-lane",
+    "receipt_language": "cy"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "x-kiosk-version": "5.4.1"
+    },
+    "body": {
+      "item": "cup-lid-80",
+      "quantity": 1000,
+      "marker": "{marker}",
+      "delivery": {
+        "country": "GB",
+        "postcode": "ZZ99 9ZZ"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "status": 422,
+      "code": "order_incomplete",
+      "message": "The order lacks information that is needed for this account."
+    }
+  }
+}

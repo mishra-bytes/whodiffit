@@ -1,0 +1,4 @@
+kind = "Intermittent failure"
+can_be_proven = true
+causes = [["/request/headers/x-service-day"]]
+repairs = [["/request/headers/x-service-day"]]

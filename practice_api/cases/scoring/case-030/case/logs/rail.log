@@ -1,0 +1,8 @@
+2026-09-14T05:57:00Z poll=1 oat-62 round=first  sort=rack   rail-a 200 rows=1
+2026-09-14T05:57:03Z poll=2 rye-95 round=second sort=time   rail-b 400 shift_unresolved
+2026-09-14T05:57:06Z poll=3 rye-95 round=second sort=time   rail-c 400 shift_unresolved
+2026-09-14T05:57:09Z poll=4 rye-95 round=second sort=time   rail-d 400 shift_unresolved
+2026-09-14T05:57:12Z poll=5 rye-95 round=second sort=time   rail-e 400 shift_unresolved
+2026-09-14T05:57:15Z poll=6 rye-95 round=second sort=time   rail-f 200 rows=1
+2026-09-14T05:57:18Z poll=7 rye-95 round=second sort=time   rail-g 400 shift_unresolved
+2026-09-14T05:57:21Z poll=8 rye-95 round=second sort=time   rail-h 400 shift_unresolved

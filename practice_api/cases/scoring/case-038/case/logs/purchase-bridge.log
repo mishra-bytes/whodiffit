@@ -1,0 +1,12 @@
+[2026-04-13 08:14:20] bridge: 2 purchase orders waiting
+[2026-04-13 08:14:20] bridge: medi-0077-dk reference=PO-88213 marker=bridge-20260413-0031 quantity=6 priority=normal
+[2026-04-13 08:14:21] bridge: medi-0077-dk 201 created
+[2026-04-13 08:14:21] bridge: medi-0142-dk reference=PO/2026/0413-NORTH-B marker=bridge-20260413-0032 quantity=2 priority=high
+[2026-04-13 08:14:21] bridge: medi-0142-dk contact card has no phone number, field left out
+[2026-04-13 08:14:21] bridge: medi-0142-dk 422 validation_failed "The order did not pass validation."
+[2026-04-13 08:14:21] bridge: medi-0142-dk moved to the list "needs attention"
+[2026-04-13 09:40:07] desk: clerk 3 edited reference PO/2026/0413-NORTH-B -> PO-0413
+[2026-04-13 09:40:11] bridge: medi-0142-dk reference=PO-0413 marker=bridge-20260413-0047 quantity=2 priority=high
+[2026-04-13 09:40:11] bridge: medi-0142-dk 422 validation_failed "The order did not pass validation."
+[2026-04-13 09:41:30] desk: clerk 3 restored reference PO/2026/0413-NORTH-B
+[2026-04-13 09:41:52] desk: clerk 3 opened a ticket

@@ -1,0 +1,7 @@
+2026-08-17T09:12:44Z INFO  OPT-22071 channel=portal marker=lens-1102 class=dual_use terms=DAP speed=economy quantity=2 -> 201
+2026-08-24T12:30:18Z INFO  OPT-22071 channel=portal marker=lens-1187 class=general terms=DAP speed=economy quantity=5 -> 201
+2026-08-25T07:55:09Z INFO  OPT-22954 channel=partner marker=lens-1193 class=dual_use terms=EXW speed=next_day quantity=1 -> 451
+2026-08-25T07:55:09Z WARN  OPT-22954 review_required
+2026-08-25T07:55:10Z INFO  OPT-22954 pick-up on the next day cancelled, no order
+2026-08-25T08:20:31Z INFO  OPT-22954 channel=partner marker=lens-1195 class=dual_use terms=EXW speed=next_day quantity=1 -> 451
+2026-08-25T08:20:31Z WARN  OPT-22954 review_required

@@ -1,0 +1,4 @@
+kind = "One cause"
+can_be_proven = true
+causes = [["/settings/intake_phase"]]
+repairs = [["/settings/intake_phase"]]

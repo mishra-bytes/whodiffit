@@ -1,0 +1,113 @@
+name = "Dealer portal shows a gateway error instead of orders"
+api = "Cobbler Bikes Dealer API"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 5
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "dealer-5120"
+ignores_capitals = false
+credential = { name = "COBBLER_DEALER_5120" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "dealer-5366"
+ignores_capitals = false
+credential = { name = "COBBLER_DEALER_5366" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 502
+body = { "/code" = "upstream_refused" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/price_date"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-trace"
+
+[[changes]]
+kind = "server"
+path = "/permissions/partner_prices"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/partner_prices" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/partner_prices", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/partner_prices", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/partner_prices"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/partner_prices" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/partner_prices", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/partner_prices", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/gateway_mode"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/gateway_mode" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/gateway_mode", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/gateway_mode", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/gateway_mode"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/gateway_mode" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/gateway_mode", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/gateway_mode", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/price_refresh_minutes"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/price_refresh_minutes" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/price_refresh_minutes", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/price_refresh_minutes", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/price_refresh_minutes"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/price_refresh_minutes" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/price_refresh_minutes", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/price_refresh_minutes", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

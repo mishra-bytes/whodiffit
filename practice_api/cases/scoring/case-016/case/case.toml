@@ -1,0 +1,128 @@
+name = "Nightly order list of Sundby ends without data"
+api = "Atlas Order Archive"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 35
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "acct-harwell"
+ignores_capitals = false
+credential = { name = "ATLAS_HARWELL_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "acct-sundby"
+ignores_capitals = false
+credential = { name = "ATLAS_SUNDBY_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 504
+body = { "/code" = "read_timed_out" }
+
+[[changes]]
+kind = "request"
+path = "/request/query/include"
+
+[[changes]]
+kind = "request"
+path = "/request/query/sort"
+
+[[changes]]
+kind = "request"
+path = "/request/query/page_size"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-client"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/accept-language"
+
+# retention_months and order_prefix are not listed: a shorter retention deletes orders for good, and
+# the prefix is printed on invoices.
+
+[[changes]]
+kind = "server"
+path = "/settings/storage_tier"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/storage_tier" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/storage_tier", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/storage_tier", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/storage_tier"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/storage_tier" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/storage_tier", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/storage_tier", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/timezone"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/timezone" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/timezone", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/timezone", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/timezone"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/timezone" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/timezone", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/timezone", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/exports_read"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/exports_read" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/exports_read", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/exports_read", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/permissions/exports_read"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/exports_read" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/exports_read", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/exports_read", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

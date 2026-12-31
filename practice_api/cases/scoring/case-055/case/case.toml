@@ -1,0 +1,117 @@
+name = "Yearly export of the Gatineau warehouse stops with an error"
+api = "Maple Lantern Logistics API"
+endpoint = "GET /v1/customers/{customer}/orders"
+tested_request_changes = "nothing"
+request_timeout_seconds = 10
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "ml-toronto-02"
+ignores_capitals = false
+credential = { name = "LANTERN_TORONTO_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "ml-gatineau-01"
+ignores_capitals = false
+credential = { name = "LANTERN_GATINEAU_TOKEN" }
+
+[pass]
+status = 200
+exists = ["/orders"]
+
+[failure]
+status = 500
+body = { "/code" = "record_unreadable" }
+
+[[changes]]
+kind = "request"
+path = "/request/headers/prefer"
+
+[[changes]]
+kind = "request"
+path = "/request/query/format"
+
+[[changes]]
+kind = "request"
+path = "/request/query/columns"
+
+[[changes]]
+kind = "manual"
+path = "/settings/address_book"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/address_book" }
+value_at = "/value"
+what_to_do = "In the admin console, open the Toronto warehouse, then Data, and move the address book to v2."
+how_to_undo = "On the same page of the Toronto warehouse, move the address book back to v3."
+wait_seconds = 0
+timeout_seconds = 10
+most_checks = 3
+audit_log = "The page History in the admin console"
+
+[[changes]]
+kind = "manual"
+path = "/settings/address_book"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/address_book" }
+value_at = "/value"
+what_to_do = "In the admin console, open the Gatineau warehouse, then Data, and move the address book to v3."
+how_to_undo = "On the same page of the Gatineau warehouse, move the address book back to v2."
+wait_seconds = 0
+timeout_seconds = 10
+most_checks = 3
+audit_log = "The page History in the admin console"
+
+[[changes]]
+kind = "server"
+path = "/settings/locale"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/locale" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/locale", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/locale", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/locale"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/locale" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/locale", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/locale", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/label_size"
+setup = "working"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/label_size" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/label_size", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/label_size", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10
+
+[[changes]]
+kind = "server"
+path = "/settings/label_size"
+setup = "failing"
+check = { method = "GET", path = "/v1/customers/{customer}/settings/label_size" }
+value_at = "/value"
+apply = { method = "PUT", path = "/v1/customers/{customer}/settings/label_size", body = { value = "{value}" } }
+undo = { method = "PUT", path = "/v1/customers/{customer}/settings/label_size", body = { value = "{value}" } }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 2
+longest_effect_seconds = 10

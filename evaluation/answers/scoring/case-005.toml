@@ -1,0 +1,4 @@
+kind = "Misleading obvious cause"
+can_be_proven = true
+causes = [["/settings/feed_reader", "/request/query/include_gifts"], ["/settings/feed_reader", "/request/query/include_renewals"], ["/settings/feed_reader", "/request/query/include_gifts", "/request/query/include_renewals"]]
+repairs = [["/settings/feed_reader"], ["/request/query/include_gifts", "/request/query/include_renewals"], ["/settings/feed_reader", "/request/query/include_gifts"], ["/settings/feed_reader", "/request/query/include_renewals"], ["/settings/feed_reader", "/request/query/include_gifts", "/request/query/include_renewals"]]

@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "chute_mode": "assisted"
+  },
+  "permissions": {
+    "self_weigh": false
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "receipt": "full"
+    },
+    "headers": {
+      "x-station": "grain-9"
+    },
+    "body": {
+      "item": "meadow seed mix",
+      "marker": "{marker}",
+      "fill": {
+        "grams": 1250,
+        "blend": "orchard"
+      },
+      "bag": {
+        "tint": "sand",
+        "label": "square",
+        "tie": "paper"
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "status": 409,
+      "code": "attendant_needed",
+      "message": "An attendant must finish this bag at the weigh station."
+    }
+  }
+}

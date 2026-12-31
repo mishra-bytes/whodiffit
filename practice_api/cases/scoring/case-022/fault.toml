@@ -1,0 +1,41 @@
+matters = ["body.decoration.process", "body.decoration.rendition"]
+
+[customers]
+working = { id = "craft-51", token = "fictional-craft-51-only" }
+failing = { id = "craft-92", token = "fictional-craft-92-only" }
+
+[differences]
+"header.content-type" = ["application/json", "application/json; charset=utf-8"]
+"body.timber" = ["alder", "birch"]
+"body.decoration.process" = ["print", "engrave"]
+"body.decoration.rendition" = ["outline", "raster"]
+
+[[rules]]
+when = { "body.decoration.process" = "engrave", "body.decoration.rendition" = "raster" }
+status = 415
+code = "unsupported_media"
+message = "The selected media cannot be processed."
+
+[[rules]]
+when = { "body.decoration.process" = "engrave", "body.decoration.rendition" = "outline" }
+status = 422
+code = "depth_required"
+message = "Choose a cutting depth for the engraving."
+
+[[expected]]
+when = { "body.decoration.process" = "print", "body.decoration.rendition" = "outline" }
+status = 200
+
+[[expected]]
+when = { "body.decoration.process" = "print", "body.decoration.rendition" = "raster" }
+status = 200
+
+[[expected]]
+when = { "body.decoration.process" = "engrave", "body.decoration.rendition" = "outline" }
+status = 422
+code = "depth_required"
+
+[[expected]]
+when = { "body.decoration.process" = "engrave", "body.decoration.rendition" = "raster" }
+status = 415
+code = "unsupported_media"

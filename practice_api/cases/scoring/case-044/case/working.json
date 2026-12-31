@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "warehouse": "rotterdam",
+    "invoice_layout": "compact"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json",
+      "accept-language": "nl-NL"
+    },
+    "body": {
+      "item": "linen napkin",
+      "marker": "{marker}",
+      "quantity": 4,
+      "ship_on": "2026-03-12",
+      "delivery": {
+        "country": "NL",
+        "method": "parcel"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "lw-4410",
+      "item": "linen napkin",
+      "marker": "leiden-0311-07"
+    }
+  }
+}

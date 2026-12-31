@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "headers": {
+      "accept": "application/json"
+    },
+    "body": {
+      "item": "relay chip set",
+      "marker": "{marker}",
+      "roster": {
+        "bibs": "256,271-275,249-254"
+      },
+      "clock": {
+        "start": "gun"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "stride-K7",
+      "item": "relay chip set",
+      "marker": "brook-heat-036"
+    }
+  }
+}

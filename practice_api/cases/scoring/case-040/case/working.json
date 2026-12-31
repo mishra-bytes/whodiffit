@@ -1,0 +1,43 @@
+{
+  "settings": {
+    "club_tariff": false
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/customers/{customer}/orders",
+    "query": {
+      "reminder": "day_before"
+    },
+    "headers": {
+      "accept": "application/json",
+      "x-offer": "house",
+      "x-sales-point": "app"
+    },
+    "body": {
+      "item": "bouldering course",
+      "marker": "{marker}",
+      "course": {
+        "track": "slab",
+        "slot": "midday",
+        "level": "starter",
+        "lessons": 6,
+        "billing": "weekly"
+      },
+      "gear": {
+        "shoes": "hire",
+        "brush": "shared",
+        "chalk": "block"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "ord-2",
+      "type": "order",
+      "customer": "crux-4A",
+      "item": "bouldering course",
+      "marker": "slab-midday-p83"
+    }
+  }
+}

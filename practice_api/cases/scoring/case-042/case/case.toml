@@ -1,0 +1,66 @@
+name = "Seed packets of Millrace get no letterbox label"
+api = "Kestrel Row parcel desk"
+endpoint = "POST /v1/customers/{customer}/orders"
+
+tested_request_changes = "creates an item"
+request_timeout_seconds = 5
+
+[created_item]
+find = { method = "GET", path = "/v1/customers/{customer}/orders", query = { marker = "{marker}" } }
+items_at = "/orders"
+marker_at = "/marker"
+type_at = "/type"
+type = "order"
+id_at = "/id"
+customer_at = "/customer"
+cleanup = { method = "DELETE", path = "/v1/customers/{customer}/orders/{id}" }
+wait_seconds = 0
+timeout_seconds = 5
+most_checks = 3
+longest_effect_seconds = 10
+
+[targets.working]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "sender-hazelbank"
+ignores_capitals = false
+credential = { name = "KESTREL_HAZELBANK_TOKEN" }
+
+[targets.failing]
+address = "http://127.0.0.1:8000"
+network = ["127.0.0.1"]
+customer = "sender-millrace"
+ignores_capitals = false
+credential = { name = "KESTREL_MILLRACE_TOKEN" }
+
+[pass]
+status = 201
+exists = ["/id"]
+
+[failure]
+status = 400
+body = { "/code" = "parcel_too_heavy" }
+
+[[changes]]
+kind = "request"
+path = "/request/body/item"
+
+[[changes]]
+kind = "request"
+path = "/request/body/quantity"
+
+[[changes]]
+kind = "request"
+path = "/request/body/parcel/service"
+
+[[changes]]
+kind = "request"
+path = "/request/body/parcel/weight"
+
+[[changes]]
+kind = "request"
+path = "/request/body/parcel/unit"
+
+[[changes]]
+kind = "request"
+path = "/request/headers/x-bench"
