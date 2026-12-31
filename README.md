@@ -4,7 +4,7 @@
 
 `whodiffit` is an open-source AI agent that finds why an API integration works in one setup but fails in another.
 
-> **Status:** Early development. The search without AI and the AI agent both work from the command line. A local web page shows the saved cases and follows a running one. [How well it works](#how-well-it-works) has the measured results, all of them on made-up cases. [Which one to use](#with-or-without-ai) says when each way fits. [What's new](CHANGELOG.md) lists the changes of each version.
+> **Status:** Version 1.0.0. The search without AI and the AI agent both work from the command line. A local web page shows the saved cases and follows a running one. [How well it works](#how-well-it-works) has the measured results, all of them on made-up cases. [Which one to use](#with-or-without-ai) says when each way fits. [What's new](CHANGELOG.md) lists the changes of each version.
 
 ## The problem
 
