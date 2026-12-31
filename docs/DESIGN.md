@@ -43,7 +43,9 @@ If the program crashed, the case stays "Running" until the next `whodiffit` comm
 A list or a board, with the same cases and the same counts. Running cases come first, then those that need the user, then the newest.
 
 - The list has a filter for the status. The board has a column for each status instead. A long column first shows five cards.
-- The search works in both. The address keeps the view, the filter and the search, so a reload and "Back to cases" return to the same place.
+- The list shows 25, 50 or 100 cases at a time, also for one status. The buttons for the pages are there only if there are more than 25.
+- The search and the filters for the cause and the time work in both, and look through all cases. The causes are those in the list, under their status, so a reason never looks like a proven cause.
+- The address keeps the view, the filters, the search and the page, so a reload and "Back to cases" return to the same place. It only says that a cause is chosen. Which one stays in the browser tab, because text of a case does not go into an address.
 - If there is no case yet, the page shows the command that runs one.
 
 ### One case, `/cases/{id}`
@@ -96,4 +98,4 @@ All colours are tokens that begin with `--wd-`, at the top of `app.css`. There i
 - Tables have headings that a screen reader can use, and each page has one main heading.
 - The headline of a running case is announced when it changes. Times and counts are not.
 - Text has a contrast of at least 4.5 to 1.
-- Without JavaScript, the list and the first section of each case are there. The search, the board, the other sections and the updates need it.
+- Without JavaScript, the list and the first section of each case are there. The search, the filters, the pages, the board, the other sections and the updates need it.
