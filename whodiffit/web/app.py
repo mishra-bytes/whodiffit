@@ -32,7 +32,9 @@ from whodiffit.web.state import STATUSES, lines_of
 MOST = 2**63 - 1  # the largest number of a row
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
-    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
+    # The browser itself refuses to make elements out of a text.
+    "trusted-types 'none'; require-trusted-types-for 'script'",
     "Cache-Control": "no-store",
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",

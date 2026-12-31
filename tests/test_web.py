@@ -212,6 +212,8 @@ def test_every_reply_keeps_other_sites_out():
             rule.split(" ", 1) for rule in reply.headers["Content-Security-Policy"].split("; ")
         )
         assert rules.pop("default-src") == "'none'" and rules.pop("frame-ancestors") == "'none'"
+        assert rules.pop("require-trusted-types-for") == "'script'"
+        assert rules["trusted-types"] == "'none'"
         assert set(rules.values()) <= {"'self'", "'none'"}
         assert reply.headers["Cache-Control"] == "no-store"
         assert reply.headers["X-Content-Type-Options"] == "nosniff"
